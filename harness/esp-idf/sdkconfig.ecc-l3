@@ -1,0 +1,5 @@
+# Round 5, level 3 candidates (tuned): mbedTLS's built-in precomputed tables for
+# multiples of the base point (key generation and signing), and the RSA/MPI accelerator
+# polled instead of interrupt-driven (no effect when the accelerator is off).
+CONFIG_MBEDTLS_ECP_FIXED_POINT_OPTIM=y
+CONFIG_MBEDTLS_MPI_USE_INTERRUPT=n

@@ -3,8 +3,9 @@
 #
 #   r2_esp_run.sh <s3|p4> <build_dir_name> <out_dir> <set>[:n] [<set>[:n] ...]
 #
-# Sets: r1, verify, stateless, lattice, smoke (harness/esp-idf/main/bench_esp.c); n
-# overrides the build's run count. Logs, with the build name minus its "build-" prefix:
+# Sets: r1, verify, stateless, lattice, smoke, and (round 5, PQB_ECC=1 builds only) ecc
+# (harness/esp-idf/main/bench_esp.c); n overrides the build's run count. Logs, with the
+# build name minus its "build-" prefix:
 #   <out_dir>/<build>-<set>-n<n>-<YYYYmmdd_HHMMSS>.log
 # FLASH=0 skips flashing (the ESP32 must already hold the build). MAX_S caps each set's
 # capture time (default 43200 s: the level-1 stateless sets on the Waveshare ESP32-S3

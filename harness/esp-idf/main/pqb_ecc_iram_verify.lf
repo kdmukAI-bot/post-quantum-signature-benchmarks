@@ -1,0 +1,6 @@
+# Round 5, PQB_ECC_IRAM=2: libsecp256k1's verification tables in internal RAM too
+# (2^(PQB_SECP_WINDOW - 1) * 64 bytes: 128 KiB at window 12).
+[mapping:pqb_ecc_iram_secp_verify]
+archive: libmain.a
+entries:
+    precomputed_ecmult (noflash)

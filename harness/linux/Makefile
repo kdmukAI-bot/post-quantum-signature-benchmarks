@@ -89,6 +89,49 @@
 #   DUAL_CORE=pool      as DUAL_CORE=1, but every task runs on one persistent worker
 #                       thread (shim_dualcore/freertos_pthread_pool.c); directory name
 #                       gains -dc1pool
+#
+# Round 5, elliptic-curve signatures. Each option is off by default, and the builds above
+# are unchanged by it:
+#   ECC=1               link the ops of ../common/op_ecc.c: mbedTLS v3.6.6
+#                       (../../third_party/mbedtls, configured by
+#                       ../common/ecc/pqb_mbedtls_config.h), libsecp256k1
+#                       (../../third_party/secp256k1), and OpenSSL's ECDSA through the
+#                       libcrypto the binary already links. The module and both libraries
+#                       are linked into one object that exports only run_ecc_op() and
+#                       pqb_ecc_env(), because the real mbedTLS and this harness's
+#                       OpenSSL-backed mbedtls_sha256 stand-in (shim/) share function
+#                       names. Directory name gains -ecc.
+#   ECC_ASM=1           mbedTLS's inline assembly for big-number multiplication
+#                       (MBEDTLS_HAVE_ASM); directory name gains -asm
+#   ECC_FIXED=1         mbedTLS's precomputed tables for multiples of the base point
+#                       (MBEDTLS_ECP_FIXED_POINT_OPTIM); directory name gains -fixed
+#   ECC_WINDOW=N        mbedTLS's MBEDTLS_ECP_WINDOW_SIZE (default 4); directory name
+#                       gains -wN
+#   SECP_COMB_BLOCKS=B SECP_COMB_TEETH=T
+#                       libsecp256k1's signing table (default 11 and 6, the library's
+#                       default); other values add -combBxT to the directory name
+#   SECP_WINDOW=N       libsecp256k1's verification tables (default 15, the library's
+#                       default); other values add -winN
+#   SECP_ASM=arm32      libsecp256k1's ARM assembly for field multiplication and squaring
+#                       (src/asm/field_10x26_arm.s, USE_EXTERNAL_ASM; the library marks
+#                       it experimental). It uses ARMv7 instructions, so TARGET=pi02w
+#                       only (the ARM1176 is ARMv6). Directory name gains -secparm32
+#   ECC_WOLF=FLAVOR     also link wolfSSL v5.9.4's ECDSA over P-521 (ops wolfssl_p521_*;
+#                       ../../third_party/wolfssl, configured by
+#                       ../common/ecc/pqb_wolfssl_settings.h) into the same object, with
+#                       its single-precision code for the curve in one of these flavors:
+#                       c32 (portable C, 32-bit words), c64 (portable C, 64-bit words;
+#                       host only), or arm32 (ARM assembly; TARGET=armv6 or pi02w, where
+#                       it follows the compiler's ARM architecture). The Cortex-M flavors
+#                       (cortexm, thumb) are for the Pico SDK build. Needs ECC=1;
+#                       directory name gains -wolfFLAVOR
+#   ECC_WOLF_SMALL=1    wolfSSL's smaller and slower SP code (WOLFSSL_SP_SMALL); directory
+#                       name gains -small after -wolfFLAVOR
+#
+# Round 6, the SHRINCS draft. Off by default, and the builds above are unchanged by it:
+#   SBIP=1              add the ops of ../common/op_shrincs_bip.c: the draft's stateful path
+#                       (../common/shrincs_bip/shrincs_sf.c) and its stateless path.
+#                       Directory name gains -sbip.
 
 # The shared benchmark sources (harness/common) and the pinned third-party code
 COMMON := ../common
@@ -106,8 +149,20 @@ COUNT ?=
 DUAL_CORE ?=
 ROUND ?= r2
 VECTORS ?= vectors/vectors-$(SHRINCS).bin
+ECC ?=
+ECC_ASM ?=
+ECC_FIXED ?=
+ECC_WINDOW ?=
+SECP_COMB_BLOCKS ?= 11
+SECP_COMB_TEETH ?= 6
+SECP_WINDOW ?= 15
+SECP_ASM ?=
+ECC_WOLF ?=
+ECC_WOLF_SMALL ?=
+SBIP ?=
+ECC_TAG := $(if $(ECC),-ecc$(if $(ECC_ASM),-asm)$(if $(ECC_FIXED),-fixed)$(if $(ECC_WINDOW),-w$(ECC_WINDOW))$(if $(filter-out 11x6,$(SECP_COMB_BLOCKS)x$(SECP_COMB_TEETH)),-comb$(SECP_COMB_BLOCKS)x$(SECP_COMB_TEETH))$(if $(filter-out 15,$(SECP_WINDOW)),-win$(SECP_WINDOW))$(if $(SECP_ASM),-secp$(SECP_ASM))$(if $(ECC_WOLF),-wolf$(ECC_WOLF)$(if $(ECC_WOLF_SMALL),-small)))
 
-BUILD := build/$(ROUND)-$(TARGET)-shrincs$(SHRINCS)-$(COMPRESS)$(if $(EMU),-emu$(EMU))$(if $(SHA_API),-api$(SHA_API))$(if $(OPT),-opt$(OPT))$(if $(DUAL_CORE),-dc1$(if $(filter pool,$(DUAL_CORE)),pool))$(if $(MEM),-mem)$(if $(COUNT),-count)
+BUILD := build/$(ROUND)-$(TARGET)-shrincs$(SHRINCS)-$(COMPRESS)$(if $(EMU),-emu$(EMU))$(if $(SHA_API),-api$(SHA_API))$(if $(OPT),-opt$(OPT))$(if $(DUAL_CORE),-dc1$(if $(filter pool,$(DUAL_CORE)),pool))$(if $(MEM),-mem)$(if $(COUNT),-count)$(ECC_TAG)$(if $(SBIP),-sbip)
 GEN := $(BUILD)/src
 
 # ARM Linux targets: the Buildroot cross-compiler of the SDK image the build runs in
@@ -148,7 +203,7 @@ FNDSA_CFLAGS := $(OLEVEL) -std=gnu17 -w $(OPT_CFLAGS) -I$(FNDSA_DIR) \
 FNDSA_SRCS := codec.c mq.c sha3.c sysrng.c util.c kgen.c kgen_fxp.c kgen_gauss.c \
 	kgen_mp31.c kgen_ntru.c kgen_poly.c kgen_zint31.c sign.c sign_core.c sign_fpoly.c \
 	sign_fpr.c sign_sampler.c vrfy.c
-CFLAGS += -I$(FNDSA_DIR) $(if $(COUNT),-DPQB_MLDSA_COUNT)
+CFLAGS += -I$(FNDSA_DIR) $(if $(COUNT),-DPQB_MLDSA_COUNT) $(if $(SBIP),-DPQB_SBIP)
 ifneq ($(MEM),)
 CFLAGS += -DPQB_MEM -pthread
 LDLIBS += -pthread -Wl,--wrap=malloc,--wrap=free,--wrap=calloc,--wrap=realloc
@@ -228,15 +283,105 @@ SCHEME_SRCS := \
 	xmss/fips202.c xmss/hash_address.c xmss/hash.c xmss/params.c xmss/randombytes.c \
 	xmss/utils.c xmss/wots.c xmss/xmss_commons.c xmss/xmss_core.c xmss/xmss.c
 COMMON_SRCS := main.c common.c op_slh.c op_shrincs.c op_xmss.c op_mldsa.c op_fndsa.c \
-	vectors.c gen_vectors.c $(if $(MEM),mem_linux.c)
+	vectors.c gen_vectors.c $(if $(MEM),mem_linux.c) \
+	$(if $(SBIP),op_shrincs_bip.c shrincs_bip/shrincs_sf.c)
 LOCAL_SRCS := $(COMPRESS_SRC) $(API_SRCS) $(DUAL_SRCS)
 LATTICE_OBJS := $(BUILD)/obj/lattice/pqb_mldsa_all.o $(BUILD)/obj/lattice/pqb_mldsa_all_lowram.o \
 	$(patsubst %.c,$(BUILD)/obj/fndsa/%.o,$(FNDSA_SRCS))
 
+# Round 5: the elliptic-curve module and its two libraries, as one partially linked
+# object. shim/mbedtls_shim.c defines mbedtls_sha256_*() and mbedtls_sha512() on top of
+# OpenSSL for the hash-based schemes, and real mbedTLS defines the same names. Linking the
+# module, the mbedTLS sources, and libsecp256k1 into one relocatable object binds
+# mbedTLS's own calls to its own SHA code; objcopy then hides every global but the two
+# entry points, so the rest of the harness still links against the shim.
+ifneq ($(ECC),)
+MBEDTLS_DIR ?= ../../third_party/mbedtls
+SECP_DIR ?= ../../third_party/secp256k1
+ifeq ($(wildcard $(MBEDTLS_DIR)/library/ecp.c),)
+$(error ECC=1 needs $(MBEDTLS_DIR) (mbedTLS v3.6.6))
+endif
+ifeq ($(wildcard $(SECP_DIR)/src/secp256k1.c),)
+$(error ECC=1 needs $(SECP_DIR) (libsecp256k1))
+endif
+OBJCOPY := $(if $(filter %gcc,$(CC)),$(patsubst %gcc,%objcopy,$(CC)),objcopy)
+SECP_VERSION := $(shell sed -n 's/^  VERSION \([0-9.]*\)$$/\1/p' $(SECP_DIR)/CMakeLists.txt)
+MBEDTLS_SRCS := asn1parse.c asn1write.c bignum.c bignum_core.c bignum_mod.c bignum_mod_raw.c \
+	constant_time.c ecdsa.c ecp.c ecp_curves.c ecp_curves_new.c hmac_drbg.c md.c \
+	platform_util.c sha256.c sha512.c
+MBEDTLS_CFLAGS := $(OLEVEL) -std=gnu17 -Wall $(OPT_CFLAGS) \
+	-DMBEDTLS_CONFIG_FILE='"pqb_mbedtls_config.h"' -I$(COMMON)/ecc -I$(MBEDTLS_DIR)/include \
+	$(if $(ECC_ASM),-DPQB_MBEDTLS_ASM) $(if $(ECC_FIXED),-DPQB_MBEDTLS_FIXED) \
+	$(if $(ECC_WINDOW),-DPQB_MBEDTLS_WINDOW=$(ECC_WINDOW))
+SECP_DEFS := -DENABLE_MODULE_EXTRAKEYS=1 -DENABLE_MODULE_SCHNORRSIG=1 \
+	-DECMULT_WINDOW_SIZE=$(SECP_WINDOW) -DCOMB_BLOCKS=$(SECP_COMB_BLOCKS) \
+	-DCOMB_TEETH=$(SECP_COMB_TEETH)
+SECP_CFLAGS := $(OLEVEL) -std=gnu17 -Wall -Wno-unused-function $(OPT_CFLAGS) \
+	-I$(SECP_DIR)/include $(SECP_DEFS)
+OPECC_CFLAGS := $(MBEDTLS_CFLAGS) -I$(SECP_DIR)/include -I$(COMMON) -DPQB_ECC_OPENSSL \
+	-DPQB_SECP_WINDOW=$(SECP_WINDOW) -DPQB_SECP_COMB_BLOCKS=$(SECP_COMB_BLOCKS) \
+	-DPQB_SECP_COMB_TEETH=$(SECP_COMB_TEETH) -DPQB_SECP_VERSION='"$(SECP_VERSION)"'
+ECC_PARTS := $(BUILD)/obj/ecc/op_ecc.o \
+	$(patsubst %.c,$(BUILD)/obj/ecc/mbedtls/%.o,$(MBEDTLS_SRCS)) \
+	$(patsubst %.c,$(BUILD)/obj/ecc/secp256k1/%.o,secp256k1.c precomputed_ecmult.c \
+		precomputed_ecmult_gen.c)
+ifneq ($(SECP_ASM),)
+ifneq ($(SECP_ASM),arm32)
+$(error unknown SECP_ASM: $(SECP_ASM) (arm32))
+endif
+ifneq ($(TARGET),pi02w)
+$(error SECP_ASM=arm32 uses ARMv7 instructions; it needs TARGET=pi02w)
+endif
+SECP_CFLAGS += -DUSE_EXTERNAL_ASM=1
+OPECC_CFLAGS += -DPQB_SECP_ASM='"$(SECP_ASM)"'
+ECC_PARTS += $(BUILD)/obj/ecc/secp256k1/field_10x26_arm.o
+endif
+ECC_OBJ := $(BUILD)/obj/ecc_all.o
+CFLAGS += -DPQB_ECC
+# wolfSSL (ECC_WOLF): the sources P-521 ECDSA needs with the settings in
+# ../common/ecc/pqb_wolfssl_settings.h, plus the SP file of the chosen flavor
+ifneq ($(ECC_WOLF),)
+WOLF_DIR ?= ../../third_party/wolfssl
+ifeq ($(wildcard $(WOLF_DIR)/wolfcrypt/src/sp_c32.c),)
+$(error ECC_WOLF needs $(WOLF_DIR) (wolfSSL v5.9.4))
+endif
+WOLF_SP_SRC_c32 := sp_c32.c
+WOLF_SP_SRC_c64 := sp_c64.c
+WOLF_SP_SRC_arm32 := sp_arm32.c
+ifeq ($(WOLF_SP_SRC_$(ECC_WOLF)),)
+$(error unknown ECC_WOLF flavor for Linux builds: $(ECC_WOLF) (c32, c64, or arm32))
+endif
+ifeq ($(ECC_WOLF),arm32)
+ifeq ($(filter $(TARGET),$(ARM_TARGETS)),)
+$(error ECC_WOLF=arm32 is ARM assembly; it needs TARGET=armv6 or pi02w)
+endif
+endif
+ifeq ($(ECC_WOLF),c64)
+ifneq ($(TARGET),host)
+$(error ECC_WOLF=c64 needs a 64-bit target; use c32 or arm32 for TARGET=$(TARGET))
+endif
+endif
+WOLF_SRCS := ecc.c sp_int.c $(WOLF_SP_SRC_$(ECC_WOLF)) wolfmath.c hmac.c sha512.c random.c
+WOLF_DEFS := -DWOLFSSL_USER_SETTINGS -DPQB_WOLF_SP=$(ECC_WOLF) \
+	$(if $(ECC_WOLF_SMALL),-DPQB_WOLF_SMALL) -I$(COMMON)/ecc/wolfssl_user -I$(WOLF_DIR)
+WOLF_CFLAGS := $(OLEVEL) -std=gnu17 -Wall $(OPT_CFLAGS) $(WOLF_DEFS)
+WOLF_HDRS := $(COMMON)/ecc/pqb_wolfssl_settings.h $(COMMON)/ecc/wolfssl_user/user_settings.h
+OPECC_CFLAGS += -DPQB_ECC_WOLFSSL $(WOLF_DEFS)
+ECC_PARTS += $(patsubst %.c,$(BUILD)/obj/ecc/wolfssl/%.o,$(WOLF_SRCS))
+else ifneq ($(ECC_WOLF_SMALL),)
+$(error ECC_WOLF_SMALL needs ECC_WOLF)
+endif
+else
+ECC_OBJ :=
+ifneq ($(ECC_WOLF)$(ECC_WOLF_SMALL),)
+$(error ECC_WOLF and ECC_WOLF_SMALL need ECC=1)
+endif
+endif
+
 OBJS := $(patsubst %.c,$(BUILD)/obj/%.o,$(SCHEME_SRCS)) \
 	$(patsubst %.c,$(BUILD)/obj/common/%.o,$(COMMON_SRCS)) \
 	$(patsubst %.c,$(BUILD)/obj/linux/%.o,$(LOCAL_SRCS)) $(ASM_OBJ) $(ASM_BE_OBJ) \
-	$(LATTICE_OBJS) $(VEC_OBJ)
+	$(LATTICE_OBJS) $(VEC_OBJ) $(ECC_OBJ)
 CB_OBJS := $(filter-out $(BUILD)/obj/common/main.o,$(OBJS)) \
 	$(BUILD)/obj/common/compress_bench.o
 
@@ -272,7 +417,8 @@ $(BUILD)/obj/%.o: $(GEN)/.stamp $(SHIM_HDRS)
 	@mkdir -p $(dir $@)
 	$(CC) $(CFLAGS) -c $(GEN)/$*.c -o $@
 
-$(BUILD)/obj/common/%.o: $(COMMON)/%.c $(GEN)/.stamp $(wildcard $(COMMON)/*.h) $(SHIM_HDRS)
+$(BUILD)/obj/common/%.o: $(COMMON)/%.c $(GEN)/.stamp $(wildcard $(COMMON)/*.h $(COMMON)/shrincs_bip/*.h) \
+		$(SHIM_HDRS)
 	@mkdir -p $(dir $@)
 	$(CC) $(CFLAGS) -c $< -o $@
 
@@ -288,6 +434,35 @@ $(BUILD)/obj/lattice/%.o: $(COMMON)/lattice/%.c $(COMMON)/lattice/pqb_mldsa_conf
 $(BUILD)/obj/fndsa/%.o: $(FNDSA_DIR)/%.c
 	@mkdir -p $(dir $@)
 	$(CC) $(FNDSA_CFLAGS) -c $< -o $@
+
+ifneq ($(ECC),)
+$(BUILD)/obj/ecc/op_ecc.o: $(COMMON)/op_ecc.c $(COMMON)/common.h $(COMMON)/ecc/pqb_mbedtls_config.h \
+		$(WOLF_HDRS)
+	@mkdir -p $(dir $@)
+	$(CC) $(OPECC_CFLAGS) -c $< -o $@
+
+$(BUILD)/obj/ecc/wolfssl/%.o: $(WOLF_DIR)/wolfcrypt/src/%.c $(WOLF_HDRS)
+	@mkdir -p $(dir $@)
+	$(CC) $(WOLF_CFLAGS) -c $< -o $@
+
+$(BUILD)/obj/ecc/mbedtls/%.o: $(MBEDTLS_DIR)/library/%.c $(COMMON)/ecc/pqb_mbedtls_config.h
+	@mkdir -p $(dir $@)
+	$(CC) $(MBEDTLS_CFLAGS) -c $< -o $@
+
+$(BUILD)/obj/ecc/secp256k1/%.o: $(SECP_DIR)/src/asm/%.s
+	@mkdir -p $(dir $@)
+	$(CC) -marm -c $< -o $@
+
+$(BUILD)/obj/ecc/secp256k1/%.o: $(SECP_DIR)/src/%.c
+	@mkdir -p $(dir $@)
+	$(CC) $(SECP_CFLAGS) -c $< -o $@
+
+# One relocatable object; every symbol but the module's two entry points made local
+$(ECC_OBJ): $(ECC_PARTS)
+	$(CC) -r -nostdlib -no-pie -o $@.tmp $^
+	$(OBJCOPY) --keep-global-symbol=run_ecc_op --keep-global-symbol=pqb_ecc_env $@.tmp $@
+	rm -f $@.tmp
+endif
 
 # vectors.o is compiled with -DPQB_HAVE_VECTORS only once the blob exists
 $(BUILD)/obj/common/vectors.o: $(wildcard $(VECTORS))

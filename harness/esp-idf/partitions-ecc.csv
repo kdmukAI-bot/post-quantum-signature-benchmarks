@@ -1,0 +1,6 @@
+# Round 5 (PQB_ECC=1 builds, selected by sdkconfig.ecc): ESP-IDF's single-app layout with a
+# 3 MiB app partition, for libsecp256k1's 1 MiB of verification tables.
+# Name,   Type, SubType, Offset,  Size
+nvs,      data, nvs,     0x9000,  0x6000
+phy_init, data, phy,     0xf000,  0x1000
+factory,  app,  factory, 0x10000, 3M

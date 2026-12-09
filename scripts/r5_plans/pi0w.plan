@@ -1,0 +1,53 @@
+# Round 5 on the Pi Zero W: secp256k1 and P-521, n=100 each (scripts/r5_pi_queue.sh).
+# L1: portable C. mbedTLS 3.6.6 C bignum, libsecp256k1 0.8.0 C (its arm32 assembly
+# needs ARMv6T2 or later, which the ARM1176 lacks).
+r5-armv6-shrincsB-openssl-ecc|r5-L1 ecc|libsecp_keygen|100
+r5-armv6-shrincsB-openssl-ecc|r5-L1 ecc|libsecp_ecdsa_sign|100
+r5-armv6-shrincsB-openssl-ecc|r5-L1 ecc|libsecp_ecdsa_verify|100
+r5-armv6-shrincsB-openssl-ecc|r5-L1 ecc|libsecp_schnorr_sign|100
+r5-armv6-shrincsB-openssl-ecc|r5-L1 ecc|libsecp_schnorr_verify|100
+r5-armv6-shrincsB-openssl-ecc|r5-L1 ecc|mbedtls_k1_keygen|100
+r5-armv6-shrincsB-openssl-ecc|r5-L1 ecc|mbedtls_k1_sign|100
+r5-armv6-shrincsB-openssl-ecc|r5-L1 ecc|mbedtls_k1_verify|100
+r5-armv6-shrincsB-openssl-ecc|r5-L1 ecc|mbedtls_p521_keygen|100
+r5-armv6-shrincsB-openssl-ecc|r5-L1 ecc|mbedtls_p521_sign|100
+r5-armv6-shrincsB-openssl-ecc|r5-L1 ecc|mbedtls_p521_verify|100
+# L2: the system OpenSSL (EVP, deterministic ECDSA).
+r5-armv6-shrincsB-openssl-ecc|r5-L2 ecc openssl|openssl_k1_keygen|100
+r5-armv6-shrincsB-openssl-ecc|r5-L2 ecc openssl|openssl_k1_sign|100
+r5-armv6-shrincsB-openssl-ecc|r5-L2 ecc openssl|openssl_k1_verify|100
+r5-armv6-shrincsB-openssl-ecc|r5-L2 ecc openssl|openssl_p521_keygen|100
+r5-armv6-shrincsB-openssl-ecc|r5-L2 ecc openssl|openssl_p521_sign|100
+r5-armv6-shrincsB-openssl-ecc|r5-L2 ecc openssl|openssl_p521_verify|100
+# L3 candidates: mbedTLS with its ARM assembly (UMAAL) and fixed-point tables.
+r5-armv6-shrincsB-openssl-ecc-asm-fixed|r5-L3 ecc asm-fixed|mbedtls_k1_keygen|100
+r5-armv6-shrincsB-openssl-ecc-asm-fixed|r5-L3 ecc asm-fixed|mbedtls_k1_sign|100
+r5-armv6-shrincsB-openssl-ecc-asm-fixed|r5-L3 ecc asm-fixed|mbedtls_k1_verify|100
+r5-armv6-shrincsB-openssl-ecc-asm-fixed|r5-L3 ecc asm-fixed|mbedtls_p521_keygen|100
+r5-armv6-shrincsB-openssl-ecc-asm-fixed|r5-L3 ecc asm-fixed|mbedtls_p521_sign|100
+r5-armv6-shrincsB-openssl-ecc-asm-fixed|r5-L3 ecc asm-fixed|mbedtls_p521_verify|100
+# L3 candidates: libsecp256k1 signing-table sizes (2, 22 (L1 above), and 86 KiB).
+r5-armv6-shrincsB-openssl-ecc-comb2x5|r5-L3 ecc comb2x5|libsecp_keygen|100
+r5-armv6-shrincsB-openssl-ecc-comb2x5|r5-L3 ecc comb2x5|libsecp_ecdsa_sign|100
+r5-armv6-shrincsB-openssl-ecc-comb2x5|r5-L3 ecc comb2x5|libsecp_schnorr_sign|100
+r5-armv6-shrincsB-openssl-ecc-asm-fixed-comb43x6|r5-L3 ecc comb43x6|libsecp_keygen|100
+r5-armv6-shrincsB-openssl-ecc-asm-fixed-comb43x6|r5-L3 ecc comb43x6|libsecp_ecdsa_sign|100
+r5-armv6-shrincsB-openssl-ecc-asm-fixed-comb43x6|r5-L3 ecc comb43x6|libsecp_schnorr_sign|100
+# L3 candidates: libsecp256k1 verification-table sizes (window 8, 11, and 15 (L1 above)).
+r5-armv6-shrincsB-openssl-ecc-win8|r5-L3 ecc win8|libsecp_ecdsa_verify|100
+r5-armv6-shrincsB-openssl-ecc-win8|r5-L3 ecc win8|libsecp_schnorr_verify|100
+r5-armv6-shrincsB-openssl-ecc-win11|r5-L3 ecc win11|libsecp_ecdsa_verify|100
+r5-armv6-shrincsB-openssl-ecc-win11|r5-L3 ecc win11|libsecp_schnorr_verify|100
+# L3 candidates: mbedTLS's window at 6 (MBEDTLS_ECP_WINDOW_SIZE; default 4) over
+# asm-fixed.
+r5-armv6-shrincsB-openssl-ecc-asm-fixed-w6|r5-L3 ecc asm-fixed-w6|mbedtls_k1_keygen|100
+r5-armv6-shrincsB-openssl-ecc-asm-fixed-w6|r5-L3 ecc asm-fixed-w6|mbedtls_k1_sign|100
+r5-armv6-shrincsB-openssl-ecc-asm-fixed-w6|r5-L3 ecc asm-fixed-w6|mbedtls_k1_verify|100
+r5-armv6-shrincsB-openssl-ecc-asm-fixed-w6|r5-L3 ecc asm-fixed-w6|mbedtls_p521_keygen|100
+r5-armv6-shrincsB-openssl-ecc-asm-fixed-w6|r5-L3 ecc asm-fixed-w6|mbedtls_p521_sign|100
+r5-armv6-shrincsB-openssl-ecc-asm-fixed-w6|r5-L3 ecc asm-fixed-w6|mbedtls_p521_verify|100
+# L3 candidates: wolfSSL 5.9.4's P-521 ECDSA with its ARM assembly (sp_arm32.c, ARMv6
+# code path).
+r5-armv6-shrincsB-openssl-ecc-wolfarm32|r5-L3 ecc wolfarm32|wolfssl_p521_keygen|100
+r5-armv6-shrincsB-openssl-ecc-wolfarm32|r5-L3 ecc wolfarm32|wolfssl_p521_sign|100
+r5-armv6-shrincsB-openssl-ecc-wolfarm32|r5-L3 ecc wolfarm32|wolfssl_p521_verify|100

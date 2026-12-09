@@ -49,8 +49,7 @@ sigma^2 from the residuals; delta method for the two-core harmonic term). It cov
 fit only, not the spread of the per-message work around its expectation.
 
 The stateless model includes the tree term; without it, residuals reach 38 s on Pi Zero
-runs of 59 to 300 s. The functions below are importable; scripts/report/round2.py uses
-them.
+runs of 59 to 300 s.
 """
 import argparse
 import collections

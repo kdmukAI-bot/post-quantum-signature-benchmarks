@@ -50,6 +50,40 @@
 # sdkconfig overlays (cache sizes and similar) are selected with the standard
 # SDKCONFIG_DEFAULTS variable, for example
 # -DSDKCONFIG_DEFAULTS="sdkconfig.defaults;sdkconfig.opt-cache".
+#
+# Round 5, elliptic-curve signatures (all off by default; the builds above are unchanged):
+#   PQB_ECC=1              add the ops of harness/common/op_ecc.c (job set "ecc"): ECDSA
+#                          over P-521 and secp256k1 with ESP-IDF's mbedTLS, and ECDSA and
+#                          BIP340 Schnorr over secp256k1 with libsecp256k1
+#                          (third_party/secp256k1, unmodified; schnorrsig and extrakeys
+#                          modules). Needs the larger app partition of sdkconfig.ecc.
+#   PQB_SECP_WINDOW=N      libsecp256k1's ECMULT_WINDOW_SIZE, the verification tables
+#                          (default 15, the library's default: 1 MiB of flash)
+#   PQB_SECP_COMB=B,T      libsecp256k1's COMB_BLOCKS and COMB_TEETH, the signing table
+#                          (default 11,6, the library's default: 22 KiB)
+#   PQB_ECC_IRAM=1|2       1: libsecp256k1's code and signing table, and mbedTLS's
+#                          big-number and elliptic-curve code, in internal RAM
+#                          (pqb_ecc_iram.lf; with PQB_ECC_WOLF, wolfSSL's code too,
+#                          pqb_ecc_iram_wolf.lf); 2: libsecp256k1's verification tables
+#                          too (pqb_ecc_iram_verify.lf; needs a small PQB_SECP_WINDOW)
+#   PQB_ECC_WOLF=c32       also add wolfSSL v5.9.4's ECDSA over P-521 (ops wolfssl_p521_*;
+#                          third_party/wolfssl, configured by
+#                          harness/common/ecc/pqb_wolfssl_settings.h) with its
+#                          single-precision code for the curve in portable C with
+#                          32-bit words, the only flavor for the ESP32 boards' Xtensa
+#                          and RISC-V cores
+#   PQB_ECC_WOLF_SMALL=1   wolfSSL's smaller and slower SP code (WOLFSSL_SP_SMALL)
+#   PQB_ECC_WOLF_SMALL_STACK=1  SP's large local tables on the heap instead of the stack
+#                          (WOLFSSL_SP_SMALL_STACK)
+#   PQB_ECC_WINDOW=N       mbedTLS's MBEDTLS_ECP_WINDOW_SIZE (default 4; set for the whole
+#                          build in harness/esp-idf/CMakeLists.txt)
+# The other mbedTLS settings (hardware big-number unit, fixed-point tables, and so on)
+# are sdkconfig options; sdkconfig.ecc-l1 turns the chip's cryptography hardware off.
+#
+# Round 6, the SHRINCS draft (off by default; the builds above are unchanged):
+#   PQB_SBIP=1             add the ops of harness/common/op_shrincs_bip.c (job sets "sbip",
+#                          "sbiptree", and "sbipsl"). With PQB_IRAM, the stateful path's
+#                          code goes to IRAM too (pqb_iram_sbip.lf).
 
 set(PQB_ROOT ${CMAKE_CURRENT_LIST_DIR}/../../..)
 set(JADE_MAIN ${PQB_ROOT}/third_party/jade-hbs/main)
@@ -88,6 +122,76 @@ endif()
 set(PQB_LDFRAGMENTS "")
 if(PQB_IRAM)
     set(PQB_LDFRAGMENTS pqb_iram.lf)
+endif()
+if(PQB_ECC AND PQB_ECC_IRAM)
+    list(APPEND PQB_LDFRAGMENTS pqb_ecc_iram.lf)
+    if(PQB_ECC_IRAM EQUAL 2)
+        list(APPEND PQB_LDFRAGMENTS pqb_ecc_iram_verify.lf)
+    endif()
+endif()
+if(PQB_SBIP)
+    list(APPEND PQB_EXTRA_SRCS ${PQB_ROOT}/harness/common/op_shrincs_bip.c
+         ${PQB_ROOT}/harness/common/shrincs_bip/shrincs_sf.c)
+    if(PQB_IRAM)
+        list(APPEND PQB_LDFRAGMENTS pqb_iram_sbip.lf)
+    endif()
+endif()
+set(PQB_EXTRA_INCS "")
+if(PQB_ECC)
+    set(SECP_DIR ${PQB_ROOT}/third_party/secp256k1)
+    if(NOT EXISTS ${SECP_DIR}/src/secp256k1.c)
+        message(FATAL_ERROR "missing ${SECP_DIR}: check out third_party/secp256k1")
+    endif()
+    if(NOT DEFINED PQB_SECP_WINDOW)
+        set(PQB_SECP_WINDOW 15)
+    endif()
+    if(NOT DEFINED PQB_SECP_COMB)
+        set(PQB_SECP_COMB "11,6")
+    endif()
+    string(REPLACE "," ";" PQB_SECP_COMB_LIST "${PQB_SECP_COMB}")
+    list(GET PQB_SECP_COMB_LIST 0 PQB_SECP_COMB_BLOCKS)
+    list(GET PQB_SECP_COMB_LIST 1 PQB_SECP_COMB_TEETH)
+    file(STRINGS ${SECP_DIR}/CMakeLists.txt SECP_VERSION_LINE REGEX "^  VERSION [0-9.]+$")
+    string(REGEX REPLACE "^  VERSION " "" PQB_SECP_VERSION "${SECP_VERSION_LINE}")
+    set(SECP_SRCS ${SECP_DIR}/src/secp256k1.c ${SECP_DIR}/src/precomputed_ecmult.c
+        ${SECP_DIR}/src/precomputed_ecmult_gen.c)
+    set(SECP_DEFS ENABLE_MODULE_EXTRAKEYS=1 ENABLE_MODULE_SCHNORRSIG=1
+        ECMULT_WINDOW_SIZE=${PQB_SECP_WINDOW} COMB_BLOCKS=${PQB_SECP_COMB_BLOCKS}
+        COMB_TEETH=${PQB_SECP_COMB_TEETH})
+    list(APPEND PQB_EXTRA_SRCS ${PQB_ROOT}/harness/common/op_ecc.c ${SECP_SRCS})
+    list(APPEND PQB_EXTRA_INCS ${SECP_DIR}/include)
+    set(OPECC_DEFS PQB_SECP_WINDOW=${PQB_SECP_WINDOW}
+        PQB_SECP_COMB_BLOCKS=${PQB_SECP_COMB_BLOCKS}
+        PQB_SECP_COMB_TEETH=${PQB_SECP_COMB_TEETH}
+        "PQB_SECP_VERSION=\"${PQB_SECP_VERSION}\"")
+    set(WOLF_SRCS "")
+    if(DEFINED PQB_ECC_WOLF AND NOT PQB_ECC_WOLF STREQUAL "")
+        if(NOT PQB_ECC_WOLF STREQUAL "c32")
+            message(FATAL_ERROR "PQB_ECC_WOLF=${PQB_ECC_WOLF}: the ESP32 builds take c32 only")
+        endif()
+        set(WOLF_DIR ${PQB_ROOT}/third_party/wolfssl)
+        if(NOT EXISTS ${WOLF_DIR}/wolfcrypt/src/sp_c32.c)
+            message(FATAL_ERROR "missing ${WOLF_DIR}: check out wolfSSL v5.9.4")
+        endif()
+        set(WOLF_SRCS ecc.c sp_int.c sp_${PQB_ECC_WOLF}.c wolfmath.c hmac.c sha512.c
+            random.c)
+        list(TRANSFORM WOLF_SRCS PREPEND ${WOLF_DIR}/wolfcrypt/src/)
+        set(WOLF_DEFS WOLFSSL_USER_SETTINGS PQB_WOLF_SP=${PQB_ECC_WOLF})
+        if(PQB_ECC_WOLF_SMALL)
+            list(APPEND WOLF_DEFS PQB_WOLF_SMALL)
+        endif()
+        if(PQB_ECC_WOLF_SMALL_STACK)
+            list(APPEND WOLF_DEFS PQB_WOLF_SMALL_STACK)
+        endif()
+        set(WOLF_INCS ${PQB_ROOT}/harness/common/ecc/wolfssl_user ${WOLF_DIR})
+        list(APPEND OPECC_DEFS PQB_ECC_WOLFSSL ${WOLF_DEFS})
+        list(APPEND PQB_EXTRA_SRCS ${WOLF_SRCS})
+        if(PQB_ECC_IRAM)
+            list(APPEND PQB_LDFRAGMENTS pqb_ecc_iram_wolf.lf)
+        endif()
+    elseif(PQB_ECC_WOLF_SMALL OR PQB_ECC_WOLF_SMALL_STACK)
+        message(FATAL_ERROR "PQB_ECC_WOLF_SMALL and PQB_ECC_WOLF_SMALL_STACK need PQB_ECC_WOLF")
+    endif()
 endif()
 
 if(NOT CMAKE_BUILD_EARLY_EXPANSION)
@@ -144,6 +248,7 @@ idf_component_register(
          ${PQB_ROOT}/harness/common/vectors.c ${PQB_ROOT}/harness/common/vectors_blob.c
          ${SCHEME_SRCS} ${MLDSA_SRCS} ${FNDSA_SRCS}
     PRIV_INCLUDE_DIRS ${PQB_SHIM_DIRS} ${GEN} ${PQB_ROOT}/harness/common ${FNDSA_DIR}
+                      ${PQB_EXTRA_INCS}
     PRIV_REQUIRES mbedtls esp_timer esp_hw_support esp_driver_usb_serial_jtag esp_driver_uart
     LDFRAGMENTS ${PQB_LDFRAGMENTS})
 
@@ -179,6 +284,24 @@ if(PQB_MICROBENCH)
 endif()
 if(PQB_SCREEN)
     target_compile_definitions(${COMPONENT_LIB} PRIVATE PQB_SCREEN=1)
+endif()
+if(PQB_SBIP)
+    target_compile_definitions(${COMPONENT_LIB} PRIVATE PQB_SBIP=1)
+endif()
+if(PQB_ECC)
+    target_compile_definitions(${COMPONENT_LIB} PRIVATE PQB_ECC=1)
+    set_source_files_properties(${SECP_SRCS} PROPERTIES COMPILE_DEFINITIONS "${SECP_DEFS}")
+    set_source_files_properties(${PQB_ROOT}/harness/common/op_ecc.c PROPERTIES
+        COMPILE_DEFINITIONS "${OPECC_DEFS}")
+    if(WOLF_SRCS)
+        # bench_esp.c lists the wolfSSL jobs; op_ecc.c and wolfSSL read the settings
+        target_compile_definitions(${COMPONENT_LIB} PRIVATE PQB_ECC_WOLFSSL=1)
+        set_source_files_properties(${PQB_ROOT}/harness/common/op_ecc.c PROPERTIES
+            INCLUDE_DIRECTORIES "${WOLF_INCS}")
+        set_source_files_properties(${WOLF_SRCS} PROPERTIES
+            COMPILE_DEFINITIONS "${WOLF_DEFS}" INCLUDE_DIRECTORIES "${WOLF_INCS}"
+            OBJECT_DEPENDS "${PQB_ROOT}/harness/common/ecc/pqb_wolfssl_settings.h")
+    endif()
 endif()
 if(PQB_SHA_API STREQUAL "direct")
     target_compile_definitions(${COMPONENT_LIB} PRIVATE PQB_SHA_API_DIRECT=1)

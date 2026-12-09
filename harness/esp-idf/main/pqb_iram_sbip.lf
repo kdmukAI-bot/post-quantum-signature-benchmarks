@@ -1,0 +1,6 @@
+# PQB_IRAM=1 with PQB_SBIP=1: the stateful path of the SHRINCS draft in IRAM, beside the
+# scheme code that pqb_iram.lf places there.
+[mapping:pqb_iram_sbip]
+archive: libmain.a
+entries:
+    shrincs_sf (noflash)

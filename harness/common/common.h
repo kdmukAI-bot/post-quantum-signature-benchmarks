@@ -46,6 +46,12 @@ int run_shrincs_op(const char* op, uint32_t x, uint32_t swn, op_result_t* r);
 int run_xmss_op(const char* op, uint32_t x, op_result_t* r);
 int run_mldsa_op(const char* op, uint32_t x, op_result_t* r);
 int run_fndsa_op(const char* op, uint32_t x, op_result_t* r);
+/* Round 5, elliptic-curve signatures (op_ecc.c): only in builds with PQB_ECC defined. */
+int run_ecc_op(const char* op, uint32_t x, op_result_t* r);
+/* The ECC build's library versions and table settings, for an environment line. */
+void pqb_ecc_env(char* buf, size_t len);
+/* Round 6, the SHRINCS draft (op_shrincs_bip.c): only in builds with PQB_SBIP defined. */
+int run_sbip_op(const char* op, uint32_t x, op_result_t* r);
 /* Tries every module above; same return convention. */
 int run_op(const char* op, uint32_t x, uint32_t swn, op_result_t* r);
 /* 1 if the op's swn column is filled (SHRINCS signing and verification). */

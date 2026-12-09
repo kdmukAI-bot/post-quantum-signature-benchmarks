@@ -1,0 +1,188 @@
+# Round 6 on the Pi Zero 2 W: the SHRINCS draft's stateful and stateless paths
+# (scripts/r6_pi_queue.sh). One core. The sphincs40 lines repeat an earlier round's
+# operation, to check that these builds run at the same speed.
+# L3
+r6-pi02w-shrincsB-asmneonbe-apinative-opto3-lto-sbip|r6-L3 shrincs-B asmneonbe native; -O3 -flto|sbip_signk_u31|100
+r6-pi02w-shrincsB-asmneonbe-apinative-opto3-lto-sbip|r6-L3 shrincs-B asmneonbe native; -O3 -flto|sbip_verify_u31|100
+r6-pi02w-shrincsB-asmneonbe-apinative-opto3-lto-sbip|r6-L3 shrincs-B asmneonbe native; -O3 -flto|sbip_signk_u255|100
+r6-pi02w-shrincsB-asmneonbe-apinative-opto3-lto-sbip|r6-L3 shrincs-B asmneonbe native; -O3 -flto|sbip_verify_u255|100
+r6-pi02w-shrincsB-asmneonbe-apinative-opto3-lto-sbip|r6-L3 shrincs-B asmneonbe native; -O3 -flto|sbip_signk_b8|100
+r6-pi02w-shrincsB-asmneonbe-apinative-opto3-lto-sbip|r6-L3 shrincs-B asmneonbe native; -O3 -flto|sbip_verify_b8|100
+r6-pi02w-shrincsB-asmneonbe-apinative-opto3-lto-sbip|r6-L3 shrincs-B asmneonbe native; -O3 -flto|sbip_signk_b10|100
+r6-pi02w-shrincsB-asmneonbe-apinative-opto3-lto-sbip|r6-L3 shrincs-B asmneonbe native; -O3 -flto|sbip_verify_b10|100
+r6-pi02w-shrincsB-asmneonbe-apinative-opto3-lto-sbip|r6-L3 shrincs-B asmneonbe native; -O3 -flto|sbip_signk_b12|100
+r6-pi02w-shrincsB-asmneonbe-apinative-opto3-lto-sbip|r6-L3 shrincs-B asmneonbe native; -O3 -flto|sbip_verify_b12|100
+r6-pi02w-shrincsB-asmneonbe-apinative-opto3-lto-sbip|r6-L3 shrincs-B asmneonbe native; -O3 -flto|sbip_verify_first|100
+r6-pi02w-shrincsB-asmneonbe-apinative-opto3-lto-sbip|r6-L3 shrincs-B asmneonbe native; -O3 -flto|sbip_verify_last|100
+r6-pi02w-shrincsB-asmneonbe-apinative-opto3-lto-sbip|r6-L3 shrincs-B asmneonbe native; -O3 -flto|sbip_tree_u31|10
+r6-pi02w-shrincsB-asmneonbe-apinative-opto3-lto-sbip|r6-L3 shrincs-B asmneonbe native; -O3 -flto|sbip_sign_u31|10
+r6-pi02w-shrincsB-asmneonbe-apinative-opto3-lto-sbip|r6-L3 shrincs-B asmneonbe native; -O3 -flto|sbip_keygen_u31|10
+r6-pi02w-shrincsB-asmneonbe-apinative-opto3-lto-sbip|r6-L3 shrincs-B asmneonbe native; -O3 -flto|sbip_tree_u255|10
+r6-pi02w-shrincsB-asmneonbe-apinative-opto3-lto-sbip|r6-L3 shrincs-B asmneonbe native; -O3 -flto|sbip_sign_u255|10
+r6-pi02w-shrincsB-asmneonbe-apinative-opto3-lto-sbip|r6-L3 shrincs-B asmneonbe native; -O3 -flto|sbip_keygen_u255|10
+r6-pi02w-shrincsB-asmneonbe-apinative-opto3-lto-sbip|r6-L3 shrincs-B asmneonbe native; -O3 -flto|sbip_tree_b8|10
+r6-pi02w-shrincsB-asmneonbe-apinative-opto3-lto-sbip|r6-L3 shrincs-B asmneonbe native; -O3 -flto|sbip_sign_b8|10
+r6-pi02w-shrincsB-asmneonbe-apinative-opto3-lto-sbip|r6-L3 shrincs-B asmneonbe native; -O3 -flto|sbip_keygen_b8|10
+r6-pi02w-shrincsB-asmneonbe-apinative-opto3-lto-sbip|r6-L3 shrincs-B asmneonbe native; -O3 -flto|sbip_tree_b10|10
+r6-pi02w-shrincsB-asmneonbe-apinative-opto3-lto-sbip|r6-L3 shrincs-B asmneonbe native; -O3 -flto|sbip_sign_b10|10
+r6-pi02w-shrincsB-asmneonbe-apinative-opto3-lto-sbip|r6-L3 shrincs-B asmneonbe native; -O3 -flto|sbip_keygen_b10|10
+r6-pi02w-shrincsB-asmneonbe-apinative-opto3-lto-sbip|r6-L3 shrincs-B asmneonbe native; -O3 -flto|sbip_tree_b12|10
+r6-pi02w-shrincsB-asmneonbe-apinative-opto3-lto-sbip|r6-L3 shrincs-B asmneonbe native; -O3 -flto|sbip_sign_b12|10
+r6-pi02w-shrincsB-asmneonbe-apinative-opto3-lto-sbip|r6-L3 shrincs-B asmneonbe native; -O3 -flto|sbip_keygen_b12|10
+r6-pi02w-shrincsB-asmneonbe-apinative-opto3-lto-sbip|r6-L3 shrincs-B asmneonbe native; -O3 -flto|sbip_sign_sl|10
+r6-pi02w-shrincsB-asmneonbe-apinative-opto3-lto-sbip|r6-L3 shrincs-B asmneonbe native; -O3 -flto|sbip_verify_sl|10
+r6-pi02w-shrincsB-asmneonbe-apinative-opto3-lto-sbip|r6-L3 shrincs-B asmneonbe native; -O3 -flto|sphincs40_sign|10
+r6-pi02w-shrincsB-asmneonbe-apinative-opto3-lto-sbip|r6-L3 shrincs-B asmneonbe native; -O3 -flto|sphincs40_verify|10
+# L2
+r6-pi02w-shrincsB-openssl-optstatic-sbip|r6-L2 shrincs-B openssl static; -O2|sbip_signk_u31|100
+r6-pi02w-shrincsB-openssl-optstatic-sbip|r6-L2 shrincs-B openssl static; -O2|sbip_verify_u31|100
+r6-pi02w-shrincsB-openssl-optstatic-sbip|r6-L2 shrincs-B openssl static; -O2|sbip_signk_u255|100
+r6-pi02w-shrincsB-openssl-optstatic-sbip|r6-L2 shrincs-B openssl static; -O2|sbip_verify_u255|100
+r6-pi02w-shrincsB-openssl-optstatic-sbip|r6-L2 shrincs-B openssl static; -O2|sbip_signk_b8|100
+r6-pi02w-shrincsB-openssl-optstatic-sbip|r6-L2 shrincs-B openssl static; -O2|sbip_verify_b8|100
+r6-pi02w-shrincsB-openssl-optstatic-sbip|r6-L2 shrincs-B openssl static; -O2|sbip_signk_b10|100
+r6-pi02w-shrincsB-openssl-optstatic-sbip|r6-L2 shrincs-B openssl static; -O2|sbip_verify_b10|100
+r6-pi02w-shrincsB-openssl-optstatic-sbip|r6-L2 shrincs-B openssl static; -O2|sbip_signk_b12|100
+r6-pi02w-shrincsB-openssl-optstatic-sbip|r6-L2 shrincs-B openssl static; -O2|sbip_verify_b12|100
+r6-pi02w-shrincsB-openssl-optstatic-sbip|r6-L2 shrincs-B openssl static; -O2|sbip_verify_first|100
+r6-pi02w-shrincsB-openssl-optstatic-sbip|r6-L2 shrincs-B openssl static; -O2|sbip_verify_last|100
+r6-pi02w-shrincsB-openssl-optstatic-sbip|r6-L2 shrincs-B openssl static; -O2|sbip_tree_u31|10
+r6-pi02w-shrincsB-openssl-optstatic-sbip|r6-L2 shrincs-B openssl static; -O2|sbip_sign_u31|10
+r6-pi02w-shrincsB-openssl-optstatic-sbip|r6-L2 shrincs-B openssl static; -O2|sbip_keygen_u31|10
+r6-pi02w-shrincsB-openssl-optstatic-sbip|r6-L2 shrincs-B openssl static; -O2|sbip_tree_u255|10
+r6-pi02w-shrincsB-openssl-optstatic-sbip|r6-L2 shrincs-B openssl static; -O2|sbip_sign_u255|10
+r6-pi02w-shrincsB-openssl-optstatic-sbip|r6-L2 shrincs-B openssl static; -O2|sbip_keygen_u255|10
+r6-pi02w-shrincsB-openssl-optstatic-sbip|r6-L2 shrincs-B openssl static; -O2|sbip_tree_b8|10
+r6-pi02w-shrincsB-openssl-optstatic-sbip|r6-L2 shrincs-B openssl static; -O2|sbip_sign_b8|10
+r6-pi02w-shrincsB-openssl-optstatic-sbip|r6-L2 shrincs-B openssl static; -O2|sbip_keygen_b8|10
+r6-pi02w-shrincsB-openssl-optstatic-sbip|r6-L2 shrincs-B openssl static; -O2|sbip_tree_b10|10
+r6-pi02w-shrincsB-openssl-optstatic-sbip|r6-L2 shrincs-B openssl static; -O2|sbip_sign_b10|10
+r6-pi02w-shrincsB-openssl-optstatic-sbip|r6-L2 shrincs-B openssl static; -O2|sbip_keygen_b10|10
+r6-pi02w-shrincsB-openssl-optstatic-sbip|r6-L2 shrincs-B openssl static; -O2|sbip_tree_b12|10
+r6-pi02w-shrincsB-openssl-optstatic-sbip|r6-L2 shrincs-B openssl static; -O2|sbip_sign_b12|10
+r6-pi02w-shrincsB-openssl-optstatic-sbip|r6-L2 shrincs-B openssl static; -O2|sbip_keygen_b12|10
+r6-pi02w-shrincsB-openssl-optstatic-sbip|r6-L2 shrincs-B openssl static; -O2|sbip_sign_sl|10
+r6-pi02w-shrincsB-openssl-optstatic-sbip|r6-L2 shrincs-B openssl static; -O2|sbip_verify_sl|10
+r6-pi02w-shrincsB-openssl-optstatic-sbip|r6-L2 shrincs-B openssl static; -O2|sphincs40_sign|10
+r6-pi02w-shrincsB-openssl-optstatic-sbip|r6-L2 shrincs-B openssl static; -O2|sphincs40_verify|10
+# L1
+r6-pi02w-shrincsB-soft-apidirect-sbip|r6-L1 shrincs-B plain-c direct; -O2|sbip_signk_u31|100
+r6-pi02w-shrincsB-soft-apidirect-sbip|r6-L1 shrincs-B plain-c direct; -O2|sbip_verify_u31|100
+r6-pi02w-shrincsB-soft-apidirect-sbip|r6-L1 shrincs-B plain-c direct; -O2|sbip_signk_u255|100
+r6-pi02w-shrincsB-soft-apidirect-sbip|r6-L1 shrincs-B plain-c direct; -O2|sbip_verify_u255|100
+r6-pi02w-shrincsB-soft-apidirect-sbip|r6-L1 shrincs-B plain-c direct; -O2|sbip_signk_b8|100
+r6-pi02w-shrincsB-soft-apidirect-sbip|r6-L1 shrincs-B plain-c direct; -O2|sbip_verify_b8|100
+r6-pi02w-shrincsB-soft-apidirect-sbip|r6-L1 shrincs-B plain-c direct; -O2|sbip_signk_b10|100
+r6-pi02w-shrincsB-soft-apidirect-sbip|r6-L1 shrincs-B plain-c direct; -O2|sbip_verify_b10|100
+r6-pi02w-shrincsB-soft-apidirect-sbip|r6-L1 shrincs-B plain-c direct; -O2|sbip_signk_b12|100
+r6-pi02w-shrincsB-soft-apidirect-sbip|r6-L1 shrincs-B plain-c direct; -O2|sbip_verify_b12|100
+r6-pi02w-shrincsB-soft-apidirect-sbip|r6-L1 shrincs-B plain-c direct; -O2|sbip_verify_first|100
+r6-pi02w-shrincsB-soft-apidirect-sbip|r6-L1 shrincs-B plain-c direct; -O2|sbip_verify_last|100
+r6-pi02w-shrincsB-soft-apidirect-sbip|r6-L1 shrincs-B plain-c direct; -O2|sbip_tree_u31|10
+r6-pi02w-shrincsB-soft-apidirect-sbip|r6-L1 shrincs-B plain-c direct; -O2|sbip_sign_u31|10
+r6-pi02w-shrincsB-soft-apidirect-sbip|r6-L1 shrincs-B plain-c direct; -O2|sbip_keygen_u31|10
+r6-pi02w-shrincsB-soft-apidirect-sbip|r6-L1 shrincs-B plain-c direct; -O2|sbip_tree_u255|10
+r6-pi02w-shrincsB-soft-apidirect-sbip|r6-L1 shrincs-B plain-c direct; -O2|sbip_sign_u255|10
+r6-pi02w-shrincsB-soft-apidirect-sbip|r6-L1 shrincs-B plain-c direct; -O2|sbip_keygen_u255|10
+r6-pi02w-shrincsB-soft-apidirect-sbip|r6-L1 shrincs-B plain-c direct; -O2|sbip_tree_b8|10
+r6-pi02w-shrincsB-soft-apidirect-sbip|r6-L1 shrincs-B plain-c direct; -O2|sbip_sign_b8|10
+r6-pi02w-shrincsB-soft-apidirect-sbip|r6-L1 shrincs-B plain-c direct; -O2|sbip_keygen_b8|10
+r6-pi02w-shrincsB-soft-apidirect-sbip|r6-L1 shrincs-B plain-c direct; -O2|sbip_tree_b10|10
+r6-pi02w-shrincsB-soft-apidirect-sbip|r6-L1 shrincs-B plain-c direct; -O2|sbip_sign_b10|10
+r6-pi02w-shrincsB-soft-apidirect-sbip|r6-L1 shrincs-B plain-c direct; -O2|sbip_keygen_b10|10
+r6-pi02w-shrincsB-soft-apidirect-sbip|r6-L1 shrincs-B plain-c direct; -O2|sbip_tree_b12|10
+r6-pi02w-shrincsB-soft-apidirect-sbip|r6-L1 shrincs-B plain-c direct; -O2|sbip_sign_b12|10
+r6-pi02w-shrincsB-soft-apidirect-sbip|r6-L1 shrincs-B plain-c direct; -O2|sbip_keygen_b12|10
+r6-pi02w-shrincsB-soft-apidirect-sbip|r6-L1 shrincs-B plain-c direct; -O2|sbip_sign_sl|10
+r6-pi02w-shrincsB-soft-apidirect-sbip|r6-L1 shrincs-B plain-c direct; -O2|sbip_verify_sl|10
+r6-pi02w-shrincsB-soft-apidirect-sbip|r6-L1 shrincs-B plain-c direct; -O2|sphincs40_sign|10
+r6-pi02w-shrincsB-soft-apidirect-sbip|r6-L1 shrincs-B plain-c direct; -O2|sphincs40_verify|10
+# Memory builds (MEM=1): peak stack and heap; their times are not used. Level 2 uses the
+# shared libcrypto here, because the static one aborts at exit in a memory build.
+r6-pi02w-shrincsB-asmneonbe-apinative-opto3-lto-mem-sbip|r6-L3 mem shrincs-B asmneonbe native; -O3 -flto|sbip_signk_u31|3
+r6-pi02w-shrincsB-asmneonbe-apinative-opto3-lto-mem-sbip|r6-L3 mem shrincs-B asmneonbe native; -O3 -flto|sbip_verify_u31|3
+r6-pi02w-shrincsB-asmneonbe-apinative-opto3-lto-mem-sbip|r6-L3 mem shrincs-B asmneonbe native; -O3 -flto|sbip_signk_u255|3
+r6-pi02w-shrincsB-asmneonbe-apinative-opto3-lto-mem-sbip|r6-L3 mem shrincs-B asmneonbe native; -O3 -flto|sbip_verify_u255|3
+r6-pi02w-shrincsB-asmneonbe-apinative-opto3-lto-mem-sbip|r6-L3 mem shrincs-B asmneonbe native; -O3 -flto|sbip_signk_b8|3
+r6-pi02w-shrincsB-asmneonbe-apinative-opto3-lto-mem-sbip|r6-L3 mem shrincs-B asmneonbe native; -O3 -flto|sbip_verify_b8|3
+r6-pi02w-shrincsB-asmneonbe-apinative-opto3-lto-mem-sbip|r6-L3 mem shrincs-B asmneonbe native; -O3 -flto|sbip_signk_b10|3
+r6-pi02w-shrincsB-asmneonbe-apinative-opto3-lto-mem-sbip|r6-L3 mem shrincs-B asmneonbe native; -O3 -flto|sbip_verify_b10|3
+r6-pi02w-shrincsB-asmneonbe-apinative-opto3-lto-mem-sbip|r6-L3 mem shrincs-B asmneonbe native; -O3 -flto|sbip_signk_b12|3
+r6-pi02w-shrincsB-asmneonbe-apinative-opto3-lto-mem-sbip|r6-L3 mem shrincs-B asmneonbe native; -O3 -flto|sbip_verify_b12|3
+r6-pi02w-shrincsB-asmneonbe-apinative-opto3-lto-mem-sbip|r6-L3 mem shrincs-B asmneonbe native; -O3 -flto|sbip_verify_first|3
+r6-pi02w-shrincsB-asmneonbe-apinative-opto3-lto-mem-sbip|r6-L3 mem shrincs-B asmneonbe native; -O3 -flto|sbip_verify_last|3
+r6-pi02w-shrincsB-asmneonbe-apinative-opto3-lto-mem-sbip|r6-L3 mem shrincs-B asmneonbe native; -O3 -flto|sbip_tree_u31|3
+r6-pi02w-shrincsB-asmneonbe-apinative-opto3-lto-mem-sbip|r6-L3 mem shrincs-B asmneonbe native; -O3 -flto|sbip_sign_u31|3
+r6-pi02w-shrincsB-asmneonbe-apinative-opto3-lto-mem-sbip|r6-L3 mem shrincs-B asmneonbe native; -O3 -flto|sbip_keygen_u31|3
+r6-pi02w-shrincsB-asmneonbe-apinative-opto3-lto-mem-sbip|r6-L3 mem shrincs-B asmneonbe native; -O3 -flto|sbip_tree_u255|3
+r6-pi02w-shrincsB-asmneonbe-apinative-opto3-lto-mem-sbip|r6-L3 mem shrincs-B asmneonbe native; -O3 -flto|sbip_sign_u255|3
+r6-pi02w-shrincsB-asmneonbe-apinative-opto3-lto-mem-sbip|r6-L3 mem shrincs-B asmneonbe native; -O3 -flto|sbip_keygen_u255|3
+r6-pi02w-shrincsB-asmneonbe-apinative-opto3-lto-mem-sbip|r6-L3 mem shrincs-B asmneonbe native; -O3 -flto|sbip_tree_b8|3
+r6-pi02w-shrincsB-asmneonbe-apinative-opto3-lto-mem-sbip|r6-L3 mem shrincs-B asmneonbe native; -O3 -flto|sbip_sign_b8|3
+r6-pi02w-shrincsB-asmneonbe-apinative-opto3-lto-mem-sbip|r6-L3 mem shrincs-B asmneonbe native; -O3 -flto|sbip_keygen_b8|3
+r6-pi02w-shrincsB-asmneonbe-apinative-opto3-lto-mem-sbip|r6-L3 mem shrincs-B asmneonbe native; -O3 -flto|sbip_tree_b10|3
+r6-pi02w-shrincsB-asmneonbe-apinative-opto3-lto-mem-sbip|r6-L3 mem shrincs-B asmneonbe native; -O3 -flto|sbip_sign_b10|3
+r6-pi02w-shrincsB-asmneonbe-apinative-opto3-lto-mem-sbip|r6-L3 mem shrincs-B asmneonbe native; -O3 -flto|sbip_keygen_b10|3
+r6-pi02w-shrincsB-asmneonbe-apinative-opto3-lto-mem-sbip|r6-L3 mem shrincs-B asmneonbe native; -O3 -flto|sbip_tree_b12|3
+r6-pi02w-shrincsB-asmneonbe-apinative-opto3-lto-mem-sbip|r6-L3 mem shrincs-B asmneonbe native; -O3 -flto|sbip_sign_b12|3
+r6-pi02w-shrincsB-asmneonbe-apinative-opto3-lto-mem-sbip|r6-L3 mem shrincs-B asmneonbe native; -O3 -flto|sbip_keygen_b12|3
+r6-pi02w-shrincsB-asmneonbe-apinative-opto3-lto-mem-sbip|r6-L3 mem shrincs-B asmneonbe native; -O3 -flto|sbip_sign_sl|3
+r6-pi02w-shrincsB-asmneonbe-apinative-opto3-lto-mem-sbip|r6-L3 mem shrincs-B asmneonbe native; -O3 -flto|sbip_verify_sl|3
+r6-pi02w-shrincsB-openssl-mem-sbip|r6-L2 mem shrincs-B openssl shared; -O2|sbip_signk_u31|3
+r6-pi02w-shrincsB-openssl-mem-sbip|r6-L2 mem shrincs-B openssl shared; -O2|sbip_verify_u31|3
+r6-pi02w-shrincsB-openssl-mem-sbip|r6-L2 mem shrincs-B openssl shared; -O2|sbip_signk_u255|3
+r6-pi02w-shrincsB-openssl-mem-sbip|r6-L2 mem shrincs-B openssl shared; -O2|sbip_verify_u255|3
+r6-pi02w-shrincsB-openssl-mem-sbip|r6-L2 mem shrincs-B openssl shared; -O2|sbip_signk_b8|3
+r6-pi02w-shrincsB-openssl-mem-sbip|r6-L2 mem shrincs-B openssl shared; -O2|sbip_verify_b8|3
+r6-pi02w-shrincsB-openssl-mem-sbip|r6-L2 mem shrincs-B openssl shared; -O2|sbip_signk_b10|3
+r6-pi02w-shrincsB-openssl-mem-sbip|r6-L2 mem shrincs-B openssl shared; -O2|sbip_verify_b10|3
+r6-pi02w-shrincsB-openssl-mem-sbip|r6-L2 mem shrincs-B openssl shared; -O2|sbip_signk_b12|3
+r6-pi02w-shrincsB-openssl-mem-sbip|r6-L2 mem shrincs-B openssl shared; -O2|sbip_verify_b12|3
+r6-pi02w-shrincsB-openssl-mem-sbip|r6-L2 mem shrincs-B openssl shared; -O2|sbip_verify_first|3
+r6-pi02w-shrincsB-openssl-mem-sbip|r6-L2 mem shrincs-B openssl shared; -O2|sbip_verify_last|3
+r6-pi02w-shrincsB-openssl-mem-sbip|r6-L2 mem shrincs-B openssl shared; -O2|sbip_tree_u31|3
+r6-pi02w-shrincsB-openssl-mem-sbip|r6-L2 mem shrincs-B openssl shared; -O2|sbip_sign_u31|3
+r6-pi02w-shrincsB-openssl-mem-sbip|r6-L2 mem shrincs-B openssl shared; -O2|sbip_keygen_u31|3
+r6-pi02w-shrincsB-openssl-mem-sbip|r6-L2 mem shrincs-B openssl shared; -O2|sbip_tree_u255|3
+r6-pi02w-shrincsB-openssl-mem-sbip|r6-L2 mem shrincs-B openssl shared; -O2|sbip_sign_u255|3
+r6-pi02w-shrincsB-openssl-mem-sbip|r6-L2 mem shrincs-B openssl shared; -O2|sbip_keygen_u255|3
+r6-pi02w-shrincsB-openssl-mem-sbip|r6-L2 mem shrincs-B openssl shared; -O2|sbip_tree_b8|3
+r6-pi02w-shrincsB-openssl-mem-sbip|r6-L2 mem shrincs-B openssl shared; -O2|sbip_sign_b8|3
+r6-pi02w-shrincsB-openssl-mem-sbip|r6-L2 mem shrincs-B openssl shared; -O2|sbip_keygen_b8|3
+r6-pi02w-shrincsB-openssl-mem-sbip|r6-L2 mem shrincs-B openssl shared; -O2|sbip_tree_b10|3
+r6-pi02w-shrincsB-openssl-mem-sbip|r6-L2 mem shrincs-B openssl shared; -O2|sbip_sign_b10|3
+r6-pi02w-shrincsB-openssl-mem-sbip|r6-L2 mem shrincs-B openssl shared; -O2|sbip_keygen_b10|3
+r6-pi02w-shrincsB-openssl-mem-sbip|r6-L2 mem shrincs-B openssl shared; -O2|sbip_tree_b12|3
+r6-pi02w-shrincsB-openssl-mem-sbip|r6-L2 mem shrincs-B openssl shared; -O2|sbip_sign_b12|3
+r6-pi02w-shrincsB-openssl-mem-sbip|r6-L2 mem shrincs-B openssl shared; -O2|sbip_keygen_b12|3
+r6-pi02w-shrincsB-openssl-mem-sbip|r6-L2 mem shrincs-B openssl shared; -O2|sbip_sign_sl|3
+r6-pi02w-shrincsB-openssl-mem-sbip|r6-L2 mem shrincs-B openssl shared; -O2|sbip_verify_sl|3
+r6-pi02w-shrincsB-soft-apidirect-mem-sbip|r6-L1 mem shrincs-B plain-c direct; -O2|sbip_signk_u31|3
+r6-pi02w-shrincsB-soft-apidirect-mem-sbip|r6-L1 mem shrincs-B plain-c direct; -O2|sbip_verify_u31|3
+r6-pi02w-shrincsB-soft-apidirect-mem-sbip|r6-L1 mem shrincs-B plain-c direct; -O2|sbip_signk_u255|3
+r6-pi02w-shrincsB-soft-apidirect-mem-sbip|r6-L1 mem shrincs-B plain-c direct; -O2|sbip_verify_u255|3
+r6-pi02w-shrincsB-soft-apidirect-mem-sbip|r6-L1 mem shrincs-B plain-c direct; -O2|sbip_signk_b8|3
+r6-pi02w-shrincsB-soft-apidirect-mem-sbip|r6-L1 mem shrincs-B plain-c direct; -O2|sbip_verify_b8|3
+r6-pi02w-shrincsB-soft-apidirect-mem-sbip|r6-L1 mem shrincs-B plain-c direct; -O2|sbip_signk_b10|3
+r6-pi02w-shrincsB-soft-apidirect-mem-sbip|r6-L1 mem shrincs-B plain-c direct; -O2|sbip_verify_b10|3
+r6-pi02w-shrincsB-soft-apidirect-mem-sbip|r6-L1 mem shrincs-B plain-c direct; -O2|sbip_signk_b12|3
+r6-pi02w-shrincsB-soft-apidirect-mem-sbip|r6-L1 mem shrincs-B plain-c direct; -O2|sbip_verify_b12|3
+r6-pi02w-shrincsB-soft-apidirect-mem-sbip|r6-L1 mem shrincs-B plain-c direct; -O2|sbip_verify_first|3
+r6-pi02w-shrincsB-soft-apidirect-mem-sbip|r6-L1 mem shrincs-B plain-c direct; -O2|sbip_verify_last|3
+r6-pi02w-shrincsB-soft-apidirect-mem-sbip|r6-L1 mem shrincs-B plain-c direct; -O2|sbip_tree_u31|3
+r6-pi02w-shrincsB-soft-apidirect-mem-sbip|r6-L1 mem shrincs-B plain-c direct; -O2|sbip_sign_u31|3
+r6-pi02w-shrincsB-soft-apidirect-mem-sbip|r6-L1 mem shrincs-B plain-c direct; -O2|sbip_keygen_u31|3
+r6-pi02w-shrincsB-soft-apidirect-mem-sbip|r6-L1 mem shrincs-B plain-c direct; -O2|sbip_tree_u255|3
+r6-pi02w-shrincsB-soft-apidirect-mem-sbip|r6-L1 mem shrincs-B plain-c direct; -O2|sbip_sign_u255|3
+r6-pi02w-shrincsB-soft-apidirect-mem-sbip|r6-L1 mem shrincs-B plain-c direct; -O2|sbip_keygen_u255|3
+r6-pi02w-shrincsB-soft-apidirect-mem-sbip|r6-L1 mem shrincs-B plain-c direct; -O2|sbip_tree_b8|3
+r6-pi02w-shrincsB-soft-apidirect-mem-sbip|r6-L1 mem shrincs-B plain-c direct; -O2|sbip_sign_b8|3
+r6-pi02w-shrincsB-soft-apidirect-mem-sbip|r6-L1 mem shrincs-B plain-c direct; -O2|sbip_keygen_b8|3
+r6-pi02w-shrincsB-soft-apidirect-mem-sbip|r6-L1 mem shrincs-B plain-c direct; -O2|sbip_tree_b10|3
+r6-pi02w-shrincsB-soft-apidirect-mem-sbip|r6-L1 mem shrincs-B plain-c direct; -O2|sbip_sign_b10|3
+r6-pi02w-shrincsB-soft-apidirect-mem-sbip|r6-L1 mem shrincs-B plain-c direct; -O2|sbip_keygen_b10|3
+r6-pi02w-shrincsB-soft-apidirect-mem-sbip|r6-L1 mem shrincs-B plain-c direct; -O2|sbip_tree_b12|3
+r6-pi02w-shrincsB-soft-apidirect-mem-sbip|r6-L1 mem shrincs-B plain-c direct; -O2|sbip_sign_b12|3
+r6-pi02w-shrincsB-soft-apidirect-mem-sbip|r6-L1 mem shrincs-B plain-c direct; -O2|sbip_keygen_b12|3
+r6-pi02w-shrincsB-soft-apidirect-mem-sbip|r6-L1 mem shrincs-B plain-c direct; -O2|sbip_sign_sl|3
+r6-pi02w-shrincsB-soft-apidirect-mem-sbip|r6-L1 mem shrincs-B plain-c direct; -O2|sbip_verify_sl|3

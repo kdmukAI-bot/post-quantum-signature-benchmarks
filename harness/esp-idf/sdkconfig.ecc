@@ -1,0 +1,6 @@
+# Round 5 (PQB_ECC=1 builds). libsecp256k1's default verification tables take 1 MiB of
+# flash, and the whole image comes to about 2 MiB: use a 3 MiB app partition
+# (partitions-ecc.csv) on a 4 MiB flash map (both ESP32 boards have more flash than that).
+CONFIG_ESPTOOLPY_FLASHSIZE_4MB=y
+CONFIG_PARTITION_TABLE_CUSTOM=y
+CONFIG_PARTITION_TABLE_CUSTOM_FILENAME="partitions-ecc.csv"

@@ -7,7 +7,8 @@
  * command line; it then runs that job set, prints CSV, prints "#done", and waits for the
  * next command.
  *
- * Job sets (n defaults to PQB_RUNS): r1, verify, stateless, lattice, smoke, as in
+ * Job sets (n defaults to PQB_RUNS): r1, verify, stateless, lattice, smoke, (round 5,
+ * PQB_ECC=1 builds) ecc, and (round 6, PQB_SBIP=1 builds) sbip, sbiptree, and sbipsl, as in
  * bench_esp.c; microbenchmark builds (PQB_MICROBENCH) add "microbench" and "mbops".
  *
  * Each run executes in a fresh FreeRTOS task pinned to core 0 (priority 5, as on the
@@ -58,6 +59,14 @@ void pqb_microbench(const char* set);
 #define PQB_STACK_LOWRAM (40 * 1024)
 #define PQB_STACK_FNDSA512 (52 * 1024)
 #define PQB_STACK_FNDSA1024 (84 * 1024)
+/* Round 5, as bench_esp.c: mbedTLS keeps its numbers on the heap; libsecp256k1's
+ * verification holds its window tables on the stack (a few KiB). */
+#ifndef PQB_STACK_ECC
+#define PQB_STACK_ECC (24 * 1024)
+#endif
+#ifndef PQB_STACK_WOLF
+#define PQB_STACK_WOLF (48 * 1024) /* as bench_esp.c: wolfSSL's SP tables on the stack */
+#endif
 
 #if defined(SHRINCS_L)
 #define PQB_SWN 140
@@ -139,6 +148,57 @@ static const job_t JOBS_LATTICE[] = {
     { "fndsa1024_verify", 0, PQB_STACK_FNDSA1024 },
 };
 
+#ifdef PQB_ECC
+static const job_t JOBS_ECC[] = {
+    { "libsecp_keygen", 0, PQB_STACK_ECC },
+    { "libsecp_ecdsa_sign", 0, PQB_STACK_ECC },
+    { "libsecp_ecdsa_verify", 0, PQB_STACK_ECC },
+    { "libsecp_schnorr_sign", 0, PQB_STACK_ECC },
+    { "libsecp_schnorr_verify", 0, PQB_STACK_ECC },
+    { "mbedtls_k1_keygen", 0, PQB_STACK_ECC },
+    { "mbedtls_k1_sign", 0, PQB_STACK_ECC },
+    { "mbedtls_k1_verify", 0, PQB_STACK_ECC },
+    { "mbedtls_p521_keygen", 0, PQB_STACK_ECC },
+    { "mbedtls_p521_sign", 0, PQB_STACK_ECC },
+    { "mbedtls_p521_verify", 0, PQB_STACK_ECC },
+#ifdef PQB_ECC_WOLFSSL
+    { "wolfssl_p521_keygen", 0, PQB_STACK_WOLF },
+    { "wolfssl_p521_sign", 0, PQB_STACK_WOLF },
+    { "wolfssl_p521_verify", 0, PQB_STACK_WOLF },
+#endif
+};
+#endif
+
+#ifdef PQB_SBIP
+/* Round 6, the SHRINCS draft (op_shrincs_bip.c), in three sets by duration: "sbip" for the
+ * operations under about 10 ms at level 3, "sbiptree" for those that build a stateful tree,
+ * and "sbipsl" for the stateless path and op_slh.c's matching operations, as a control
+ * against the rounds that published those. */
+static const job_t JOBS_SBIP[] = {
+    { "sbip_signk_u31", 0, STACK_HBS },    { "sbip_signk_u255", 0, STACK_HBS },
+    { "sbip_signk_b8", 0, STACK_HBS },     { "sbip_signk_b10", 0, STACK_HBS },
+    { "sbip_signk_b12", 0, STACK_HBS },    { "sbip_verify_b8", 0, STACK_HBS },
+    { "sbip_verify_b10", 0, STACK_HBS },   { "sbip_verify_b12", 0, STACK_HBS },
+    { "sbip_verify_u255", 0, STACK_HBS },  { "sbip_verify_first", 0, STACK_HBS },
+    { "sbip_verify_last", 0, STACK_HBS },
+};
+static const job_t JOBS_SBIPTREE[] = {
+    { "sbip_tree_u31", 0, STACK_HBS },    { "sbip_tree_u255", 0, STACK_HBS },
+    { "sbip_tree_b8", 0, STACK_HBS },     { "sbip_tree_b10", 0, STACK_HBS },
+    { "sbip_tree_b12", 0, STACK_HBS },    { "sbip_sign_u31", 0, STACK_HBS },
+    { "sbip_sign_u255", 0, STACK_HBS },   { "sbip_sign_b8", 0, STACK_HBS },
+    { "sbip_sign_b10", 0, STACK_HBS },    { "sbip_sign_b12", 0, STACK_HBS },
+    { "sbip_keygen_u31", 0, STACK_HBS },  { "sbip_keygen_u255", 0, STACK_HBS },
+    { "sbip_keygen_b8", 0, STACK_HBS },   { "sbip_keygen_b10", 0, STACK_HBS },
+    { "sbip_keygen_b12", 0, STACK_HBS },
+};
+static const job_t JOBS_SBIPSL[] = {
+    { "sbip_sign_sl", 0, STACK_HBS },     { "sbip_verify_sl", 0, STACK_HBS },
+    { "sphincs40_keygen", 0, STACK_HBS }, { "sphincs40_sign", 0, STACK_HBS },
+    { "sphincs40_verify", 0, STACK_HBS },
+};
+#endif
+
 typedef struct {
     const char* name;
     const job_t* jobs;
@@ -151,6 +211,14 @@ static const job_set_t SETS[] = {
     SET("verify", JOBS_VERIFY),
     SET("stateless", JOBS_STATELESS),
     SET("lattice", JOBS_LATTICE),
+#ifdef PQB_ECC
+    SET("ecc", JOBS_ECC),
+#endif
+#ifdef PQB_SBIP
+    SET("sbip", JOBS_SBIP),
+    SET("sbiptree", JOBS_SBIPTREE),
+    SET("sbipsl", JOBS_SBIPSL),
+#endif
 };
 
 typedef struct {
@@ -231,7 +299,14 @@ static void read_command(char* line, size_t len)
         const uint64_t now = time_us_64();
         if (!prompted || now - last_prompt >= 1000000) {
             pqb_fault_print();
+#ifdef PQB_ECC
+            printf("#ready: send 'run <r1|verify|stateless|lattice|smoke|ecc> [n]'\n");
+#elif defined(PQB_SBIP)
+            printf("#ready: send 'run <r1|verify|stateless|lattice|smoke|sbip|sbiptree|sbipsl> "
+                   "[n]'\n");
+#else
             printf("#ready: send 'run <r1|verify|stateless|lattice|smoke> [n]'\n");
+#endif
             fflush(stdout);
             last_prompt = now;
             prompted = 1;
@@ -268,6 +343,11 @@ static void print_env(const char* set, int runs)
            PQB_OPT_STR, PQB_LTO, PQB_PLACEMENT_STR, PQB_WDT_MS, pqb_fault_watchdog_reboot(),
            set, (unsigned)pqb_heap_free(),
            (unsigned)pqb_heap_largest_free_block());
+#ifdef PQB_ECC
+    char ecc_env[256];
+    pqb_ecc_env(ecc_env, sizeof(ecc_env));
+    printf("#ecc,%s\n", ecc_env);
+#endif
     printf("board,build,op,swn,run,wall_s,cpu_s,out_bytes,out_sha256,verified,"
            "stack_peak_bytes,heap_peak_bytes,heap_min_free_bytes,grind\n");
     fflush(stdout);

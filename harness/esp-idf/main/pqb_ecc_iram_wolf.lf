@@ -1,0 +1,13 @@
+# Round 5, PQB_ECC_IRAM=1 with PQB_ECC_WOLF: wolfSSL's P-521 code in internal RAM
+# instead of flash, as pqb_ecc_iram.lf does for mbedTLS and libsecp256k1. The SP file
+# (sp_c32) holds the field arithmetic, the scalar multiplications, and their tables;
+# hmac and sha512 derive the RFC 6979 nonce.
+[mapping:pqb_ecc_iram_wolf]
+archive: libmain.a
+entries:
+    sp_c32 (noflash)
+    sp_int (noflash)
+    ecc (noflash)
+    wolfmath (noflash)
+    hmac (noflash)
+    sha512 (noflash)

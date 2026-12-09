@@ -1,0 +1,3 @@
+# Round 5, level 3 candidate: as sdkconfig.ecc-l3, with big-number arithmetic in software
+# (the SHA accelerator stays on).
+CONFIG_MBEDTLS_HARDWARE_MPI=n

@@ -9,6 +9,8 @@
  *        pq_bench --write-vectors FILE   (host: write the verification vector blob)
  *        pq_bench --pors-prob M[:S]      (host: PORS+FP grinding success probability
  *                                         from M million samples starting at S million)
+ *        pq_bench --ecc-env              (ECC=1 builds: print the curve libraries'
+ *                                         versions and table settings as "#ecc,...")
  * --save writes run 0's output to DIR; --save-all writes every run's output.
  *
  * CSV columns (round 2, the same on every platform):
@@ -42,7 +44,12 @@ static void usage(void)
             "ops: slh_dsa_{keygen,sign,verify} sphincs40_{keygen,sign,verify} "
             "shrincs_{keygen,sign,selftest,verify,sign_stateless,verify_stateless} "
             "xmss_{keygen,sign,selftest,verify} mldsa{44,65,87}[_lowram]_{keygen,sign,verify} "
-            "fndsa{512,1024}_{keygen,sign,verify}\n");
+            "fndsa{512,1024}_{keygen,sign,verify}\n"
+            "ECC=1 builds: libsecp_{keygen,ecdsa_sign,ecdsa_verify,schnorr_sign,"
+            "schnorr_verify} {mbedtls,openssl}_{p521,k1}_{keygen,sign,verify}; with ECC_WOLF "
+            "also wolfssl_p521_{keygen,sign,verify}\n"
+            "SBIP=1 builds: sbip_{keygen,tree,sign,signk,verify}_{u31,u255,b8,b10,b12} "
+            "sbip_verify_{first,last} sbip_{sign,verify}_sl\n");
     exit(2);
 }
 
@@ -66,6 +73,9 @@ int main(int argc, char** argv)
         { "save", required_argument, 0, 'S' },   { "header", no_argument, 0, 'h' },
         { "save-all", no_argument, 0, 'A' },     { "write-vectors", required_argument, 0, 'W' },
         { "pors-prob", required_argument, 0, 'P' },
+#ifdef PQB_ECC
+        { "ecc-env", no_argument, 0, 'E' },
+#endif
         { 0, 0, 0, 0 },
     };
     int c;
@@ -88,6 +98,14 @@ int main(int argc, char** argv)
             break;
         }
         case 'n': runs = atoi(optarg); break;
+#ifdef PQB_ECC
+        case 'E': {
+            char env[512];
+            pqb_ecc_env(env, sizeof(env));
+            printf("#ecc,%s\n", env);
+            return 0;
+        }
+#endif
         default: usage();
         }
     }

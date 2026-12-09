@@ -1,0 +1,8 @@
+# Round 5, level 1 (portable C): mbedTLS with none of the chip's cryptography hardware.
+# Level 2 is ESP-IDF's default, which sends big-number multiplication to the RSA/MPI
+# accelerator and hashing to the SHA accelerator (the ECC and ECDSA units cover only
+# P-192, P-256, and P-384, so neither secp256k1 nor P-521 reaches them).
+CONFIG_MBEDTLS_HARDWARE_MPI=n
+CONFIG_MBEDTLS_HARDWARE_SHA=n
+CONFIG_MBEDTLS_HARDWARE_ECC=n
+CONFIG_MBEDTLS_HARDWARE_ECDSA_VERIFY=n

@@ -13,6 +13,18 @@
  *   lattice    ML-DSA-44/65/87 (default and reduced-RAM builds of mldsa-native) and
  *              FN-DSA-512/1024: key generation, signing, verification
  *   smoke      every op of verify, lattice, and stateless, one run each
+ *   ecc        round 5, builds with PQB_ECC only: ECDSA over P-521 and secp256k1 with
+ *              mbedTLS, and ECDSA and BIP340 Schnorr over secp256k1 with libsecp256k1
+ *              (key generation, signing, verification; harness/common/op_ecc.c), and
+ *              in builds with PQB_ECC_WOLF also ECDSA over P-521 with wolfSSL. These
+ *              builds also print a "#ecc" line with the library versions and table
+ *              settings after "#env".
+ *   sbip, sbiptree, sbipsl
+ *              round 6, builds with PQB_SBIP only: the SHRINCS draft
+ *              (harness/common/op_shrincs_bip.c). sbip has signing with the tree's nodes
+ *              in memory, and verification; sbiptree has building the stateful tree,
+ *              signing without its nodes, and key generation; sbipsl has the stateless
+ *              path, and SPHINCS+ 2^40 as a control.
  *
  * Each run executes in a fresh task, so the task's stack high-water mark is that run's
  * peak stack use, and the printing (which uses stack of its own) happens in app_main.
@@ -158,6 +170,68 @@ static const job_t JOBS_LATTICE[] = {
     { "fndsa1024_verify", 0, PQB_STACK_FNDSA1024 },
 };
 
+#ifdef PQB_ECC
+/* mbedTLS keeps its numbers on the heap; libsecp256k1's verification holds its window
+ * tables on the stack (a few KiB). */
+#ifndef PQB_STACK_ECC
+#define PQB_STACK_ECC (24 * 1024)
+#endif
+/* wolfSSL's fast SP code keeps its tables on the stack: P-521 verification peaked at
+ * 25.4 KB on the host. 48 KiB, as for the hash-based ops, leaves room for the 32-bit
+ * cores' frames. */
+#ifndef PQB_STACK_WOLF
+#define PQB_STACK_WOLF (48 * 1024)
+#endif
+static const job_t JOBS_ECC[] = {
+    { "libsecp_keygen", 0, PQB_STACK_ECC },
+    { "libsecp_ecdsa_sign", 0, PQB_STACK_ECC },
+    { "libsecp_ecdsa_verify", 0, PQB_STACK_ECC },
+    { "libsecp_schnorr_sign", 0, PQB_STACK_ECC },
+    { "libsecp_schnorr_verify", 0, PQB_STACK_ECC },
+    { "mbedtls_k1_keygen", 0, PQB_STACK_ECC },
+    { "mbedtls_k1_sign", 0, PQB_STACK_ECC },
+    { "mbedtls_k1_verify", 0, PQB_STACK_ECC },
+    { "mbedtls_p521_keygen", 0, PQB_STACK_ECC },
+    { "mbedtls_p521_sign", 0, PQB_STACK_ECC },
+    { "mbedtls_p521_verify", 0, PQB_STACK_ECC },
+#ifdef PQB_ECC_WOLFSSL
+    { "wolfssl_p521_keygen", 0, PQB_STACK_WOLF },
+    { "wolfssl_p521_sign", 0, PQB_STACK_WOLF },
+    { "wolfssl_p521_verify", 0, PQB_STACK_WOLF },
+#endif
+};
+#endif
+
+#ifdef PQB_SBIP
+/* Round 6, the SHRINCS draft (op_shrincs_bip.c), in three sets by duration: "sbip" for the
+ * operations under about 10 ms at level 3, "sbiptree" for those that build a stateful tree,
+ * and "sbipsl" for the stateless path and op_slh.c's matching operations, as a control
+ * against the rounds that published those. */
+static const job_t JOBS_SBIP[] = {
+    { "sbip_signk_u31", 0, STACK_HBS },    { "sbip_signk_u255", 0, STACK_HBS },
+    { "sbip_signk_b8", 0, STACK_HBS },     { "sbip_signk_b10", 0, STACK_HBS },
+    { "sbip_signk_b12", 0, STACK_HBS },    { "sbip_verify_b8", 0, STACK_HBS },
+    { "sbip_verify_b10", 0, STACK_HBS },   { "sbip_verify_b12", 0, STACK_HBS },
+    { "sbip_verify_u255", 0, STACK_HBS },  { "sbip_verify_first", 0, STACK_HBS },
+    { "sbip_verify_last", 0, STACK_HBS },
+};
+static const job_t JOBS_SBIPTREE[] = {
+    { "sbip_tree_u31", 0, STACK_HBS },    { "sbip_tree_u255", 0, STACK_HBS },
+    { "sbip_tree_b8", 0, STACK_HBS },     { "sbip_tree_b10", 0, STACK_HBS },
+    { "sbip_tree_b12", 0, STACK_HBS },    { "sbip_sign_u31", 0, STACK_HBS },
+    { "sbip_sign_u255", 0, STACK_HBS },   { "sbip_sign_b8", 0, STACK_HBS },
+    { "sbip_sign_b10", 0, STACK_HBS },    { "sbip_sign_b12", 0, STACK_HBS },
+    { "sbip_keygen_u31", 0, STACK_HBS },  { "sbip_keygen_u255", 0, STACK_HBS },
+    { "sbip_keygen_b8", 0, STACK_HBS },   { "sbip_keygen_b10", 0, STACK_HBS },
+    { "sbip_keygen_b12", 0, STACK_HBS },
+};
+static const job_t JOBS_SBIPSL[] = {
+    { "sbip_sign_sl", 0, STACK_HBS },     { "sbip_verify_sl", 0, STACK_HBS },
+    { "sphincs40_keygen", 0, STACK_HBS }, { "sphincs40_sign", 0, STACK_HBS },
+    { "sphincs40_verify", 0, STACK_HBS },
+};
+#endif
+
 typedef struct {
     const char* name;
     const job_t* jobs;
@@ -170,6 +244,14 @@ static const job_set_t SETS[] = {
     SET("verify", JOBS_VERIFY),
     SET("stateless", JOBS_STATELESS),
     SET("lattice", JOBS_LATTICE),
+#ifdef PQB_ECC
+    SET("ecc", JOBS_ECC),
+#endif
+#ifdef PQB_SBIP
+    SET("sbip", JOBS_SBIP),
+    SET("sbiptree", JOBS_SBIPTREE),
+    SET("sbipsl", JOBS_SBIPSL),
+#endif
 };
 
 typedef struct {
@@ -269,7 +351,14 @@ static void read_command(char* line, size_t len)
     for (;;) {
         const int64_t now = esp_timer_get_time();
         if (now - last_prompt >= 1000000) {
+#ifdef PQB_ECC
+            printf("#ready: send 'run <r1|verify|stateless|lattice|smoke|ecc> [n]'\n");
+#elif defined(PQB_SBIP)
+            printf("#ready: send 'run <r1|verify|stateless|lattice|smoke|sbip|sbiptree|sbipsl> "
+                   "[n]'\n");
+#else
             printf("#ready: send 'run <r1|verify|stateless|lattice|smoke> [n]'\n");
+#endif
             fflush(stdout);
             last_prompt = now;
         }
@@ -312,6 +401,33 @@ static void print_env(const char* set, int runs)
 #endif
            set, (unsigned)heap_caps_get_free_size(MALLOC_CAP_INTERNAL),
            (unsigned)heap_caps_get_largest_free_block(MALLOC_CAP_INTERNAL));
+#ifdef PQB_ECC
+    char ecc_env[256];
+    pqb_ecc_env(ecc_env, sizeof(ecc_env));
+    printf("#ecc,%s,hardware_mpi=%d,mpi_interrupt=%d,hardware_sha=%d,hardware_ecc=%d\n",
+           ecc_env,
+#ifdef CONFIG_MBEDTLS_HARDWARE_MPI
+           1,
+#else
+           0,
+#endif
+#ifdef CONFIG_MBEDTLS_MPI_USE_INTERRUPT
+           1,
+#else
+           0,
+#endif
+#ifdef CONFIG_MBEDTLS_HARDWARE_SHA
+           1,
+#else
+           0,
+#endif
+#ifdef CONFIG_MBEDTLS_HARDWARE_ECC
+           1
+#else
+           0
+#endif
+    );
+#endif
     printf("board,build,op,swn,run,wall_s,cpu_s,out_bytes,out_sha256,verified,"
            "stack_peak_bytes,heap_peak_bytes,heap_min_free_bytes,grind\n");
     fflush(stdout);

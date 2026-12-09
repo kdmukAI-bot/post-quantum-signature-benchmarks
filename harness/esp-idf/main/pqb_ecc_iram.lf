@@ -1,0 +1,20 @@
+# Round 5, PQB_ECC_IRAM=1: place libsecp256k1's code and signing table, and mbedTLS's
+# big-number and elliptic-curve code (with its fixed-point tables), in internal RAM
+# instead of flash, so the hot loops never wait for a flash cache refill.
+# libsecp256k1's verification tables (precomputed_ecmult) stay in flash: 1 MiB at the
+# default window. PQB_ECC_IRAM=2 moves them too (pqb_ecc_iram_verify.lf), which needs a
+# small PQB_SECP_WINDOW.
+[mapping:pqb_ecc_iram_secp]
+archive: libmain.a
+entries:
+    secp256k1 (noflash)
+    precomputed_ecmult_gen (noflash)
+
+[mapping:pqb_ecc_iram_mbedtls]
+archive: libmbedcrypto.a
+entries:
+    bignum (noflash)
+    bignum_core (noflash)
+    ecp (noflash)
+    ecp_curves (noflash)
+    ecdsa (noflash)

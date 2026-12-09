@@ -55,6 +55,42 @@
 #                            __ARM_ARCH_8M_MAIN__ for the M33).
 #   PQB_HEAP_KB=N            FreeRTOS heap size in KiB (default 400; smaller for ram)
 #   PQB_TAG=text             appended to the variant string
+# Round 5 (elliptic-curve signatures, job set "ecc"):
+#   PQB_ECC=1                add harness/common/op_ecc.c: ECDSA over P-521 and secp256k1
+#                            with mbedTLS 3.6.6 (third_party/mbedtls, configured by
+#                            harness/common/ecc/pqb_mbedtls_config.h), and ECDSA and
+#                            BIP340 signatures with libsecp256k1 (third_party/secp256k1).
+#                            The module and both libraries are linked into one relocatable
+#                            object that exports only run_ecc_op() and pqb_ecc_env(), as
+#                            in harness/linux/Makefile: the harness's direct SHA-256 API
+#                            and sha512_slhdsa.c define mbedTLS function names too. Their
+#                            allocations go to the FreeRTOS heap (pqb_rp_alloc.h).
+#   PQB_ECC_ASM=1            mbedTLS's inline assembly (MBEDTLS_HAVE_ASM; UMAAL)
+#   PQB_ECC_FIXED=1          mbedTLS's precomputed tables for multiples of the base point
+#   PQB_ECC_WINDOW=N         mbedTLS's MBEDTLS_ECP_WINDOW_SIZE (default 4)
+#   PQB_SECP_WINDOW=N        libsecp256k1's ECMULT_WINDOW_SIZE (default 15)
+#   PQB_SECP_COMB=B,T        libsecp256k1's COMB_BLOCKS and COMB_TEETH (default 11,6)
+#   PQB_ECC_WOLF=cortexm|c32 also link wolfSSL v5.9.4's ECDSA over P-521 (ops
+#                            wolfssl_p521_*; third_party/wolfssl, configured by
+#                            harness/common/ecc/pqb_wolfssl_settings.h) into the same
+#                            object, with its single-precision code for the curve as
+#                            Thumb-2 assembly for Cortex-M (cortexm) or portable C with
+#                            32-bit words (c32)
+#   PQB_ECC_WOLF_SMALL=1     wolfSSL's smaller and slower SP code (WOLFSSL_SP_SMALL)
+#   PQB_ECC_WOLF_SMALL_STACK=1  SP's large local tables on the heap instead of the stack
+#                            (WOLFSSL_SP_SMALL_STACK)
+#   PQB_ECC_SRAM=table|code  table: libsecp256k1's signing table (22 KiB at the default
+#                            comb) in SRAM instead of flash; code: that table and all of
+#                            the ECC object's code (mbedTLS, libsecp256k1, and wolfSSL).
+#                            Other read-only data stays in flash, libsecp256k1's
+#                            verification tables included. Both rename sections of the
+#                            combined object, which the SDK's linker script then places
+#                            in .data (copied to SRAM at boot), and both lower the default
+#                            FreeRTOS heap to 200 KiB to make room.
+# Round 6 (the SHRINCS draft, job sets "sbip", "sbiptree", and "sbipsl"):
+#   PQB_SBIP=1               add harness/common/op_shrincs_bip.c and the draft's stateful path
+#                            (harness/common/shrincs_bip/shrincs_sf.c), which
+#                            PQB_PLACEMENT=hot places in SRAM with the other scheme code
 cmake_minimum_required(VERSION 3.13)
 
 if(NOT DEFINED PICO_BOARD)
@@ -104,7 +140,7 @@ if(NOT DEFINED PQB_PLACEMENT)
     set(PQB_PLACEMENT flash)
 endif()
 if(NOT DEFINED PQB_HEAP_KB)
-    if(PQB_PLACEMENT STREQUAL "ram")
+    if(PQB_PLACEMENT STREQUAL "ram" OR PQB_ECC_SRAM)
         set(PQB_HEAP_KB 200)
     else()
         set(PQB_HEAP_KB 400)
@@ -169,6 +205,10 @@ set(BENCH_SRCS
     ${PQB_ROOT}/harness/common/op_shrincs.c ${PQB_ROOT}/harness/common/op_xmss.c
     ${PQB_ROOT}/harness/common/op_mldsa.c ${PQB_ROOT}/harness/common/op_fndsa.c
     ${PQB_ROOT}/harness/common/vectors.c)
+if(PQB_SBIP)
+    list(APPEND BENCH_SRCS ${PQB_ROOT}/harness/common/op_shrincs_bip.c)
+    list(APPEND SCHEME_SRCS ${PQB_ROOT}/harness/common/shrincs_bip/shrincs_sf.c)
+endif()
 if(PQB_CTX_FAST)
     set(CTX_SRC ${PQB_ROOT}/harness/esp-idf/main/sha256_ctx_fast.c)
 else()
@@ -191,8 +231,112 @@ if(PQB_MICROBENCH)
     list(APPEND RP_SRCS microbench_rp.c)
 endif()
 
+set(ECC_OBJ "")
+if(PQB_ECC)
+    set(MBEDTLS_DIR ${PQB_ROOT}/third_party/mbedtls)
+    set(SECP_DIR ${PQB_ROOT}/third_party/secp256k1)
+    if(NOT EXISTS ${MBEDTLS_DIR}/library/ecp.c OR NOT EXISTS ${SECP_DIR}/src/secp256k1.c)
+        message(FATAL_ERROR "PQB_ECC=1 needs third_party/mbedtls and third_party/secp256k1")
+    endif()
+    if(NOT DEFINED PQB_SECP_WINDOW)
+        set(PQB_SECP_WINDOW 15)
+    endif()
+    if(NOT DEFINED PQB_SECP_COMB)
+        set(PQB_SECP_COMB "11,6")
+    endif()
+    string(REPLACE "," ";" SECP_COMB_LIST "${PQB_SECP_COMB}")
+    list(GET SECP_COMB_LIST 0 SECP_COMB_BLOCKS)
+    list(GET SECP_COMB_LIST 1 SECP_COMB_TEETH)
+    file(STRINGS ${SECP_DIR}/CMakeLists.txt SECP_VERSION_LINE REGEX "^  VERSION ")
+    string(REGEX REPLACE "^  VERSION " "" SECP_VERSION "${SECP_VERSION_LINE}")
+    set(MBEDTLS_SRCS asn1parse.c asn1write.c bignum.c bignum_core.c bignum_mod.c
+        bignum_mod_raw.c constant_time.c ecdsa.c ecp.c ecp_curves.c ecp_curves_new.c
+        hmac_drbg.c md.c platform_util.c sha256.c sha512.c)
+    list(TRANSFORM MBEDTLS_SRCS PREPEND ${MBEDTLS_DIR}/library/)
+    set(SECP_SRCS ${SECP_DIR}/src/secp256k1.c ${SECP_DIR}/src/precomputed_ecmult.c
+        ${SECP_DIR}/src/precomputed_ecmult_gen.c)
+    set(WOLF_SRCS "")
+    if(DEFINED PQB_ECC_WOLF AND NOT PQB_ECC_WOLF STREQUAL "")
+        if(PQB_ECC_WOLF STREQUAL "cortexm")
+            set(WOLF_SP_SRC sp_cortexm.c)
+        elseif(PQB_ECC_WOLF STREQUAL "c32")
+            set(WOLF_SP_SRC sp_c32.c)
+        else()
+            message(FATAL_ERROR "PQB_ECC_WOLF=${PQB_ECC_WOLF}: use cortexm or c32")
+        endif()
+        set(WOLF_DIR ${PQB_ROOT}/third_party/wolfssl)
+        if(NOT EXISTS ${WOLF_DIR}/wolfcrypt/src/${WOLF_SP_SRC})
+            message(FATAL_ERROR "missing ${WOLF_DIR}: check out wolfSSL v5.9.4")
+        endif()
+        set(WOLF_SRCS ecc.c sp_int.c ${WOLF_SP_SRC} wolfmath.c hmac.c sha512.c random.c)
+        list(TRANSFORM WOLF_SRCS PREPEND ${WOLF_DIR}/wolfcrypt/src/)
+    elseif(PQB_ECC_WOLF_SMALL OR PQB_ECC_WOLF_SMALL_STACK)
+        message(FATAL_ERROR "PQB_ECC_WOLF_SMALL and PQB_ECC_WOLF_SMALL_STACK need PQB_ECC_WOLF")
+    endif()
+    add_library(pqb_ecc_parts OBJECT ${PQB_ROOT}/harness/common/op_ecc.c ${MBEDTLS_SRCS}
+        ${SECP_SRCS} ${WOLF_SRCS})
+    target_include_directories(pqb_ecc_parts PRIVATE ${PQB_ROOT}/harness/common/ecc
+        ${MBEDTLS_DIR}/include ${SECP_DIR}/include ${PQB_ROOT}/harness/common)
+    if(WOLF_SRCS)
+        # Only op_ecc.c and the wolfSSL sources read these; the other parts ignore them
+        target_include_directories(pqb_ecc_parts PRIVATE
+            ${PQB_ROOT}/harness/common/ecc/wolfssl_user ${WOLF_DIR})
+        target_compile_definitions(pqb_ecc_parts PRIVATE PQB_ECC_WOLFSSL
+            WOLFSSL_USER_SETTINGS PQB_WOLF_SP=${PQB_ECC_WOLF})
+        if(PQB_ECC_WOLF_SMALL)
+            target_compile_definitions(pqb_ecc_parts PRIVATE PQB_WOLF_SMALL)
+        endif()
+        if(PQB_ECC_WOLF_SMALL_STACK)
+            target_compile_definitions(pqb_ecc_parts PRIVATE PQB_WOLF_SMALL_STACK)
+        endif()
+    endif()
+    # PQB_ECC_SRAM: sections of ecc_all.o renamed so that the SDK's linker script puts
+    # them in .data. -fdata-sections gives the signing table a section of its own.
+    set(ECC_RENAME "")
+    if(PQB_ECC_SRAM)
+        if(NOT PQB_ECC_SRAM MATCHES "^(table|code)$")
+            message(FATAL_ERROR "PQB_ECC_SRAM=${PQB_ECC_SRAM}: use table or code")
+        endif()
+        set_source_files_properties(${SECP_DIR}/src/precomputed_ecmult_gen.c PROPERTIES
+            COMPILE_OPTIONS -fdata-sections)
+        list(APPEND ECC_RENAME
+            --rename-section .rodata.secp256k1_ecmult_gen_prec_table=.data.pqb_secp_gen)
+        if(PQB_ECC_SRAM STREQUAL "code")
+            list(APPEND ECC_RENAME --rename-section .text=.time_critical.pqb_ecc)
+        endif()
+    endif()
+    target_compile_definitions(pqb_ecc_parts PRIVATE
+        MBEDTLS_CONFIG_FILE="pqb_mbedtls_config.h"
+        ENABLE_MODULE_EXTRAKEYS=1 ENABLE_MODULE_SCHNORRSIG=1
+        ECMULT_WINDOW_SIZE=${PQB_SECP_WINDOW} COMB_BLOCKS=${SECP_COMB_BLOCKS}
+        COMB_TEETH=${SECP_COMB_TEETH}
+        PQB_SECP_WINDOW=${PQB_SECP_WINDOW} PQB_SECP_COMB_BLOCKS=${SECP_COMB_BLOCKS}
+        PQB_SECP_COMB_TEETH=${SECP_COMB_TEETH} PQB_SECP_VERSION="${SECP_VERSION}")
+    if(PQB_ECC_ASM)
+        target_compile_definitions(pqb_ecc_parts PRIVATE PQB_MBEDTLS_ASM=1)
+    endif()
+    if(PQB_ECC_FIXED)
+        target_compile_definitions(pqb_ecc_parts PRIVATE PQB_MBEDTLS_FIXED=1)
+    endif()
+    if(DEFINED PQB_ECC_WINDOW)
+        target_compile_definitions(pqb_ecc_parts PRIVATE PQB_MBEDTLS_WINDOW=${PQB_ECC_WINDOW})
+    endif()
+    target_compile_options(pqb_ecc_parts PRIVATE -Wno-unused-function
+        -include ${CMAKE_CURRENT_LIST_DIR}/pqb_rp_alloc.h)
+    set(ECC_OBJ ${CMAKE_BINARY_DIR}/ecc_all.o)
+    add_custom_command(OUTPUT ${ECC_OBJ}
+        COMMAND ${CMAKE_C_COMPILER} -r -nostdlib -o ${ECC_OBJ}.tmp
+            $<TARGET_OBJECTS:pqb_ecc_parts>
+        COMMAND ${CMAKE_OBJCOPY} --keep-global-symbol=run_ecc_op
+            --keep-global-symbol=pqb_ecc_env ${ECC_RENAME} ${ECC_OBJ}.tmp ${ECC_OBJ}
+        COMMAND ${CMAKE_COMMAND} -E remove ${ECC_OBJ}.tmp
+        DEPENDS pqb_ecc_parts $<TARGET_OBJECTS:pqb_ecc_parts>
+        COMMAND_EXPAND_LISTS VERBATIM)
+    set_source_files_properties(${ECC_OBJ} PROPERTIES EXTERNAL_OBJECT TRUE GENERATED TRUE)
+endif()
+
 add_executable(pqb_rp ${RP_SRCS} ${COMPRESS_SRCS} ${CTX_SRC} ${BENCH_SRCS} ${SCHEME_SRCS}
-    ${MLDSA_SRCS} ${FNDSA_SRCS} ${FNDSA_ASM_SRCS})
+    ${MLDSA_SRCS} ${FNDSA_SRCS} ${FNDSA_ASM_SRCS} ${ECC_OBJ})
 
 target_include_directories(pqb_rp PRIVATE
     ${CMAKE_CURRENT_LIST_DIR}            # FreeRTOSConfig.h, pqb_rp_alloc.h
@@ -248,6 +392,15 @@ target_compile_definitions(pqb_rp PRIVATE
     PICO_STDIO_USB_CONNECT_WAIT_TIMEOUT_MS=0)
 if(PQB_DUAL_CORE)
     target_compile_definitions(pqb_rp PRIVATE PQB_DUAL_CORE=1)
+endif()
+if(PQB_ECC)
+    target_compile_definitions(pqb_rp PRIVATE PQB_ECC=1)
+    if(WOLF_SRCS)
+        target_compile_definitions(pqb_rp PRIVATE PQB_ECC_WOLFSSL=1)  # bench_rp.c's jobs
+    endif()
+endif()
+if(PQB_SBIP)
+    target_compile_definitions(pqb_rp PRIVATE PQB_SBIP=1)
 endif()
 if(PQB_FALLBACK STREQUAL "asm")
     target_compile_definitions(pqb_rp PRIVATE PQB_RPH_SOFT_FN=sha2_256_compress_asm)

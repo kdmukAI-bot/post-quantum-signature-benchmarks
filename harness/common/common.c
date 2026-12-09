@@ -85,6 +85,16 @@ int run_op(const char* op, uint32_t x, uint32_t swn, op_result_t* r)
     if (!handled) {
         handled = run_fndsa_op(op, x, r);
     }
+#ifdef PQB_ECC
+    if (!handled) {
+        handled = run_ecc_op(op, x, r);
+    }
+#endif
+#ifdef PQB_SBIP
+    if (!handled) {
+        handled = run_sbip_op(op, x, r);
+    }
+#endif
     return handled;
 }
 

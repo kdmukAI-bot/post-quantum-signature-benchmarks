@@ -9,3 +9,7 @@ pyserial==3.5
 # Jade firmware calibration runs (scripts/run_jade_bench.py, with
 # third_party/jade-hbs/jadepy)
 cbor2==5.9.0
+# Round-5 output check against OpenSSL's deterministic ECDSA (scripts/check_ecc.py)
+cryptography==51.0.1
+cffi==2.1.1
+pycparser==3.12
