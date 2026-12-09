@@ -33,3 +33,9 @@ Each round-2 build has the same CMake options (apart from `PQB_TAG`) and an iden
 operations are built the same way; the differences are the linked lattice code and vector
 blob, one task per run, and the console command handling. Round 3 rebuilt the round-2
 configurations, changing only how times are printed.
+
+Round 5 (elliptic curves) uses ESP-IDF's mbedTLS 3.6.6, and libsecp256k1 0.8.0 and wolfSSL
+5.9.4 compiled into the harness. Build options: `scripts/r5_build_all.sh`.
+
+Round 6 (the current SHRINCS draft) uses the hash-based schemes' one-core configuration
+for each level. Build options: `scripts/r6_build_all.sh`.

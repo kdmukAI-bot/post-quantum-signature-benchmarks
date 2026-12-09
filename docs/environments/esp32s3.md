@@ -13,9 +13,9 @@
 
 Safeguards in every build (each build's `config/sdkconfig.h`): ESP-IDF's defaults, that is
 the FreeRTOS stack-overflow canary check, assertions on (level 2), no compiler stack
-protector, the interrupt watchdog, and memory protection (locked); the task watchdog and the
-FreeRTOS end-of-stack watchpoint are off. ESP-IDF's optimization setting is -O2 at every
-level (`opt=O2` in the `#env` line); level-3 builds compile the scheme code with -O3
+protector, the interrupt watchdog, and memory protection (locked); the task watchdog and
+the FreeRTOS end-of-stack watchpoint are off. ESP-IDF's optimization setting is -O2 at
+every level (`opt=O2` in the `#env` line); level-3 builds compile the scheme code with -O3
 (`PQB_COPTS`).
 
 Build options per level (all with `PQB_SHA_API=direct`, `PQB_SHRINCS=B|L`, and
@@ -33,3 +33,9 @@ Each round-2 build has the same CMake options (apart from `PQB_TAG`) and an iden
 operations are built the same way; the differences are the linked lattice code and vector
 blob, one task per run, and the console command handling. Round 3 rebuilt the round-2
 configurations, changing only how times are printed.
+
+Round 5 (elliptic curves) uses ESP-IDF's mbedTLS 3.6.6, and libsecp256k1 0.8.0 and wolfSSL
+5.9.4 compiled into the harness. Build options: `scripts/r5_build_all.sh`.
+
+Round 6 (the current SHRINCS draft) uses the hash-based schemes' one-core configuration
+for each level. Build options: `scripts/r6_build_all.sh`.
