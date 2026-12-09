@@ -1,0 +1,6 @@
+part,ram_bytes
+mbedtls,47864
+wolfssl,83568
+libsecp,93980
+harness,2728
+hash-based,39720

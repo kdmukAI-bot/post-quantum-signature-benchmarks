@@ -12,6 +12,7 @@ Run from the repository root, after fill.py:
 """
 
 import html
+import math
 import posixpath
 import re
 import sys
@@ -19,6 +20,9 @@ from pathlib import Path
 
 from markdown_it import MarkdownIt
 from mdit_py_plugins.footnote import footnote_plugin
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))  # python -I leaves it out
+import numfmt  # noqa: E402
 
 ROOT = Path(__file__).resolve().parents[2]
 # The published site, for the share tags, which need absolute URLs.
@@ -31,7 +35,7 @@ SRC = ROOT / "results" / "combined_draft.md"
 OUT = ROOT / "index.html"
 # The masthead's Updated date: bump it with every substantive change to the published
 # pages, in the same edit as its entry in the corrections section.
-UPDATED = "2026-11-25"
+UPDATED = "2026-12-09"
 
 # The part break goes before the first second-level heading that matches this pattern:
 # everything above it is for a general reader, everything below it is detail to check.
@@ -106,6 +110,63 @@ EXTRA_CSS = """
 .cbar-dir{ font-size:.82rem; color:var(--muted); }
 .cbar-note{ font-size:.82rem; color:var(--muted); margin:.6rem 0 .3rem; }
 .cbar-table summary{ cursor:pointer; font-size:.86rem; color:var(--muted); }
+/* Table A's column charts. Board colors: checked for color-blind separation between
+   neighbors on both grounds; position, labels, and the table carry identity too. */
+:root{ --b1:#257de0; --b2:#f47230; --b3:#00b894; --b4:#f2a600; --b5:#ee7fac; }
+@media (prefers-color-scheme:dark){ :root:not([data-theme="light"]){ --b1:#338ced;
+  --b2:#e76624; --b3:#00a888; --b4:#d28e05; --b5:#e24d8b; } }
+:root[data-theme="dark"]{ --b1:#338ced; --b2:#e76624; --b3:#00a888; --b4:#d28e05;
+  --b5:#e24d8b; }
+.whole{ white-space:nowrap; }
+.gcols{ margin:1.6rem 0; }
+.gcol-how{ font-size:.92rem; color:var(--muted); margin:.8rem 0 0; }
+.gcol-head{ display:flex; flex-wrap:wrap; align-items:baseline; gap:.3rem 1.6rem;
+  margin:1.7rem 0 1.5rem; }
+.gcol-name{ font-size:1.12rem; font-weight:700; color:var(--ink); }
+.gcol-key{ display:flex; flex-wrap:wrap; gap:.2rem 1rem; font-size:.88rem;
+  color:var(--ink); }
+.gcol-key span{ white-space:nowrap; }
+.gcol-key i{ display:inline-block; width:.75rem; height:.75rem; border-radius:2px;
+  margin-right:.4rem; vertical-align:-.06rem; }
+.gcol-panels{ display:flex; gap:1.2rem; }
+.gcol-panel{ flex:var(--n) 1 3.4rem; min-width:0; }
+.gcol-unit{ font-size:.92rem; font-weight:650; color:var(--ink); margin:0 0 1.4rem; }
+.gcol-grid{ display:grid; grid-template-columns:repeat(var(--n),1fr); padding-left:3.4rem; }
+.gcol-plot{ position:relative; height:17rem; display:flex; justify-content:center; gap:2px;
+  padding:0 .3rem; }
+.gcol-line{ position:absolute; left:0; right:0; border-top:1px solid var(--rule); }
+.gcol-line.base{ border-top-color:var(--ink); }
+.gcol-line b{ display:none; position:absolute; right:calc(100% + .5rem); top:0;
+  transform:translateY(-50%); white-space:nowrap; font-weight:400; font-size:.8rem;
+  color:var(--muted); font-variant-numeric:tabular-nums; }
+.gcol-group:first-child .gcol-line b{ display:block; }
+.gcol-slot{ position:relative; flex:0 1 17px; min-width:0; }
+.gcol-bar{ position:absolute; left:0; right:0; bottom:0; min-height:2px;
+  border-radius:4px 4px 0 0; }
+.gcol-val{ position:absolute; left:50%; transform:translateX(-50%); padding-bottom:.15rem;
+  white-space:nowrap; font-size:.8rem; font-weight:650; line-height:1.1; color:var(--ink); }
+/* A group's first column: its label reaches left, clear of the next column. */
+.gcol-val.first{ left:auto; right:0; transform:none; }
+.gcol-slot::after{ content:attr(data-tip); display:none; position:absolute; z-index:2;
+  left:50%; bottom:calc(var(--h) + 1.3rem); transform:translateX(-50%); padding:.3rem .55rem;
+  white-space:nowrap; font-size:.84rem; line-height:1.3; color:var(--ground);
+  background:var(--ink); border-radius:4px; pointer-events:none; }
+.gcol-slot:hover::after{ display:block; }
+.gcol-slot:hover .gcol-bar{ filter:brightness(1.12); }
+.gcol-label{ padding:.5rem .4rem 0; font-size:.88rem; line-height:1.3; text-align:center;
+  text-wrap:balance; color:var(--ink); }
+.gcols .cbar-table{ margin-top:1.6rem; }
+@media (max-width:1080px){
+  .gcol-panels{ flex-direction:column; gap:2.2rem; }
+  .gcol-panel{ flex:none; }
+}
+@media (max-width:700px){
+  .gcol-grid{ grid-template-columns:repeat(2,1fr); row-gap:2.2rem; padding-left:3.2rem; }
+  .gcol-plot{ height:12rem; padding:0 .2rem; }
+  .gcol-group:nth-child(2n+1) .gcol-line b{ display:block; }
+  .gcol-val{ font-size:.7rem; }
+  .gcol-label{ font-size:.8rem; padding:.4rem .2rem 0; }
+}
 .tablewrap.summary td.num.up{ color:var(--pass); }
 .tablewrap.summary td.num.down{ color:var(--accent); }
 .tablewrap.summary th{ font-size:1rem; }
@@ -135,6 +196,11 @@ def slugify(text, used):
         slug, n = f"{base}-{n}", n + 1
     used.add(slug)
     return slug
+
+
+def whole(text):
+    """Keep "P-521" on one line in a heading or the contents list."""
+    return text.replace("P-521", '<span class="whole">P-521</span>')
 
 
 def strip_tags(s):
@@ -184,7 +250,7 @@ def render(md_text):
         toc.append((part, slug, plain_nonum, counter[0]))
         return (
             f'{brk}<h2 id="{slug}"><a class="anchor" href="#{slug}">'
-            f'<span class="num">{counter[0]}</span>{text_nonum}</a></h2>'
+            f'<span class="num">{counter[0]}</span>{whole(text_nonum)}</a></h2>'
         )
 
     body = re.sub(r"<h2>(.*?)</h2>", h2, body, flags=re.S)
@@ -323,6 +389,8 @@ def render(md_text):
         table_html = f'<div class="{cls}">' + "\n".join(out) + "</div>"
         if summary:
             return summary_chart(cap.group(1), heads, rows, is_group, table_html)
+        if cap and re.match(r"\s*Table A\.", strip_tags(cap.group(1))):
+            return column_charts(cap.group(1), heads, rows, is_group, table_html)
         return table_html
 
     # Table titles: a paragraph that is only a bold "Table X. ..."
@@ -426,6 +494,89 @@ def summary_chart(title, heads, rows, is_group, table_html):
     return "\n".join(out)
 
 
+def column_charts(title, heads, rows, is_group, table_html):
+    """Table A as column charts, one per row group (signing, verification, key generation):
+    a group of columns per signature, one column per board, always in the table's order and
+    in the board's color. The table stays available behind a disclosure.
+
+    Scales are linear and start at zero, so a column's height matches its number. Signatures
+    whose slowest board takes a second or more would flatten the others, so they get a chart
+    of their own, in seconds, beside the one in milliseconds. A column too short to see is
+    drawn 2px high. The fastest and the slowest board of each group have their values
+    printed, as a range where the columns are very short; the others show theirs on hover."""
+    boards = [strip_tags(h[1]) for h in heads[1:]]
+
+    def ms(text):
+        m = re.match(r"^([\d.,]+) (ms|s)$", text)
+        return float(m.group(1).replace(",", "")) * (1000 if m.group(2) == "s" else 1)
+
+    def ticks(top):
+        """Round steps from zero to at least top."""
+        power = 10 ** math.floor(math.log10(top / 4))
+        step = next(s * power for s in (1, 2, 2.5, 5, 10) if top / (s * power) <= 6)
+        return [k * step for k in range(math.ceil(top / step) + 1)]
+
+    def panel(groups, unit):
+        """One chart: groups of (label, milliseconds per board), drawn in the unit."""
+        div = 1000 if unit == "s" else 1
+        marks = ticks(max(x for _, xs in groups for x in xs) / div)
+        lines = "".join(
+            f'<span class="gcol-line{"" if v else " base"}" '
+            f'style="bottom:{v / marks[-1] * 100:.3f}%"><b>{v:g} {unit}</b></span>' for v in marks)
+        out = ['<div class="gcol-grid">']
+        for label, xs in groups:
+            nums = [numfmt.rsig(f"{x / div:.6f}") for x in xs]
+            lo, hi = xs.index(min(xs)), xs.index(max(xs))
+            # Columns this short leave no room for two labels side by side: one range.
+            flat = xs[hi] / div < .06 * marks[-1]
+            ends = () if flat else (lo, hi)
+            slots = []
+            for i, x in enumerate(xs):
+                h = f"{x / div / marks[-1] * 100:.3f}%"
+                text = f"{nums[i]} {unit}"
+                cls = "gcol-val first" if i == 0 else "gcol-val"
+                shown = (f'<span class="{cls}" style="bottom:{h}">{text}</span>'
+                         if i in ends else "")
+                slots.append(f'<span class="gcol-slot" style="--h:{h}" '
+                             f'data-tip="{html.escape(boards[i])}: {text}">'
+                             f'<span class="gcol-bar" style="height:{h};'
+                             f'background:var(--b{i + 1})"></span>{shown}</span>')
+            if flat:
+                slots.append(f'<span class="gcol-val" style="bottom:calc('
+                             f'{xs[hi] / div / marks[-1] * 100:.3f}% + 2px)">'
+                             f"{nums[lo]} to {nums[hi]} {unit}</span>")
+            out.append(f'<div class="gcol-group"><div class="gcol-plot" aria-hidden="true">'
+                       f'{lines}{"".join(slots)}</div><div class="gcol-label">{label}</div></div>')
+        return "\n".join(out) + "</div>"
+
+    charts = []
+    for r in rows:
+        if is_group(r):
+            charts.append((strip_tags(r[0][1]), []))
+        else:
+            charts[-1][1].append((r[0][1], [ms(strip_tags(c[1]).strip()) for c in r[1:]]))
+    key = "".join(f'<span><i style="background:var(--b{i})"></i>{b}</span>'
+                  for i, b in enumerate(boards, 1))
+    out = ['<figure class="gcols">', f'<figcaption class="cbar-title">{title}</figcaption>',
+           '<p class="gcol-how">Shorter columns are faster. Results that reach a second are in '
+           "a chart of their own, with its own scale.</p>"]
+    for name, groups in charts:
+        out.append(f'<div class="gcol-head"><span class="gcol-name">{name}</span>'
+                   f'<span class="gcol-key">{key}</span></div>')
+        fast = [g for g in groups if max(g[1]) < 1000]
+        slow = [g for g in groups if max(g[1]) >= 1000]
+        out.append('<div class="gcol-panels">')
+        for part, unit, words in ((fast, "ms", "In milliseconds"), (slow, "s", "In seconds")):
+            if part:
+                out.append(f'<div class="gcol-panel" style="--n:{len(part)}">'
+                           f'<p class="gcol-unit">{words}</p>{panel(part, unit)}</div>')
+        out.append("</div>")
+    out.append(f'<details class="cbar-table"><summary>Show as a table</summary>{table_html}'
+               "</details>")
+    out.append("</figure>")
+    return "\n".join(out)
+
+
 def toc_html(toc, labels=None):
     if not toc:
         return ""
@@ -439,7 +590,7 @@ def toc_html(toc, labels=None):
                 out.append(f'  <p class="tocpart">{labels[part]}</p>')
             out.append(f'  <ol start="{num}">')
             current = part
-        out.append(f'    <li><a href="#{slug}">{html.escape(text)}</a></li>')
+        out.append(f'    <li><a href="#{slug}">{whole(html.escape(text))}</a></li>')
     out.append("  </ol>")
     out.append("</nav>")
     return "\n".join(out)
@@ -634,6 +785,20 @@ def cross_link(body, own_ids, other_ids, other_page, aliases):
     return re.sub(r'href="#([^"]+)"', fix, body)
 
 
+def keep_old_addresses(body):
+    """Links to the sections as first published keep working: sections 3 to 8 were 2 to 7
+    (2026-12-09), and the comparison with hardware wallets had another title. Applied after
+    the report's own links are checked, so that a link to an old number is still caught."""
+    renamed = {"shrincs-signing-compared-with-hardware-wallets":
+               "seedsigners-current-and-future-hardware-signs-in-seconds"}
+
+    def add(m):
+        new = m.group(2)
+        old = renamed.get(new) or (f"{int(new[0]) - 1}{new[1:]}" if new[0] in "345678" else "")
+        return (f'<span id="{old}"></span>' if old else "") + m.group(0)
+    return re.sub(r'<(h[23]) id="([^"]+)"', add, body)
+
+
 def main():
     main_md, provenance, methods_md = split_draft(SRC.read_text())
     title, standfirst, body, toc = render(main_md)
@@ -659,7 +824,7 @@ def main():
             "ecosystem and compared with the hardware wallets in Blockstream's tests.")
     m_desc = ("How the post-quantum signature benchmarks were built, run, timed, and "
               "checked.")
-    OUT.write_text(page(title, standfirst, body, toc, meta, prov,
+    OUT.write_text(page(title, standfirst, keep_old_addresses(body), toc, meta, prov,
                         {1: "Summary", 2: "Detail"},
                         share_tags(title, desc, SITE_URL, alt)))
     m_meta = [("Updated", updated), ("Revision", rev), ("Pages", pages)]
