@@ -3,8 +3,8 @@
 Timings of post-quantum signature schemes, and of the elliptic curves proposed or used
 alongside them, on five boards. The report leads with SHRINCS, from the [SHRINCS and P-521
 proposal](https://delvingbitcoin.org/t/design-for-a-bitcoin-cryptography-upgrade/3338) for
-Bitcoin: its stateless signing beside the hardware wallet figures Blockstream published,
-then all of the proposal's signatures on the five boards.
+Bitcoin: its stateless signing beside published figures for hardware wallets, then all of
+the proposal's signatures on the five boards.
 
 - Hash-based schemes: SLH-DSA-SHA2-128s, SPHINCS+ 2^40 (the parameters of the current
   SHRINCS draft's stateless path), an earlier SHRINCS design (B and L), and XMSS 2^10,

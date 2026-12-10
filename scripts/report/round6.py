@@ -1,10 +1,10 @@
 """Round 6 (the current SHRINCS draft) for the report, and Table 1, which compares the
-draft's stateless path with Blockstream's hardware wallets.
+draft's stateless path with hardware wallets.
 
 Table 1 divides the Jade Plus's signing time by each device's: our boards' level-3, one-core
-SPHINCS+ 2^40 figures from results/summary.csv and the wallets' from
-results/published/blockstream_2026-08-19.csv. Everything else here comes from the round's
-captures, one core, for a stateful tree T of TREES:
+SPHINCS+ 2^40 figures from results/summary.csv, and the wallets' as Blockstream and Coinkite
+published them (the files of WALLET_SOURCES in results/published/). Everything else here
+comes from the round's captures, one core, for a stateful tree T of TREES:
   results/raw/r6/<p4|s3|rp2350>-r6-L<level>-<job set>-n<n>-<time>.log
   results/raw/<pi0w|pi02w>/r6/<device>-r6-L<level>-<build>-<op>-n<n>-<time>.csv
                                          a build with "-mem-" in its name is a memory build
@@ -20,7 +20,8 @@ an op of the harness without its "sbip_" prefix):
   {{r6.table1}}                 the chart's table (drawn by build_pages.py)
   {{r6.table27}} ... {{r6.table30}}   the stateful tables
   {{r6.sl DEV}}                 stateless signing in seconds, two significant figures
-  {{r6.slrange boards}}, {{r6.slrange wallets}}   the smallest and largest of those
+  {{r6.slrange boards}}, {{r6.slrange blockstream}}   the smallest and largest of those,
+                                over our boards or the wallets Blockstream timed
   {{r6.faster DEV / DEV}}       how many times as fast the first device signs statelessly
   {{r6.row OP}}                 the five boards' level-3 figures as Table 2's cells
   {{r6.range LEVEL OP}}         the smallest and largest of the boards' figures (ms),
@@ -46,14 +47,18 @@ from round5 import DEVICES, MCUS, RES_MS, seconds
 
 ROOT = Path(__file__).resolve().parents[2]
 RAW = ROOT / "results" / "raw"
-WALLET_CSV = ROOT / "results" / "published" / "blockstream_2026-08-19.csv"
+PUBLISHED = ROOT / "results" / "published"
 # Column in the CSV: name in the tables.
-WALLETS = {
+BLOCKSTREAM = {
     "jade_plus": "Jade Plus",
     "trezor_safe_3": "Trezor Safe 3/5/7",
     "ledger_nano_gen5_splus": "Ledger Nano gen5/S+",
     "bitbox02_nova": "BitBox02 Nova",
 }
+COINKITE = {"coldcard": "COLDCARD Mk4/Mk5/Q"}
+WALLET_SOURCES = (("blockstream_2026-08-19.csv", BLOCKSTREAM),
+                  ("coinkite_2026-12-08.csv", COINKITE))
+WALLETS = {**BLOCKSTREAM, **COINKITE}
 BASE = "jade_plus"
 
 # Tree: name in the tables, number of one-time keys (signatures).
@@ -85,12 +90,17 @@ ATTEMPTS = expected_attempts()
 
 
 def wallet_signing():
-    """Blockstream's SPHINCS+ 2^40 signing times (seconds), by wallet."""
-    with open(WALLET_CSV) as f:
-        for r in csv.DictReader(line for line in f if not line.startswith("#")):
-            if r["op"] == "sphincs40_sign":
-                return dict((w, float(r[w])) for w in WALLETS)
-    sys.exit(f"no sphincs40_sign row in {WALLET_CSV}")
+    """The published SPHINCS+ 2^40 signing times (seconds), by wallet."""
+    times = dict()
+    for name, wallets in WALLET_SOURCES:
+        with open(PUBLISHED / name) as f:
+            for r in csv.DictReader(line for line in f if not line.startswith("#")):
+                if r["op"] == "sphincs40_sign":
+                    times.update((w, float(r[w])) for w in wallets)
+                    break
+            else:
+                sys.exit(f"no sphincs40_sign row in {name}")
+    return times
 
 
 def two(x):
@@ -313,7 +323,7 @@ class Round6:
     # Figures in the text
 
     def slrange(self, which):
-        ts = [self.sl[d] for d in (DEVICES if which == "boards" else WALLETS)]
+        ts = [self.sl[d] for d in (DEVICES if which == "boards" else BLOCKSTREAM)]
         return f"{two(min(ts))} to {two(max(ts))}"
 
     def range(self, level, op):

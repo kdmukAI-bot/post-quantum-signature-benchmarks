@@ -30,6 +30,7 @@ needs nothing saved between signatures.
 |---|---|
 | Pi Zero 2 W | +22x |
 | Pi Zero | +11x |
+| COLDCARD Mk4/Mk5/Q | +9.5x |
 | ESP32-P4 | +8.9x |
 | ESP32-S3 | +7.5x |
 | RP2350 | +5.6x |
@@ -39,10 +40,12 @@ needs nothing saved between signatures.
 | Ledger Nano gen5/S+ | −2.2x |
 
 - **SeedSigner ecosystem boards:** 1.9 to 7.7 seconds per signature.
+- **COLDCARD in Coinkite's tests:** 4.6 seconds.
 - **Hardware wallets in Blockstream's tests:** 43 to 95 seconds.
 
-The wallet figures are Blockstream's, for the same signature parameters under the name
-SPHINCS+ 2^40 [3], timed differently from ours. The Pi Zero 2 W ran at 1 GHz [4].
+The COLDCARD figure is Coinkite's [50], and the other wallets' are Blockstream's. Both
+time the same signature parameters, under the name SPHINCS+ 2^40 [3], and Blockstream's
+were timed differently from ours [1]. The Pi Zero 2 W ran at 1 GHz [4].
 
 ### Can the wallets go faster?
 
@@ -53,7 +56,7 @@ SPHINCS+ 2^40 [3], timed differently from ours. The Pi Zero 2 W ran at 1 GHz [4]
   Blockstream's Trezor figure, using a hash unit that production Trezor firmware does not
   let applications use [2]. That test ran SLH-DSA-SHA2-128s, a standardized scheme with
   the same algorithm as SHRINCS stateless signing and different parameters.
-- **Open question:** how much faster the other wallets could sign.
+- **Open question:** how much faster the other wallets in Blockstream's tests could sign.
 
 [Section 2](#2-benchmarking-the-shrincs-and-p-521-proposal) has the benchmarks for the
 rest of the proposed upgrade: stateful SHRINCS and the P-521 elliptic curve. The full
@@ -354,27 +357,29 @@ message, by level and cores**
 | RP2350, one core | 2,179 ± 0.004 | 853.6 ± 0.004 | 639.1 ± 0.02 | 1,437 ± 0.08 | 659.7 ± 0.02 | 485.2 ± 0.03 |
 | RP2350, two cores | n/a | 1,005 ± 5 | 598.3 ± 0.04 | n/a | 583.0 ± 0.02 | 442.4 ± 0.005 |
 
-Level 3 on one core, as Jade's release signs, against Blockstream's published figures
-(seconds), which time each wallet's own firmware on the host over USB [23] [24] [25].
-Blockstream's figures, transcribed:
+Level 3 on one core, as Jade's release signs, against published figures for hardware
+wallets (seconds). Coinkite timed the COLDCARD on the device [50]. Blockstream timed the
+other wallets, each with its own firmware, on the host over USB [23] [24] [25]. Both sets,
+transcribed:
+[`results/published/coinkite_2026-12-08.csv`](published/coinkite_2026-12-08.csv) and
 [`results/published/blockstream_2026-08-19.csv`](published/blockstream_2026-08-19.csv).
 
-**Table 10. Our boards at level 3 against Blockstream's wallets: hash-based signing and
-key generation, seconds**
+**Table 10. Our boards at level 3 against hardware wallets: hash-based signing and key
+generation, seconds**
 
-| Operation | Pi Zero 2 W | Pi Zero | ESP32-P4 | ESP32-S3 | RP2350 | Jade Plus | Trezor Safe 3/5/7 [26] | Ledger Nano gen5/S+ | BitBox02 Nova |
-|---|---|---|---|---|---|---|---|---|---|
-| SLH-DSA-SHA2-128s sign | 2.483 | 5.030 | 6.198 | 7.337 | 9.737 | 52.85 | 65.31 | 120.12 | 100.1 |
-| SPHINCS+ 2^40 sign | 1.934 | 3.912 | 4.886 | 5.794 | 7.708 | 43.28 | 53.45 | 94.98 | 78.4 |
-| SHRINCS-B sign | 0.6559 | 1.271 | 2.081 | 2.562 | 3.561 | 21.75 | 25.82 | 41.83 | 30.9 |
-| SHRINCS-L sign, swn=96 | 0.05950 | 0.1146 | 0.1984 | 0.2607 | 0.3290 | 3.31 | 3.01 | 8.04 | 5.5 |
-| SHRINCS-L sign, swn=140 (expected) | 9.890 ± 0.00004 | 19.81 ± 0.003 | 31.28 ± 0.002 | 45.65 ± 0.0005 | 68.10 ± 0.002 | 225.63 | 264.74 | 572.78 | 334.6 |
-| XMSS 2^10 sign | 2.157 | 4.081 | 7.201 | 9.541 | 12.33 | 57.8 | 75.63 | 118.2 | 79.6 |
-| SLH-DSA-SHA2-128s keygen | 0.3225 | 0.6553 | 0.7940 | 0.9377 | 1.242 | 7.06 | 8.64 | 15.82 | 12.7 |
-| SPHINCS+ 2^40 keygen | 0.3228 | 0.6555 | 0.7939 | 0.9377 | 1.241 | 7.06 | 8.64 | 15.82 | 12.7 |
-| SHRINCS-L keygen | 0.05955 | 0.1149 | 0.1983 | 0.2537 | 0.3220 | 1.81 | 2.35 | 6.1 | 3.3 |
-| SHRINCS-B keygen | 0.6558 | 1.275 | 2.086 | 2.562 | 3.568 | 18.87 | 22.8 | 40.18 | 28.8 |
-| XMSS 2^10 keygen | 2.154 | 4.081 | 7.197 | 9.536 | 12.35 | 57.78 | 75.64 | 117.85 | 79.5 |
+| Operation | Pi Zero 2 W | Pi Zero | ESP32-P4 | ESP32-S3 | RP2350 | COLDCARD [50] | Jade Plus | Trezor Safe 3/5/7 [26] | Ledger Nano gen5/S+ | BitBox02 Nova |
+|---|---|---|---|---|---|---|---|---|---|---|
+| SLH-DSA-SHA2-128s sign | 2.483 | 5.030 | 6.198 | 7.337 | 9.737 | 5.41 | 52.85 | 65.31 | 120.12 | 100.1 |
+| SPHINCS+ 2^40 sign | 1.934 | 3.912 | 4.886 | 5.794 | 7.708 | 4.55 | 43.28 | 53.45 | 94.98 | 78.4 |
+| SHRINCS-B sign | 0.6559 | 1.271 | 2.081 | 2.562 | 3.561 | 0.96 | 21.75 | 25.82 | 41.83 | 30.9 |
+| SHRINCS-L sign, swn=96 | 0.05950 | 0.1146 | 0.1984 | 0.2607 | 0.3290 | 0.12 | 3.31 | 3.01 | 8.04 | 5.5 |
+| SHRINCS-L sign, swn=140 (expected) | 9.890 ± 0.00004 | 19.81 ± 0.003 | 31.28 ± 0.002 | 45.65 ± 0.0005 | 68.10 ± 0.002 | 11.32 [51] | 225.63 | 264.74 | 572.78 | 334.6 |
+| XMSS 2^10 sign | 2.157 | 4.081 | 7.201 | 9.541 | 12.33 | 1.82 | 57.8 | 75.63 | 118.2 | 79.6 |
+| SLH-DSA-SHA2-128s keygen | 0.3225 | 0.6553 | 0.7940 | 0.9377 | 1.242 | 0.63 | 7.06 | 8.64 | 15.82 | 12.7 |
+| SPHINCS+ 2^40 keygen | 0.3228 | 0.6555 | 0.7939 | 0.9377 | 1.241 | 0.64 | 7.06 | 8.64 | 15.82 | 12.7 |
+| SHRINCS-L keygen | 0.05955 | 0.1149 | 0.1983 | 0.2537 | 0.3220 | 0.12 | 1.81 | 2.35 | 6.1 | 3.3 |
+| SHRINCS-B keygen | 0.6558 | 1.275 | 2.086 | 2.562 | 3.568 | 0.97 | 18.87 | 22.8 | 40.18 | 28.8 |
+| XMSS 2^10 keygen | 2.154 | 4.081 | 7.197 | 9.536 | 12.35 | 1.81 | 57.78 | 75.64 | 117.85 | 79.5 |
 
 How long each device takes to sign, for four schemes: our boards, and every device in the
 other published reports we found. The sources used different code and timing methods, so
@@ -387,6 +392,7 @@ four schemes**
 |---|---|---|---|---|---|---|
 | Pi Zero 2 W | Cortex-A53, 1 GHz | 2.5 s | 1.9 s | 5.1 ms | 23 ms | this report |
 | Pi Zero | ARM1176, 1 GHz | 5.0 s | 3.9 s | 9.2 ms | 44 ms | this report |
+| COLDCARD Mk4/Mk5/Q [50] | STM32L4S5 (Cortex-M4F), 120 MHz | 5.4 s | 4.6 s | – | – | [Coldcard/firmware PR #882](https://github.com/Coldcard/firmware/pull/882), 2026-12-08 |
 | ESP32-P4 | ESP32-P4, 400 MHz | 6.2 s | 4.9 s | 23 ms | 100 ms | this report |
 | ESP32-S3 | ESP32-S3, 240 MHz | 7.3 s | 5.8 s | 40 ms | 190 ms | this report |
 | RP2350 | Cortex-M33, 150 MHz | 9.7 s | 7.7 s | 54 ms | 320 ms | this report |
@@ -405,11 +411,12 @@ four schemes**
   differ.
 - **Hash hardware:** on the Jade Plus, Blockstream's SLH-DSA-SHA2-128s and SPHINCS+ 2^40
   code hashes in portable C, and its SHRINCS and XMSS code hashes through mbedTLS and the
-  ESP32-S3's SHA unit (Table 22); on the other three wallets the harness hashes in
-  portable C. Of those wallets' chips, only the Trezors' STM32U585 and STM32U5G9 (in the
-  Safe 3 rev B, Safe 5, and Safe 7: a HASH unit that shipping firmware restricts to
-  secure, privileged code) and the BitBox02 Nova's SAMD51 (its ICM) have SHA-256 hardware;
-  the STM32F427 and the ST33K have none, and no device in any report has Keccak hardware
+  ESP32-S3's SHA unit (Table 22); on Blockstream's other three wallets the harness hashes
+  in portable C. Of those three wallets' chips, only the Trezors' STM32U585 and STM32U5G9
+  (in the Safe 3 rev B, Safe 5, and Safe 7: a HASH unit that shipping firmware restricts
+  to secure, privileged code) and the BitBox02 Nova's SAMD51 (its ICM) have SHA-256
+  hardware; the STM32F427 and the ST33K have none. Coinkite's code hashes through the HASH
+  unit of the COLDCARD's STM32L4S5. No device in any report has Keccak hardware
   ([`docs/other-devices-hash-hardware.md`](../docs/other-devices-hash-hardware.md)).
 - **A dash:** the source did not measure that scheme.
 
@@ -1294,12 +1301,13 @@ the key beforehand are not counted.
   core, the means of the per-board tables in section 4.1; chips and clocks in section 3.1.
   Blockstream's wallets: its published averages of 100 executions, timed on the host over
   each wallet's USB interface, which includes data transfer and any display work during
-  the operation (`results/published/blockstream_2026-08-19.csv`). Their chips and clocks
-  come from vendor and certification documents, not from the post: Jade Plus, ESP32-S3,
-  240 MHz; Trezor Safe 3/5/7, STM32F427, 180 MHz, or STM32U585 or STM32U5G9, 160 MHz;
-  Ledger Nano gen5/S+, ST33K1M5 secure element, 70 or 75 MHz; BitBox02 Nova, ATSAMD51J20A
-  (Cortex-M4F), 120 MHz (Jade Plus: Jade's build configuration; Blockstream's Trezor
-  signing figures are labeled Trezor Safe 3/5/7, and it does not say which model or
+  the operation (`results/published/blockstream_2026-08-19.csv`). The COLDCARD: Coinkite's
+  published figure, timed on the device [50]. The chips and clocks of Blockstream's
+  wallets come from vendor and certification documents, not from the post: Jade Plus,
+  ESP32-S3, 240 MHz; Trezor Safe 3/5/7, STM32F427, 180 MHz, or STM32U585 or STM32U5G9, 160
+  MHz; Ledger Nano gen5/S+, ST33K1M5 secure element, 70 or 75 MHz; BitBox02 Nova,
+  ATSAMD51J20A (Cortex-M4F), 120 MHz (Jade Plus: Jade's build configuration; Blockstream's
+  Trezor signing figures are labeled Trezor Safe 3/5/7, and it does not say which model or
   hardware revision it timed; `docs/other-devices-hash-hardware.md`).
 - [2] A Trezor developer wrote in trezor/trezor-firmware issue #6835 (2026-04-29) that
   branch `cepetr/slh-dsa-hw-sha` reduced SLH-DSA-128 signing time to 20 seconds; the
@@ -1461,25 +1469,29 @@ the key beforehand are not counted.
   transcriptions in `results/published/`; chips and clocks as in the table's Chip and
   clock column. Rows run fastest first by the geometric mean, over the schemes a row has,
   of its time divided by the Pi Zero's. Run counts: Blockstream's figures are averages of
-  100 executions; pqm4's, of 10 (SLH-DSA) and 100 (ML-DSA) executions; Ledger Donjon's are
-  labeled averages, with no run count and called preliminary; the Trezor Model T gist
-  gives one figure per cell, with no run count; ours are means or expected values over 10
-  or 100 messages (section 4). Timing: Blockstream timed each operation on the host over
-  the wallet's USB interface, which includes data transfer and any display work during the
-  operation (Jade's SLH-DSA signing draws a progress bar); ours time the scheme call on
-  the device, and pqm4 counts cycles on the device. Implementations: Blockstream ran the
-  same reference C libraries on every wallet, glued to each wallet's own hash functions;
+  100 executions; Coinkite does not state the count for these two schemes; pqm4's, of 10
+  (SLH-DSA) and 100 (ML-DSA) executions; Ledger Donjon's are labeled averages, with no run
+  count and called preliminary; the Trezor Model T gist gives one figure per cell, with no
+  run count; ours are means or expected values over 10 or 100 messages (section 4).
+  Timing: Blockstream timed each operation on the host over the wallet's USB interface,
+  which includes data transfer and any display work during the operation (Jade's SLH-DSA
+  signing draws a progress bar); ours and Coinkite's time the scheme call on the device,
+  and pqm4 counts cycles on the device. Implementations: Blockstream ran the same
+  reference C libraries on every wallet, glued to each wallet's own hash functions;
+  Coinkite ran Blockstream's scheme code over its own driver for the chip's HASH unit;
   Ledger Donjon used a plain C Falcon and a low-RAM ML-DSA; pqm4's rows are its portable C
   implementations; the Trezor Model T ran PQClean's reference code, with PQClean's own
-  SHA-2 and SHA-3. Hash hardware: at level 3 our ESP32 boards and the RP2350 hash with the
-  chip's SHA-256 hardware, while Jade's SLH-DSA-SHA2-128s and SPHINCS+ 2^40 code on the
-  Jade Plus hashes in portable C; Table 22 times Jade's own firmware on our ESP32-S3 board
-  ([section 4.6](#46-reproducibility-cost-of-safeguards-and-jade-firmware-calibration)).
+  SHA-2 and SHA-3. Hash hardware: the COLDCARD and, at level 3, our ESP32 boards and the
+  RP2350 hash with the chip's SHA-256 hardware, while Jade's SLH-DSA-SHA2-128s and
+  SPHINCS+ 2^40 code on the Jade Plus hashes in portable C; Table 22 times Jade's own
+  firmware on our ESP32-S3 board ([section
+  4.6](#46-reproducibility-cost-of-safeguards-and-jade-firmware-calibration)).
 - [28] Our boards' chips and clocks are our own records (section 3.1). The other devices'
-  chips and clocks come from vendor and certification documents, and the Jade Plus's from
-  Jade's build configuration, not from the reports themselves
-  (`docs/other-devices-hash-hardware.md`, `docs/knowledge/jade-hbs-benchmark-notes.md`).
-  Blockstream does not say which Trezor model or hardware revision it timed.
+  chips and clocks come from vendor and certification documents, the Jade Plus's from
+  Jade's build configuration, and the COLDCARD's from its firmware source, not from the
+  reports themselves (`docs/other-devices-hash-hardware.md`,
+  `docs/knowledge/jade-hbs-benchmark-notes.md`). Blockstream does not say which Trezor
+  model or hardware revision it timed.
 - [29] The gist holds the results table of trezor/trezor-firmware pull request #4901
   (closed without merging), which states: "All the benchmarks were run on a Trezor T."
   Neither names the clock; each figure is one value with the RAM used, with no run count
@@ -1589,6 +1601,21 @@ the key beforehand are not counted.
   because the messages themselves needed 52 to 73 attempts on average, depending on the
   tree. The rows that rebuild the tree are means over messages 0 to 9, which needed 42 to
   94 attempts; that moves them by at most 0.2%.
+- [50] Coinkite's figures come from the description of [pull request
+  #882](https://github.com/Coldcard/firmware/pull/882) in the COLDCARD firmware repository
+  (2026-12-08, commit 10bb8b96), which labels them Mk4/Mk5/Q1; the three models have the
+  same chip and clock. The code is Blockstream's scheme code, hashing through the chip's
+  HASH unit at register level, and each call is timed on the device. SHRINCS-L signing at
+  swn=140 is the mean of 100 runs; the description gives no run count for the other
+  figures. Blockstream's code, run on the pull request's test input, gives the same public
+  keys and signatures for all five schemes (SHRINCS-L at swn=96), so the figures time the
+  same computation as ours (`scripts/coldcard_kat_check.c`,
+  `results/published/coinkite_2026-12-08.csv`).
+- [51] The mean of Coinkite's 100 messages, which took 6.75 million attempts each on
+  average. The expected number is 6.22 million, at which the same speed gives about 10.4
+  s, the figure to compare with our boards' expected values. A mean over 100 messages has
+  a standard error of about 10%, and that applies to Blockstream's averages in this row
+  too.
 
 ## 6. Not measured
 
@@ -1645,6 +1672,8 @@ the key beforehand are not counted.
   - `scripts/check_ecc.py`: correctness check for the elliptic curves
   - `scripts/check_shrincs_draft.py`: our SHRINCS code against the draft's own
   - `scripts/check_sbip.py`: the boards' SHRINCS outputs against the host's
+  - `scripts/coldcard_kat_check.c`: Blockstream's code against the test outputs in
+    Coinkite's pull request
   - `scripts/report/fill.py`: this page's generator, with `round5.py`, `round6.py`,
     `numfmt.py`, and `draft_template.md`
   - `scripts/report/build_pages.py`: the HTML pages, from the generated Markdown
@@ -1663,6 +1692,8 @@ No published figure has been corrected. Additions and changes:
   instead of its average with SLH-DSA-SHA2-128s. Four factors change, by at most 0.2. The
   row for a Trezor Safe 7 test build is gone, because that build ran SLH-DSA-SHA2-128s
   only; it is still in Table 11.
+- 2026-12-10: Coinkite's figures for the COLDCARD, published on 2026-12-08, are added to
+  section 1 (Table 1 and the list under it), Table 10, and Table 11.
 
 ## Appendix: methods
 

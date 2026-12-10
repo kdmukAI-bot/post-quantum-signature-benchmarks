@@ -1,0 +1,25 @@
+# Source: Coldcard/firmware pull request #882 (scgbckbone, opened 2026-12-08),
+# https://github.com/Coldcard/firmware/pull/882
+# Retrieved 2026-12-10 through the GitHub API, read only. The figures are the COLDCARD
+# column of the description's two tables, measured at commit 10bb8b96. The description's
+# other columns repeat Blockstream's figures and match blockstream_2026-08-19.csv.
+# Seconds, cold signing with nothing cached, SHA-256 through the chip's HASH unit, timed
+# on the device with a millisecond clock around each call (shared/pq_bench.py).
+# The column is labeled "Coldcard (Mk4/Mk5/Q1)"; the description does not say which of the
+# three models was timed. All three have the STM32L4S5 at 120 MHz.
+# Runs: 100 for shrincs_l_sign at swn=140 (minimum 0.25 s, maximum 42.55 s, 6.75 million
+# attempts per signature on average, 596,233 attempts per second). Not stated for the
+# other rows; the script's default is 3.
+# The same KeyGen figure applies to SHRINCS-L at both values of swn.
+op,swn,sig_bytes,coldcard
+slh_dsa_keygen,,,0.63
+sphincs40_keygen,,,0.64
+shrincs_l_keygen,,,0.12
+shrincs_b_keygen,,,0.97
+xmss_keygen,,,1.81
+slh_dsa_sign,,7856,5.41
+sphincs40_sign,,5776,4.55
+shrincs_l_sign,96,1092,0.12
+shrincs_l_sign,140,1092,11.32
+shrincs_b_sign,2040,324,0.96
+xmss_sign,,696,1.82

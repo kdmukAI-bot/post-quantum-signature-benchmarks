@@ -35,7 +35,7 @@ SRC = ROOT / "results" / "combined_draft.md"
 OUT = ROOT / "index.html"
 # The masthead's Updated date: bump it with every substantive change to the published
 # pages, in the same edit as its entry in the corrections section.
-UPDATED = "2026-12-09"
+UPDATED = "2026-12-10"
 
 # The part break goes before the first second-level heading that matches this pattern:
 # everything above it is for a general reader, everything below it is detail to check.
@@ -821,7 +821,7 @@ def main():
     words = "one two three four five six seven eight nine ten".split()
     count = words[n - 1] if n and n <= len(words) else str(n)
     desc = (f"Post-quantum signature schemes timed on {count} boards in the SeedSigner "
-            "ecosystem and compared with the hardware wallets in Blockstream's tests.")
+            "ecosystem and compared with published figures for hardware wallets.")
     m_desc = ("How the post-quantum signature benchmarks were built, run, timed, and "
               "checked.")
     OUT.write_text(page(title, standfirst, keep_old_addresses(body), toc, meta, prov,

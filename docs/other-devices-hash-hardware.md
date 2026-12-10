@@ -3,12 +3,13 @@
 For each device that other published reports timed, this note asks whether the chip has
 hash hardware that the published benchmark did not use and whether that hardware could
 plausibly change the timings. The hash-based schemes in Blockstream's post (2026-08-19)
-spend nearly all their time in SHA-256 compressions, so for them the question is SHA-256
-hardware. The two lattice reports (the Trezor gist of 2025-04 and Ledger Donjon's post of
-2026-02-26) hash with SHAKE, so for them it is Keccak hardware. For comparison, on the
-Jade Plus's ESP32-S3 this benchmark found that the SLH-DSA path in Blockstream's harness
-hashes in portable C and that the chip's SHA unit makes SLH-DSA-SHA2-128s signing 3.80
-times faster ([jade-notes] "Where the gap comes from").
+and Coinkite's pull request (2026-12-08) spend nearly all their time in SHA-256
+compressions, so for them the question is SHA-256 hardware. The two lattice reports (the
+Trezor gist of 2025-04 and Ledger Donjon's post of 2026-02-26) hash with SHAKE, so for
+them it is Keccak hardware. For comparison, on the Jade Plus's ESP32-S3 this benchmark
+found that the SLH-DSA path in Blockstream's harness hashes in portable C and that the
+chip's SHA unit makes SLH-DSA-SHA2-128s signing 3.80 times faster ([jade-notes] "Where the
+gap comes from").
 
 Labels used throughout: **[source]** a document states it; **[code]** read in source code
 at the commit named; **[inferred]** reasoning from the other two. Researched by reading
@@ -26,6 +27,7 @@ briefs), the note says so and uses another document.
 | Trezor Safe 7, T3W1 | STM32U5G9, Cortex-M33, 160 MHz | as above; owned by the secure monitor, TrustZone settings locked until reset | none | no | same measurement as above (made on this model); not reachable on production units, which only run a production-signed secure monitor | [tz-6835], [tz-hwsha], [tz-tz] |
 | Ledger Nano S Plus and Nano Gen5 (Blockstream, one column) | ST33K1M5C (S Plus); ST33K1M5, suffix not given (Gen5); two Cortex-M35P in lockstep; 70 or 75 MHz for the C variant | none listed: the engines are AES, Triple DES, NESCRYPT LLP (public key), SM4, MIFARE, and CRC | none listed | not applicable: in-app portable C for all three schemes. BOLOS `cx_sha256` is itself plain C in Ledger's SDK, reached through a trampoline into OS code | none from hash hardware; only software changes remain | [ldg-hw], [ldg-gen5], [st33-c-pst], [neslib-c], [ldg-sdk], [ldg-apps] |
 | BitBox02 Nova (Blockstream) | ATSAMD51J20A, Cortex-M4F, 120 MHz | ICM: SHA-1, SHA-224, SHA-256; 72 + 2 cycles per block; DMA bus master; software-set initial hash value. The firmware already enables and uses it | none | no: portable C for all three schemes | not established. The engine's 74 cycles per block are about 1.4% of the roughly 5,400 cycles per compression implied by the published SLH-DSA time; per-call setup cost unmeasured | [samd5x-ds], [bb-icm], [bb-fork] |
+| COLDCARD Mk4, Mk5, and Q (Coinkite, 2026-12-08) | STM32L4S5, Cortex-M4F, 120 MHz | HASH peripheral: SHA-1, SHA-224, SHA-256, MD5 | none | yes, for all five schemes: register-level access, the CPU feeding each word | not applicable: already used | [cc-882], [cc-src], [stm32l4s5-ds] |
 | Trezor Model T, T2T1 (Trezor gist, 2025-04) | STM32F427, Cortex-M4F, 180 MHz | none | none | software: PQClean reference code with PQClean's own SHA-2 and Keccak | none from hash hardware | [tz-4901], [cmsis-f427] |
 | ST33K secure element (Ledger Donjon, 2026-02-26) | ST33K1M5 family, variant not stated; Cortex-M35P in lockstep; 63 to 75 MHz by variant | none listed | none listed | not applicable: the post states the algorithms ran fully in software | none from hash hardware | [donjon], [st33-c-pst], [st33-am-pst] |
 
@@ -37,7 +39,8 @@ briefs), the note says so and uses another document.
    [code]. The Trezor Safe 3 rev A, the Trezor Model T, and the Ledger ST33K parts have no
    SHA-256 engine at all [code for the STM32F427, source for the ST33K]. Blockstream does
    not say which Safe 3 hardware revision it timed [source], so its Trezor column may come
-   from a chip with no hash hardware [inferred].
+   from a chip with no hash hardware [inferred]. Coinkite's COLDCARD code uses its chip's
+   HASH unit [code].
 2. **No device in these reports has Keccak hardware** [source and code]. The lattice
    figures in the Trezor gist (Model T) and Ledger Donjon's post (ST33K) therefore have no
    unused hash hardware to tap.
@@ -76,6 +79,10 @@ are upper bounds on the cost of one compression.
 | Trezor Safe 3 | 65.31 s | 160 MHz (rev B) or 180 MHz (rev A) | 4,706 or 5,295 |
 | Ledger Nano gen5/S+ | 120.12 s | 70 or 75 MHz | 3,787 or 4,057 |
 | BitBox02 Nova | 100.1 s | 120 MHz | 5,410 |
+| COLDCARD Mk4/Mk5/Q | 5.41 s | 120 MHz | 292 |
+
+The COLDCARD's figure includes a second block for most hashes: its code feeds the PK.seed
+block again each time instead of restoring a saved state.
 
 For scale: the STM32U5 HASH engine takes 66 cycles per block and the SAMD51 ICM 72 + 2
 [source]. What these engines would deliver is set by the cost of each call around them,
@@ -296,6 +303,27 @@ each engine run (`external/asf4-drivers/hal/src/hal_sha_sync.c:148-242`). [infer
 backend that serves single compressions straight from the registers, as this benchmark's
 RP2350 and ESP32 backends do, would sit closer to the first case.
 
+### COLDCARD Mk4, Mk5, and Q (Coinkite)
+
+**Chip.** [code] The Mk4 and Mk5 share one firmware build and the Q has another; both
+select STM32L4S5xx (`stm32/COLDCARD_MK4/mpconfigboard.mk:4`,
+`stm32/COLDCARD_Q1/mpconfigboard.mk:4` in [cc-src]) and set a 120 MHz system clock
+(`clocks.c` in the same folders). [source] ST's data sheet DS12024 gives a Cortex-M4 with
+FPU at up to 120 MHz and a HASH unit for SHA-1, SHA-224, SHA-256, and MD5 (section 3.31)
+[stm32l4s5-ds]. No SHA-3.
+
+**What Coinkite's code used.** [source] Pull request #882 of Coldcard/firmware [cc-882]
+reports all five of Blockstream's schemes with the HASH unit on, and gives 427.1 cycles
+per hash of 112 bytes with the unit and 12,140.9 in software. [code] The code is a
+benchmark module for debug builds (`external/c-modules/pqbench/` in [cc-src]). Its
+`pq_hash.c` writes each word to `HASH->DIN` from the CPU and polls for the result, without
+DMA or context save and restore; for SLH-DSA and SHRINCS it feeds the PK.seed block again
+for each hash. Each call is timed on the device (`shared/pq_bench.py`).
+
+**Outputs.** Blockstream's Jade code, run on the pull request's test input, gives the
+public keys and signatures that the pull request lists for all five schemes
+(`scripts/coldcard_kat_check.c`).
+
 ### Trezor Model T (the Trezor gist)
 
 [source] The gist does not name its device, but the pull request it came from does:
@@ -363,6 +391,9 @@ used instead.
 [bb-icm]: https://github.com/DmitriiKJ/bitbox02-firmware/blob/df5d501a3661dba508d0757c15e8a825d42f9e6c/external/asf4-drivers/hpl/icm/hpl_icm.c#L204-L224
 [bb-fork]: https://github.com/DmitriiKJ/bitbox02-firmware/tree/df5d501a3661dba508d0757c15e8a825d42f9e6c
 [donjon]: https://ledger.com/blog-quantum-computing-threat-to-blockchain
+[cc-882]: https://github.com/Coldcard/firmware/pull/882
+[cc-src]: https://github.com/Coldcard/firmware/tree/10bb8b965645db188e799d3e827256c1f0c35f8d
+[stm32l4s5-ds]: https://www.st.com/resource/en/datasheet/stm32l4s5vi.pdf
 
 Other harness commits read: `ledger_shrincs` at 197c36ef63aa069c190b3345f74308d382dd31cd
 and `ledger-xmss` at a694602699f2c71a4351f78b2ffaa2625033aac2 (github.com/DmitriiKJ).

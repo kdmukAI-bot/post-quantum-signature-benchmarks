@@ -4,18 +4,18 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Post-quantum signature benchmarks on SeedSigner-class hardware</title>
-<meta name="description" content="Post-quantum signature schemes timed on five boards in the SeedSigner ecosystem and compared with the hardware wallets in Blockstream&#x27;s tests.">
+<meta name="description" content="Post-quantum signature schemes timed on five boards in the SeedSigner ecosystem and compared with published figures for hardware wallets.">
 <meta property="og:type" content="article">
 <meta property="og:title" content="Post-quantum signature benchmarks on SeedSigner-class hardware">
-<meta property="og:description" content="Post-quantum signature schemes timed on five boards in the SeedSigner ecosystem and compared with the hardware wallets in Blockstream&#x27;s tests.">
+<meta property="og:description" content="Post-quantum signature schemes timed on five boards in the SeedSigner ecosystem and compared with published figures for hardware wallets.">
 <meta property="og:url" content="https://kdmukai-bot.github.io/post-quantum-signature-benchmarks/">
 <meta property="og:image" content="https://kdmukai-bot.github.io/post-quantum-signature-benchmarks/assets/social-card.jpg">
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
-<meta property="og:image:alt" content="Bar chart: sHRINCS stateless signing speed relative to the Jade Plus (approximate). Pi Zero 2 W +22x; Pi Zero +11x; ESP32-P4 +8.9x; ESP32-S3 +7.5x; RP2350 +5.6x; Jade Plus 1.0x; Trezor Safe 3/5/7 −1.2x; BitBox02 Nova −1.8x; Ledger Nano gen5/S+ −2.2x.">
+<meta property="og:image:alt" content="Bar chart: sHRINCS stateless signing speed relative to the Jade Plus (approximate). Pi Zero 2 W +22x; Pi Zero +11x; COLDCARD Mk4/Mk5/Q +9.5x; ESP32-P4 +8.9x; ESP32-S3 +7.5x; RP2350 +5.6x; Jade Plus 1.0x; Trezor Safe 3/5/7 −1.2x; BitBox02 Nova −1.8x; Ledger Nano gen5/S+ −2.2x.">
 <meta name="twitter:card" content="summary_large_image">
 <meta name="twitter:image" content="https://kdmukai-bot.github.io/post-quantum-signature-benchmarks/assets/social-card.jpg">
-<meta name="twitter:image:alt" content="Bar chart: sHRINCS stateless signing speed relative to the Jade Plus (approximate). Pi Zero 2 W +22x; Pi Zero +11x; ESP32-P4 +8.9x; ESP32-S3 +7.5x; RP2350 +5.6x; Jade Plus 1.0x; Trezor Safe 3/5/7 −1.2x; BitBox02 Nova −1.8x; Ledger Nano gen5/S+ −2.2x.">
+<meta name="twitter:image:alt" content="Bar chart: sHRINCS stateless signing speed relative to the Jade Plus (approximate). Pi Zero 2 W +22x; Pi Zero +11x; COLDCARD Mk4/Mk5/Q +9.5x; ESP32-P4 +8.9x; ESP32-S3 +7.5x; RP2350 +5.6x; Jade Plus 1.0x; Trezor Safe 3/5/7 −1.2x; BitBox02 Nova −1.8x; Ledger Nano gen5/S+ −2.2x.">
 <link rel="stylesheet" href="assets/fonts.css">
 <link rel="stylesheet" href="assets/series.css">
 <style>
@@ -155,7 +155,7 @@ hr.footnotes-sep{ border:0; border-top:1px solid var(--rule); margin:3rem 0 1rem
   <p class="eyebrow">Benchmark &middot; Post-quantum signatures on signing-device hardware</p>
   <h1>Post-quantum signature benchmarks on SeedSigner-class hardware</h1>
   <dl class="meta">
-    <div><dt>Updated</dt><dd>2026-12-09</dd></div>
+    <div><dt>Updated</dt><dd>2026-12-10</dd></div>
     <div><dt>Revision</dt><dd><span data-deploy-rev>working copy</span></dd></div>
     <div><dt>Boards</dt><dd>5</dd></div>
     <div><dt>Pages</dt><dd><a href="index.html">Results</a> &middot; <a href="methods.html">Methods</a></dd></div>
@@ -202,6 +202,7 @@ needs nothing saved between signatures.</p>
 <div class="cbar-row cbar-axis" aria-hidden="true"><div class="cbar-name"></div><div class="cbar-plot"><span class="cbar-dir" style="right:calc(100% - var(--x0) + .5rem)">&larr; slower</span><span class="cbar-dir" style="left:calc(var(--x0) + .5rem)">faster &rarr;</span></div></div>
 <div class="cbar-row"><div class="cbar-name"><span>Pi Zero 2 W</span></div><div class="cbar-plot"><span class="cbar up" style="left:var(--x0);width:calc(var(--u) * 12.5000)" title="Pi Zero 2 W: 22x as fast as the Jade Plus (bar cut short to fit)"><span class="cbar-break" style="left:90.00%"></span></span><span class="cbar-val" style="left:calc(var(--x0) + var(--u) * 12.5000 + .45rem)">+22x</span></div></div>
 <div class="cbar-row"><div class="cbar-name"><span>Pi Zero</span></div><div class="cbar-plot"><span class="cbar up" style="left:var(--x0);width:calc(var(--u) * 10.0000)" title="Pi Zero: 11x as fast as the Jade Plus"></span><span class="cbar-val" style="left:calc(var(--x0) + var(--u) * 10.0000 + .45rem)">+11x</span></div></div>
+<div class="cbar-row"><div class="cbar-name"><span>COLDCARD Mk4/Mk5/Q</span></div><div class="cbar-plot"><span class="cbar up" style="left:var(--x0);width:calc(var(--u) * 8.5000)" title="COLDCARD Mk4/Mk5/Q: 9.5x as fast as the Jade Plus"></span><span class="cbar-val" style="left:calc(var(--x0) + var(--u) * 8.5000 + .45rem)">+9.5x</span></div></div>
 <div class="cbar-row"><div class="cbar-name"><span>ESP32-P4</span></div><div class="cbar-plot"><span class="cbar up" style="left:var(--x0);width:calc(var(--u) * 7.9000)" title="ESP32-P4: 8.9x as fast as the Jade Plus"></span><span class="cbar-val" style="left:calc(var(--x0) + var(--u) * 7.9000 + .45rem)">+8.9x</span></div></div>
 <div class="cbar-row"><div class="cbar-name"><span>ESP32-S3</span></div><div class="cbar-plot"><span class="cbar up" style="left:var(--x0);width:calc(var(--u) * 6.5000)" title="ESP32-S3: 7.5x as fast as the Jade Plus"></span><span class="cbar-val" style="left:calc(var(--x0) + var(--u) * 6.5000 + .45rem)">+7.5x</span></div></div>
 <div class="cbar-row"><div class="cbar-name"><span>RP2350</span></div><div class="cbar-plot"><span class="cbar up" style="left:var(--x0);width:calc(var(--u) * 4.6000)" title="RP2350: 5.6x as fast as the Jade Plus"></span><span class="cbar-val" style="left:calc(var(--x0) + var(--u) * 4.6000 + .45rem)">+5.6x</span></div></div>
@@ -227,6 +228,10 @@ needs nothing saved between signatures.</p>
 <tr>
 <td><span class="nw">Pi Zero</span></td>
 <td class="num up">+11x</td>
+</tr>
+<tr>
+<td><span class="nw">COLDCARD Mk4/Mk5/Q</span></td>
+<td class="num up">+9.5x</td>
 </tr>
 <tr>
 <td><span class="nw">ESP32-P4</span></td>
@@ -261,10 +266,12 @@ needs nothing saved between signatures.</p>
 </figure>
 <ul>
 <li><strong>SeedSigner ecosystem boards:</strong> 1.9 to 7.7 seconds per signature.</li>
+<li><strong>COLDCARD in Coinkite's tests:</strong> 4.6 seconds.</li>
 <li><strong>Hardware wallets in Blockstream's tests:</strong> 43 to 95 seconds.</li>
 </ul>
-<p>The wallet figures are Blockstream's, for the same signature parameters under the name
-SPHINCS+ 2^40 <a class="fnref" href="#fn-3">[3]</a>, timed differently from ours. The Pi Zero 2 W ran at 1 GHz <a class="fnref" href="#fn-4">[4]</a>.</p>
+<p>The COLDCARD figure is Coinkite's <a class="fnref" href="#fn-50">[50]</a>, and the other wallets' are Blockstream's. Both
+time the same signature parameters, under the name SPHINCS+ 2^40 <a class="fnref" href="#fn-3">[3]</a>, and Blockstream's
+were timed differently from ours <a class="fnref" href="#fn-1">[1]</a>. The Pi Zero 2 W ran at 1 GHz <a class="fnref" href="#fn-4">[4]</a>.</p>
 <h3 id="can-the-wallets-go-faster"><a class="anchor" href="#can-the-wallets-go-faster">Can the wallets go faster?</a></h3>
 <ul>
 <li><strong>Same chip, different result:</strong> the Jade Plus uses the same chip as our ESP32-S3 board,
@@ -274,7 +281,7 @@ SHA-256 hardware.</li>
 Blockstream's Trezor figure, using a hash unit that production Trezor firmware does not
 let applications use <a class="fnref" href="#fn-2">[2]</a>. That test ran SLH-DSA-SHA2-128s, a standardized scheme with
 the same algorithm as SHRINCS stateless signing and different parameters.</li>
-<li><strong>Open question:</strong> how much faster the other wallets could sign.</li>
+<li><strong>Open question:</strong> how much faster the other wallets in Blockstream's tests could sign.</li>
 </ul>
 <p><a href="#2-benchmarking-the-shrincs-and-p-521-proposal">Section 2</a> has the benchmarks for the
 rest of the proposed upgrade: stateful SHRINCS and the P-521 elliptic curve. The full
@@ -1483,13 +1490,15 @@ message, by level and cores</caption>
 </tr>
 </tbody>
 </table></div>
-<p>Level 3 on one core, as Jade's release signs, against Blockstream's published figures
-(seconds), which time each wallet's own firmware on the host over USB <a class="fnref" href="#fn-23">[23]</a> <a class="fnref" href="#fn-24">[24]</a> <a class="fnref" href="#fn-25">[25]</a>.
-Blockstream's figures, transcribed:
+<p>Level 3 on one core, as Jade's release signs, against published figures for hardware
+wallets (seconds). Coinkite timed the COLDCARD on the device <a class="fnref" href="#fn-50">[50]</a>. Blockstream timed the
+other wallets, each with its own firmware, on the host over USB <a class="fnref" href="#fn-23">[23]</a> <a class="fnref" href="#fn-24">[24]</a> <a class="fnref" href="#fn-25">[25]</a>. Both sets,
+transcribed:
+<a href="results/published/coinkite_2026-12-08.csv"><code>results/published/coinkite_2026-12-08.csv</code></a> and
 <a href="results/published/blockstream_2026-08-19.csv"><code>results/published/blockstream_2026-08-19.csv</code></a>.</p>
 <div class="tablewrap wide"><table>
-<caption>Table 10. Our boards at level 3 against Blockstream's wallets: hash-based signing and
-key generation, seconds</caption>
+<caption>Table 10. Our boards at level 3 against hardware wallets: hash-based signing and key
+generation, seconds</caption>
 <thead>
 <tr>
 <th><span class="nw">Operation</span></th>
@@ -1498,6 +1507,7 @@ key generation, seconds</caption>
 <th class="num"><span class="nw">ESP32-P4</span></th>
 <th class="num"><span class="nw">ESP32-S3</span></th>
 <th class="num"><span class="nw">RP2350</span></th>
+<th class="num"><span class="nw">COLDCARD</span><span class="fnwrap"> <a class="fnref" href="#fn-50">[50]</a></span></th>
 <th class="num"><span class="nw">Jade Plus</span></th>
 <th class="num"><span class="nw">Trezor Safe 3/5/7</span><span class="fnwrap"> <a class="fnref" href="#fn-26">[26]</a></span></th>
 <th class="num"><span class="nw">Ledger Nano gen5/S+</span></th>
@@ -1512,6 +1522,7 @@ key generation, seconds</caption>
 <td class="num">6.198</td>
 <td class="num">7.337</td>
 <td class="num">9.737</td>
+<td class="num">5.41</td>
 <td class="num">52.85</td>
 <td class="num">65.31</td>
 <td class="num">120.12</td>
@@ -1524,6 +1535,7 @@ key generation, seconds</caption>
 <td class="num">4.886</td>
 <td class="num">5.794</td>
 <td class="num">7.708</td>
+<td class="num">4.55</td>
 <td class="num">43.28</td>
 <td class="num">53.45</td>
 <td class="num">94.98</td>
@@ -1536,6 +1548,7 @@ key generation, seconds</caption>
 <td class="num">2.081</td>
 <td class="num">2.562</td>
 <td class="num">3.561</td>
+<td class="num">0.96</td>
 <td class="num">21.75</td>
 <td class="num">25.82</td>
 <td class="num">41.83</td>
@@ -1548,6 +1561,7 @@ key generation, seconds</caption>
 <td class="num">0.1984</td>
 <td class="num">0.2607</td>
 <td class="num">0.3290</td>
+<td class="num">0.12</td>
 <td class="num">3.31</td>
 <td class="num">3.01</td>
 <td class="num">8.04</td>
@@ -1560,6 +1574,7 @@ key generation, seconds</caption>
 <td class="num">31.28 ± 0.002</td>
 <td class="num">45.65 ± 0.0005</td>
 <td class="num">68.10 ± 0.002</td>
+<td class="num">11.32<span class="fnwrap"> <a class="fnref" href="#fn-51">[51]</a></span></td>
 <td class="num">225.63</td>
 <td class="num">264.74</td>
 <td class="num">572.78</td>
@@ -1572,6 +1587,7 @@ key generation, seconds</caption>
 <td class="num">7.201</td>
 <td class="num">9.541</td>
 <td class="num">12.33</td>
+<td class="num">1.82</td>
 <td class="num">57.8</td>
 <td class="num">75.63</td>
 <td class="num">118.2</td>
@@ -1584,6 +1600,7 @@ key generation, seconds</caption>
 <td class="num">0.7940</td>
 <td class="num">0.9377</td>
 <td class="num">1.242</td>
+<td class="num">0.63</td>
 <td class="num">7.06</td>
 <td class="num">8.64</td>
 <td class="num">15.82</td>
@@ -1596,6 +1613,7 @@ key generation, seconds</caption>
 <td class="num">0.7939</td>
 <td class="num">0.9377</td>
 <td class="num">1.241</td>
+<td class="num">0.64</td>
 <td class="num">7.06</td>
 <td class="num">8.64</td>
 <td class="num">15.82</td>
@@ -1608,6 +1626,7 @@ key generation, seconds</caption>
 <td class="num">0.1983</td>
 <td class="num">0.2537</td>
 <td class="num">0.3220</td>
+<td class="num">0.12</td>
 <td class="num">1.81</td>
 <td class="num">2.35</td>
 <td class="num">6.1</td>
@@ -1620,6 +1639,7 @@ key generation, seconds</caption>
 <td class="num">2.086</td>
 <td class="num">2.562</td>
 <td class="num">3.568</td>
+<td class="num">0.97</td>
 <td class="num">18.87</td>
 <td class="num">22.8</td>
 <td class="num">40.18</td>
@@ -1632,6 +1652,7 @@ key generation, seconds</caption>
 <td class="num">7.197</td>
 <td class="num">9.536</td>
 <td class="num">12.35</td>
+<td class="num">1.81</td>
 <td class="num">57.78</td>
 <td class="num">75.64</td>
 <td class="num">117.85</td>
@@ -1674,6 +1695,15 @@ four schemes</caption>
 <td class="num">9.2 ms</td>
 <td class="num">44 ms</td>
 <td><span class="nw">this report</span></td>
+</tr>
+<tr>
+<td><span class="nw">COLDCARD Mk4/Mk5/Q</span><span class="fnwrap"> <a class="fnref" href="#fn-50">[50]</a></span></td>
+<td><span class="nw">STM32L4S5</span> <span class="nw">(Cortex-M4F),</span> <span class="nw">120 MHz</span></td>
+<td class="num">5.4 s</td>
+<td class="num">4.6 s</td>
+<td class="num">–</td>
+<td class="num">–</td>
+<td><span class="nw"><a href="https://github.com/Coldcard/firmware/pull/882">Coldcard/firmware PR #882</a>,</span> <span class="nw">2026-12-08</span></td>
 </tr>
 <tr>
 <td><span class="nw">ESP32-P4</span></td>
@@ -1783,11 +1813,12 @@ four schemes</caption>
 differ.</li>
 <li><strong>Hash hardware:</strong> on the Jade Plus, Blockstream's SLH-DSA-SHA2-128s and SPHINCS+ 2^40
 code hashes in portable C, and its SHRINCS and XMSS code hashes through mbedTLS and the
-ESP32-S3's SHA unit (Table 22); on the other three wallets the harness hashes in
-portable C. Of those wallets' chips, only the Trezors' STM32U585 and STM32U5G9 (in the
-Safe 3 rev B, Safe 5, and Safe 7: a HASH unit that shipping firmware restricts to
-secure, privileged code) and the BitBox02 Nova's SAMD51 (its ICM) have SHA-256 hardware;
-the STM32F427 and the ST33K have none, and no device in any report has Keccak hardware
+ESP32-S3's SHA unit (Table 22); on Blockstream's other three wallets the harness hashes
+in portable C. Of those three wallets' chips, only the Trezors' STM32U585 and STM32U5G9
+(in the Safe 3 rev B, Safe 5, and Safe 7: a HASH unit that shipping firmware restricts
+to secure, privileged code) and the BitBox02 Nova's SAMD51 (its ICM) have SHA-256
+hardware; the STM32F427 and the ST33K have none. Coinkite's code hashes through the HASH
+unit of the COLDCARD's STM32L4S5. No device in any report has Keccak hardware
 (<a href="docs/other-devices-hash-hardware.md"><code>docs/other-devices-hash-hardware.md</code></a>).</li>
 <li><strong>A dash:</strong> the source did not measure that scheme.</li>
 </ul>
@@ -6322,12 +6353,13 @@ out the few hash calls that a whole SHRINCS signature adds <a class="fnref" href
 core, the means of the per-board tables in section 4.1; chips and clocks in section 3.1.
 Blockstream's wallets: its published averages of 100 executions, timed on the host over
 each wallet's USB interface, which includes data transfer and any display work during
-the operation (<code>results/published/blockstream_2026-08-19.csv</code>). Their chips and clocks
-come from vendor and certification documents, not from the post: Jade Plus, ESP32-S3,
-240 MHz; Trezor Safe 3/5/7, STM32F427, 180 MHz, or STM32U585 or STM32U5G9, 160 MHz;
-Ledger Nano gen5/S+, ST33K1M5 secure element, 70 or 75 MHz; BitBox02 Nova, ATSAMD51J20A
-(Cortex-M4F), 120 MHz (Jade Plus: Jade's build configuration; Blockstream's Trezor
-signing figures are labeled Trezor Safe 3/5/7, and it does not say which model or
+the operation (<code>results/published/blockstream_2026-08-19.csv</code>). The COLDCARD: Coinkite's
+published figure, timed on the device <a class="fnref" href="#fn-50">[50]</a>. The chips and clocks of Blockstream's
+wallets come from vendor and certification documents, not from the post: Jade Plus,
+ESP32-S3, 240 MHz; Trezor Safe 3/5/7, STM32F427, 180 MHz, or STM32U585 or STM32U5G9, 160
+MHz; Ledger Nano gen5/S+, ST33K1M5 secure element, 70 or 75 MHz; BitBox02 Nova,
+ATSAMD51J20A (Cortex-M4F), 120 MHz (Jade Plus: Jade's build configuration; Blockstream's
+Trezor signing figures are labeled Trezor Safe 3/5/7, and it does not say which model or
 hardware revision it timed; <code>docs/other-devices-hash-hardware.md</code>).</li>
 <li id="fn-2">[2] A Trezor developer wrote in trezor/trezor-firmware issue #6835 (2026-04-29) that
 branch <code>cepetr/slh-dsa-hw-sha</code> reduced SLH-DSA-128 signing time to 20 seconds; the
@@ -6489,25 +6521,29 @@ message. Other reports' figures are as published, converted to these units, from
 transcriptions in <code>results/published/</code>; chips and clocks as in the table's Chip and
 clock column. Rows run fastest first by the geometric mean, over the schemes a row has,
 of its time divided by the Pi Zero's. Run counts: Blockstream's figures are averages of
-100 executions; pqm4's, of 10 (SLH-DSA) and 100 (ML-DSA) executions; Ledger Donjon's are
-labeled averages, with no run count and called preliminary; the Trezor Model T gist
-gives one figure per cell, with no run count; ours are means or expected values over 10
-or 100 messages (section 4). Timing: Blockstream timed each operation on the host over
-the wallet's USB interface, which includes data transfer and any display work during the
-operation (Jade's SLH-DSA signing draws a progress bar); ours time the scheme call on
-the device, and pqm4 counts cycles on the device. Implementations: Blockstream ran the
-same reference C libraries on every wallet, glued to each wallet's own hash functions;
+100 executions; Coinkite does not state the count for these two schemes; pqm4's, of 10
+(SLH-DSA) and 100 (ML-DSA) executions; Ledger Donjon's are labeled averages, with no run
+count and called preliminary; the Trezor Model T gist gives one figure per cell, with no
+run count; ours are means or expected values over 10 or 100 messages (section 4).
+Timing: Blockstream timed each operation on the host over the wallet's USB interface,
+which includes data transfer and any display work during the operation (Jade's SLH-DSA
+signing draws a progress bar); ours and Coinkite's time the scheme call on the device,
+and pqm4 counts cycles on the device. Implementations: Blockstream ran the same
+reference C libraries on every wallet, glued to each wallet's own hash functions;
+Coinkite ran Blockstream's scheme code over its own driver for the chip's HASH unit;
 Ledger Donjon used a plain C Falcon and a low-RAM ML-DSA; pqm4's rows are its portable C
 implementations; the Trezor Model T ran PQClean's reference code, with PQClean's own
-SHA-2 and SHA-3. Hash hardware: at level 3 our ESP32 boards and the RP2350 hash with the
-chip's SHA-256 hardware, while Jade's SLH-DSA-SHA2-128s and SPHINCS+ 2^40 code on the
-Jade Plus hashes in portable C; Table 22 times Jade's own firmware on our ESP32-S3 board
-(<a href="#46-reproducibility-cost-of-safeguards-and-jade-firmware-calibration">section 4.6</a>).</li>
+SHA-2 and SHA-3. Hash hardware: the COLDCARD and, at level 3, our ESP32 boards and the
+RP2350 hash with the chip's SHA-256 hardware, while Jade's SLH-DSA-SHA2-128s and
+SPHINCS+ 2^40 code on the Jade Plus hashes in portable C; Table 22 times Jade's own
+firmware on our ESP32-S3 board (<a href="#46-reproducibility-cost-of-safeguards-and-jade-firmware-calibration">section
+4.6</a>).</li>
 <li id="fn-28">[28] Our boards' chips and clocks are our own records (section 3.1). The other devices'
-chips and clocks come from vendor and certification documents, and the Jade Plus's from
-Jade's build configuration, not from the reports themselves
-(<code>docs/other-devices-hash-hardware.md</code>, <code>docs/knowledge/jade-hbs-benchmark-notes.md</code>).
-Blockstream does not say which Trezor model or hardware revision it timed.</li>
+chips and clocks come from vendor and certification documents, the Jade Plus's from
+Jade's build configuration, and the COLDCARD's from its firmware source, not from the
+reports themselves (<code>docs/other-devices-hash-hardware.md</code>,
+<code>docs/knowledge/jade-hbs-benchmark-notes.md</code>). Blockstream does not say which Trezor
+model or hardware revision it timed.</li>
 <li id="fn-29">[29] The gist holds the results table of trezor/trezor-firmware pull request #4901
 (closed without merging), which states: &quot;All the benchmarks were run on a Trezor T.&quot;
 Neither names the clock; each figure is one value with the RAM used, with no run count
@@ -6620,6 +6656,21 @@ tree. The rows that rebuild the tree are means over messages 0 to 9, which neede
 94 attempts; that moves them by at most 0.2%.</li>
 </ul>
 </li>
+<li id="fn-50">[50] Coinkite's figures come from the description of <a href="https://github.com/Coldcard/firmware/pull/882">pull request
+#882</a> in the COLDCARD firmware repository
+(2026-12-08, commit 10bb8b96), which labels them Mk4/Mk5/Q1; the three models have the
+same chip and clock. The code is Blockstream's scheme code, hashing through the chip's
+HASH unit at register level, and each call is timed on the device. SHRINCS-L signing at
+swn=140 is the mean of 100 runs; the description gives no run count for the other
+figures. Blockstream's code, run on the pull request's test input, gives the same public
+keys and signatures for all five schemes (SHRINCS-L at swn=96), so the figures time the
+same computation as ours (<code>scripts/coldcard_kat_check.c</code>,
+<code>results/published/coinkite_2026-12-08.csv</code>).</li>
+<li id="fn-51">[51] The mean of Coinkite's 100 messages, which took 6.75 million attempts each on
+average. The expected number is 6.22 million, at which the same speed gives about 10.4
+s, the figure to compare with our boards' expected values. A mean over 100 messages has
+a standard error of about 10%, and that applies to Blockstream's averages in this row
+too.</li>
 </ul>
 <span id="5-not-measured"></span><h2 id="6-not-measured"><a class="anchor" href="#6-not-measured"><span class="num">6</span>Not measured</a></h2>
 <ul>
@@ -6677,6 +6728,8 @@ sixth rounds are computed from their logs.</li>
 <li><code>scripts/check_ecc.py</code>: correctness check for the elliptic curves</li>
 <li><code>scripts/check_shrincs_draft.py</code>: our SHRINCS code against the draft's own</li>
 <li><code>scripts/check_sbip.py</code>: the boards' SHRINCS outputs against the host's</li>
+<li><code>scripts/coldcard_kat_check.c</code>: Blockstream's code against the test outputs in
+Coinkite's pull request</li>
 <li><code>scripts/report/fill.py</code>: this page's generator, with <code>round5.py</code>, <code>round6.py</code>,
 <code>numfmt.py</code>, and <code>draft_template.md</code></li>
 <li><code>scripts/report/build_pages.py</code>: the HTML pages, from the generated Markdown</li>
@@ -6696,6 +6749,8 @@ the old section addresses still work.</li>
 instead of its average with SLH-DSA-SHA2-128s. Four factors change, by at most 0.2. The
 row for a Trezor Safe 7 test build is gone, because that build ran SLH-DSA-SHA2-128s
 only; it is still in Table 11.</li>
+<li>2026-12-10: Coinkite's figures for the COLDCARD, published on 2026-12-08, are added to
+section 1 (Table 1 and the list under it), Table 10, and Table 11.</li>
 </ul>
 
 
