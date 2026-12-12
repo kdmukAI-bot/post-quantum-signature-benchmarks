@@ -2,7 +2,7 @@
 """
 The RAM that the RP2350's fastest builds spend on code and tables, beyond the builds that
 run from flash. Reads the finished builds in harness/pico/build/ and writes
-results/derived/rp2350_ram.csv, which scripts/report/round5.py reads for Table 26b.
+results/derived/rp2350_ram.csv, which scripts/report/round5.py reads for Table 4b.
 
     rp2350_ram.py
 

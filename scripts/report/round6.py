@@ -15,12 +15,14 @@ against attempts, read at the exact expected number of attempts (ATTEMPTS).
 
 Placeholders filled in draft_template.md (DEV is a key of round5.DEVICES or WALLETS; OP is
 an op of the harness without its "sbip_" prefix):
-  {{r6.table27}} ... {{r6.table30}}   the stateful tables
+  {{r6.table5}} ... {{r6.table7}}, {{r6.table22}}   the stateful tables
+  {{r6.buildgap}}               the largest gap between building a tree whole and signing
+                                with it rebuilt, in percent, rounded up
   {{r6.sl DEV}}                 stateless signing in seconds, two significant figures
   {{r6.slrange boards}}, {{r6.slrange blockstream}}   the smallest and largest of those,
                                 over our boards or the wallets Blockstream timed
   {{r6.faster DEV / DEV}}       how many times as fast the first device signs statelessly
-  {{r6.row OP}}                 the five boards' level-3 figures as Table 2's cells
+  {{r6.row OP}}                 the five boards' level-3 figures as Table 12's cells
   {{r6.range LEVEL OP}}         the smallest and largest of the boards' figures (ms),
                                 three significant figures
   {{r6.ratios LEVEL OP / LEVEL OP}}   the smallest and largest ratio over the boards
@@ -33,6 +35,7 @@ an op of the harness without its "sbip_" prefix):
 """
 import csv
 import glob
+import math
 import os
 import re
 import statistics
@@ -236,11 +239,11 @@ class Round6:
     # Tables
 
     def rowA(self, op):
-        """One operation's cells for Table 34 (round5.py) and Table 2, at level 3."""
+        """One operation's cells for Table 11 (round5.py) and Table 12, at level 3."""
         found = [self.get(d, 3, op) for d in DEVICES]
         return [seconds(c.value / 1e3) if c else PENDING for c in found]
 
-    def table27(self):
+    def table5(self):
         ref = read_rows(RAW / "r6" / "reference.csv", "host")
         out = ["| Tree | Signatures per key | Signature size (bytes) | Tree in memory (bytes) |",
                "|---|---|---|---|"]
@@ -252,7 +255,7 @@ class Round6:
             out.append(f"| {name} | {leaves:,} | {size} | {node_bytes(t):,} |")
         return "\n".join(out)
 
-    def table28(self):
+    def table6(self):
         out = ["| Operation and tree | " + " | ".join(v[0] for v in DEVICES.values()) + " |",
                "|---" * (len(DEVICES) + 1) + "|"]
 
@@ -263,7 +266,6 @@ class Round6:
 
         for title, op in (("Signing, tree in memory (expected)", "signk"),
                           ("Signing, tree rebuilt", "sign"),
-                          ("Building the tree, all nodes kept", "tree"),
                           ("Key generation, stateful and stateless parts", "keygen")):
             out.append(f"| **{title}** |" + "  |" * len(DEVICES))
             for t, (name, _) in TREES.items():
@@ -275,7 +277,19 @@ class Round6:
             row(TREES[t][0], f"verify_{t}")
         return "\n".join(out)
 
-    def table29(self):
+    def buildgap(self):
+        """Building a tree whole, to keep it, against signing with it rebuilt: the largest
+        difference over the boards and trees, in percent, rounded up. Table 6 leaves the
+        building out because of it."""
+        gaps = []
+        for d in DEVICES:
+            for t in TREES:
+                build, sign = self.get(d, 3, f"tree_{t}"), self.get(d, 3, f"sign_{t}")
+                if build and sign:
+                    gaps.append(abs(build.value / sign.value - 1))
+        return str(math.ceil(max(gaps) * 100))
+
+    def table22(self):
         ops = ["signk_u255", "sign_u255", "keygen_u255", "verify_last"]
         out = ["| Level | Signing, tree in memory (expected) | Signing, tree rebuilt "
                "| Key generation | Verification, 4,619 bytes |", "|---" * 5 + "|"]
@@ -290,7 +304,7 @@ class Round6:
                 for a, b in zip(levels[0], levels[2])) + " |")
         return "\n".join(out)
 
-    def table30(self):
+    def table7(self):
         heads = [f"{DEVICES[d][0]} {w}" for d in DEVICES for w in ("stack", "heap")]
         out = ["| Operation | " + " | ".join(heads) + " |", "|---" * (len(heads) + 1) + "|"]
         for label, op in (("Signing, tree in memory", "signk_u255"),
@@ -375,6 +389,8 @@ class Round6:
                 return two(self.sl[args[2]] / self.sl[args[0]])
             if name == "range":
                 return self.range(*args)
+            if name == "buildgap":
+                return self.buildgap()
             if name == "ratios":
                 cut = args.index("/")
                 return self.ratios(args[:cut], args[cut + 1:])

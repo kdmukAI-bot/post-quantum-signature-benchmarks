@@ -1,11 +1,13 @@
 """Round 5 (elliptic curves) for the report: reads the round's captures, picks the figure
 for each level, and builds Tables 1a and 1d to 1g (section 1's charts: each signature's
 typical signing time, stateful SHRINCS and P-521 signing, and each signature's typical
-verification and key generation time), Tables 23 to 26b, Table 34, the round's summary.csv
-rows, and the figures quoted in the text. Table 34 sets the round's figures beside the
-SPHINCS+ 2^40 figures of rounds 2 to 4 (the stateless path of the SHRINCS draft), read
-from results/summary.csv, and round 6's figures for the stateful path (round6.py, which
-fill.py sets as Round5.round6).
+verification and key generation time), Tables 2a to 2e (each board's fastest signing time
+for each of the proposal's signatures), Tables 3, 4a, and 4b (P-521), Table 11, Tables 34
+and 35 (secp256k1), the round's summary.csv rows, and the figures quoted in the text.
+Table 11 sets the round's figures
+beside the SPHINCS+ 2^40 figures of rounds 2 to 4 (the stateless path of the SHRINCS
+draft), read from results/summary.csv, and round 6's figures for the stateful path
+(round6.py, which fill.py sets as Round5.round6).
 
 Captures:
   results/raw/r5/<p4|s3|rp2350>-[r5-]ecc-<build>-ecc-n100-<time>.log   one per build
@@ -20,10 +22,11 @@ Levels (all figures are means of runs 0 to 99, one core):
      included
 
 Placeholders filled in draft_template.md (OP is a key of OPS, DEV a key of DEVICES):
-  {{r5.table1a}}, {{r5.table1d}} ... {{r5.table1g}}, {{r5.table23}} ... {{r5.table26b}},
-  {{r5.table34}}                      the tables
+  {{r5.table1a}}, {{r5.table1d}} ... {{r5.table1g}}, {{r5.table3}}, {{r5.table4a}},
+  {{r5.table4b}}, {{r5.table11}}, {{r5.table34}}, {{r5.table35}}   the tables
+  {{r5.board DEV}}                    Tables 2a to 2e: one board's fastest signing times
   {{r5.ms DEV LEVEL OP}}              the table's figure to three significant figures
-  {{r5.ms3 DEV OP}}                   the same at level 3 with its unit, for Table 2
+  {{r5.ms3 DEV OP}}                   the same at level 3 with its unit, for Table 12
   {{r5.range LEVEL OP}}               the smallest and largest of the five boards' figures
   {{r5.times A LEVEL OP / B LEVEL OP}}  the ratio of two figures, two significant figures
   {{r5.lib DEV OP}}                   the library of the level-3 figure
@@ -214,10 +217,15 @@ class Round5:
         # Level-3 one-core seconds of the SHRINCS draft's stateless path, by device and
         # op; the latest round that timed the operation supplies the published figure.
         self.shrincs = {}
+        # The same at levels 1 to 3, by device, level, and op, for section 3's steps.
+        self.shrincs_levels = {}
         for r in sorted(compiled, key=lambda r: r["round"]):
-            if (r["scheme"], r["level"], r["safeguards"], r["cores"]) == (
-                    "SPHINCS+", "3", "default", "1") and r["value_s"]:
-                self.shrincs[r["device"], r["operation"]] = float(r["value_s"])
+            if (r["scheme"], r["safeguards"], r["cores"]) == ("SPHINCS+", "default", "1") \
+                    and r["level"] in ("1", "2", "3") and r["value_s"]:
+                self.shrincs_levels[r["device"], int(r["level"]), r["operation"]] = \
+                    float(r["value_s"])
+                if r["level"] == "3":
+                    self.shrincs[r["device"], r["operation"]] = float(r["value_s"])
 
     def figure(self, dev, level, key):
         """The cell behind a device's figure for an operation at a level, or None."""
@@ -260,6 +268,35 @@ class Round5:
         out = ["| Signature | Typical signing time, ms [60] |", "|---|---|"]
         for name, v in sorted(ms.items(), key=lambda kv: kv[1]):
             out.append(f"| {name} | {numfmt.rsig(f'{v:.6f}')} |")
+        return "\n".join(out)
+
+    def board(self, dev):
+        """Tables 2a to 2e: one board's fastest signing time for each of the proposal's
+        signatures, as a ranked chart, with the setup that gave each. SHRINCS stateless
+        signing with optimized code in the setup the board would ship with (Table 1b);
+        P-521 (ECDSA) with optimized code where it is faster than level 3, which leaves
+        out the ESP32-P4 prototype's Schnorr signatures; the rest at level 3 on one core,
+        the fastest build of each, as no other code was optimized."""
+        r6, r7 = self.round6, self.round7
+        l3 = "level 3, one core"
+        p521 = [(self.need(dev, 3, "p521_sign").mean / 1e3, f"ECDSA, {l3}")]
+        if dev != "esp32p4":
+            for cond, cores in (("one", "one core"), ("all", "two cores")):
+                c = r7.get(dev, cond, "p521_sign")
+                if c:
+                    p521.append((c.value, f"ECDSA, optimized code, {cores}"))
+        rows = [("SHRINCS, stateless", r7.get(dev, "top").value,
+                 f"optimized code, {r7.setup(dev)}"),
+                ("SHRINCS, stateful, tree in memory",
+                 r6.get(dev, 3, "signk_u255").value / 1e3, l3),
+                ("SHRINCS, stateful, tree rebuilt",
+                 r6.get(dev, 3, "sign_u255").value / 1e3, l3),
+                ("P-521",) + min(p521),
+                ("secp256k1, for comparison",
+                 self.need(dev, 3, "k1_schnorr_sign").mean / 1e3, f"Schnorr (BIP340), {l3}")]
+        out = ["| Signature | Signing time | Setup |", "|---|---|---|"]
+        for name, secs, setup in sorted(rows, key=lambda r: r[1]):
+            out.append(f"| {name} | {seconds(secs)} | {setup} |")
         return "\n".join(out)
 
     def table1f(self):
@@ -320,7 +357,7 @@ class Round5:
             out.append(f"| {name} | {numfmt.rsig(f'{v:.6f}')} |")
         return "\n".join(out)
 
-    def table34(self):
+    def table11(self):
         devs = list(DEVICES)
         out = ["| Signature | " + " | ".join(DEVICES[d][0] for d in devs) + " |",
                "|---" * (len(devs) + 1) + "|"]
@@ -359,7 +396,7 @@ class Round5:
         row("secp256k1, for comparison", lambda d: ecc(d, "k1_keygen"))
         return "\n".join(out)
 
-    def table23(self):
+    def table34(self):
         devs = list(DEVICES)
         out = ["| Operation | " + " | ".join(DEVICES[d][0] for d in devs) + " |",
                "|---" * (len(devs) + 1) + "|"]
@@ -371,19 +408,14 @@ class Round5:
                 cells.append(c.text() + (f" ({LIBS[c.lib][0]})" if lib else ""))
             out.append(f"| {label} | " + " | ".join(cells) + " |")
 
-        out.append("| **secp256k1 (libsecp256k1)** |" + "  |" * len(devs))
         row("Key generation", "k1_keygen")
         row("ECDSA signing", "k1_ecdsa_sign")
         row("Schnorr signing (BIP340)", "k1_schnorr_sign")
         row("ECDSA verification", "k1_ecdsa_verify")
         row("Schnorr verification (BIP340)", "k1_schnorr_verify")
-        out.append("| **P-521 (fastest library)** |" + "  |" * len(devs))
-        row("Key generation", "p521_keygen", lib=True)
-        row("ECDSA signing", "p521_sign", lib=True)
-        row("ECDSA verification", "p521_verify", lib=True)
         return "\n".join(out)
 
-    def table24(self):
+    def table3(self):
         keys = ["p521_keygen", "p521_sign", "p521_verify"]
         level2 = {"pi02w": "OpenSSL", "pi0w": "OpenSSL",
                   "esp32p4": "mbedTLS with the MPI accelerator",
@@ -413,7 +445,7 @@ class Round5:
                 numfmt.ratio(a.mean / b.mean) for a, b in zip(l1, l3)) + " |")
         return "\n".join(out)
 
-    def table25(self):
+    def table35(self):
         out = ["| Board | secp256k1, mbedTLS, level 1 | P-521, mbedTLS, level 1 | Ratio "
                "| secp256k1, fastest | P-521, fastest | Ratio |", "|---" * 7 + "|"]
         for d, (name, _) in DEVICES.items():
@@ -423,7 +455,7 @@ class Round5:
                        f"| {c.text()} | {e.text()} | {numfmt.ratio(e.mean / c.mean)} |")
         return "\n".join(out)
 
-    def table26a(self):
+    def table4a(self):
         heads = [f"{DEVICES[d][0]} {w}" for d in MCUS for w in ("stack", "heap")]
         out = ["| Operation | " + " | ".join(heads) + " |", "|---" * (len(heads) + 1) + "|"]
         for label, key in (("secp256k1 key generation", "k1_keygen"),
@@ -438,7 +470,7 @@ class Round5:
             out.append(f"| {label} | " + " | ".join(vals) + " |")
         return "\n".join(out)
 
-    def table26b(self):
+    def table4b(self):
         """The RP2350 with its code in flash against its fastest builds, and the RAM those
         take for code and tables. SHRINCS: levels 2 and 3."""
         dev = "rp2350"
@@ -470,8 +502,8 @@ class Round5:
 
     def rpram(self):
         """The RAM (bytes) of the RP2350's level-3 builds' code and tables: SHRINCS and
-        each library that a level-3 figure of Table 23 uses, once; and those libraries in
-        words."""
+        each library that a level-3 figure of Table 3 or 34 uses, once; and those
+        libraries in words."""
         ram = rp_ram()
         keys = [k for k in OPS if not k.startswith("mbed_")]
         libs = sorted(set(self.need("rp2350", 3, k).lib for k in keys))
@@ -508,6 +540,8 @@ class Round5:
             args = rest.split()
             if name.startswith("table"):
                 return getattr(self, name)()
+            if name == "board":
+                return self.board(*args)
             if name == "ms":
                 return self.ms(*args)
             if name == "ms3":

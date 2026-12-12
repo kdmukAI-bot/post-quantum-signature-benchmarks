@@ -61,7 +61,7 @@ def main():
         kept = [r for r in reader if r["round"] not in ("r5", "r6", "r7")]
     r5 = round5.Round5(kept)
     r6 = r5.round6 = round6.Round6(r5.shrincs, kept)
-    r7 = r5.round7 = round7.Round7(r5.shrincs)
+    r7 = r5.round7 = round7.Round7(r5.shrincs, r5.shrincs_levels)
     # Round 7's tables carry round-5 placeholders, so it fills first.
     text = r6.fill(r5.fill(r7.fill(TEMPLATE.read_text())))
     text = reflow(text)

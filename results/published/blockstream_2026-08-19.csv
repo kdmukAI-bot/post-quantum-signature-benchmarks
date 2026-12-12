@@ -1,15 +1,15 @@
 # Source: Blockstream, "Are hardware wallets ready to produce post-quantum signatures?"
 # (2026-08-19), https://blog.blockstream.com/hardware-wallets-post-quantum-signatures/
-# Seconds, cold signing, timed on the host over each wallet's USB interface.
+# Seconds, cold signing, timed on the host over each device's USB interface.
 # Transcribed 2026-11-18 from a text extraction of the article. The SPHINCS+ 2^40 KeyGen row
 # had no values in the extraction. Checked against the live page's HTML on 2026-11-20: in
-# the KeyGen table, each wallet's SLH-DSA-SHA2-128 cell spans the SPHINCS+ 2^40 row too (rowspan="2"), so the
-# article gives one KeyGen figure per wallet for both sets. The sphincs40_keygen row
+# the KeyGen table, each device's SLH-DSA-SHA2-128 cell spans the SPHINCS+ 2^40 row too (rowspan="2"), so the
+# article gives one KeyGen figure per device for both sets. The sphincs40_keygen row
 # repeats those shared figures. Every other figure here matches the live page.
 # Sign column for Trezor is labeled "Trezor Safe 3/5/7" in the article; KeyGen "Trezor Safe 3".
 # Article footnote: the full SHRINCS KeyGen is the sum of the stateful and stateless KeyGens.
 # The article: "All presented numbers are averages after 100 executions of the
-# corresponding operation." It names no chip per wallet and gives the clocks only as
+# corresponding operation." It names no chip per device and gives the clocks only as
 # "Different CPU frequency (from 70 to 240 MHz)" (checked in the saved page 2026-11-24).
 op,swn,sig_bytes,jade_plus,trezor_safe_3,ledger_nano_gen5_splus,bitbox02_nova
 slh_dsa_keygen,,,7.06,8.64,15.82,12.7

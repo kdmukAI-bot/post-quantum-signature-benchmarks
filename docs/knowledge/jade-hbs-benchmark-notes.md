@@ -2,7 +2,7 @@
 
 Notes for anyone timing or reusing the scheme code in Blockstream's Jade fork
 (github.com/DmitriiKJ/Jade, branch `hash_based_signatures`, commit `f5c90a5e`), which produced
-the Jade Plus column of Blockstream's hardware wallet comparison.
+the Jade Plus column of Blockstream's comparison of signing devices.
 
 ## Build settings in Jade's ESP32-S3 configs
 

@@ -41,12 +41,12 @@ faster)**
 | SHRINCS, stateful, tree rebuilt | 278 |
 | SHRINCS, stateless, optimized code | 937 |
 
-### SHRINCS signing compared with hardware wallets
+### SHRINCS across signing devices
 
 Stateless signing takes by far the longest, so Tables 1b and 1c give its time board by
-board, beside hardware wallets. The times differ so much that they take two charts, each
-on its own scale: our boards and the COLDCARD sign in seconds, Blockstream's wallets in
-tens of seconds.
+board, beside other signing devices. The times differ so much that they take two charts,
+each on its own scale: our boards and the COLDCARD sign in seconds, the devices in
+Blockstream's tests in tens of seconds.
 
 **Table 1b. SHRINCS stateless signing time with hardware-accelerated hashing, seconds
 (shorter is faster)**
@@ -60,7 +60,7 @@ tens of seconds.
 | RP2350 | 2.61 |
 | COLDCARD Mk4/Mk5/Q | 4.55 |
 
-**Table 1c. SHRINCS stateless signing time in Blockstream's tests of hardware wallets,
+**Table 1c. SHRINCS stateless signing time in Blockstream's tests of signing devices,
 hashing in software, seconds (shorter is faster)**
 
 | Device | Signing time, s [1] |
@@ -70,24 +70,25 @@ hashing in software, seconds (shorter is faster)**
 | BitBox02 Nova | 78.4 |
 | Ledger Nano gen5/S+ | 95.0 |
 
-The COLDCARD figure is Coinkite's [50], and the other wallets' are Blockstream's. Both
+The COLDCARD figure is Coinkite's [50], and the other devices' are Blockstream's. Both
 time the same signature parameters, under the name SPHINCS+ 2^40 [3], and Blockstream's
 were timed differently from ours [1]. The Pi Zero 2 W ran at 1 GHz [4], and the Pi Zero
 signed with its GPU [56].
 
-### Can the wallets go faster?
+### Can other signing devices go faster?
 
 - **Same chip, different result:** the Jade Plus uses the same chip as our ESP32-S3 board,
   yet our build of Blockstream's code signs 7.5 times as fast, largely by making better
   use of the chip's SHA-256 hardware. With optimized code, it signs 21 times as fast.
 - **Three kinds of change make the boards fast:** fewer hashes, cheaper hashes, and more
-  hashes at the same time (section 3.9). The signatures stay the same: each equals the
-  output of Blockstream's code, byte for byte.
+  hashes at the same time, on top of faster SHA-256 ([section
+  3](#3-optimizations-by-board), board by board). The signatures stay the same: each
+  equals the output of Blockstream's code, byte for byte.
 - **Trezor too:** a Trezor developer's test firmware signed about 3 times as fast as
   Blockstream's Trezor figure, using a hash unit that production Trezor firmware does not
   let applications use [2]. That test ran SLH-DSA-SHA2-128s, a standardized scheme with
   the same algorithm as SHRINCS stateless signing and different parameters.
-- **Open question:** how much faster the other wallets in Blockstream's tests could sign.
+- **Open question:** how much faster the other devices in Blockstream's tests could sign.
 
 ### Stateful SHRINCS and P-521
 
@@ -122,7 +123,7 @@ The stateful figures are for a key that signs up to 256 times this way, the size
 recommends for most uses. With the tree rebuilt, the signer first computes the key's tree
 again, because it was not kept in memory. The P-521 figures time ECDSA: as of 2026-12-09
 the design does not say which signature algorithm it would use. Optimized code signs P-521
-in 46.1 ms on one ESP32-S3 core (section 3.9). In the hybrid, P-521 takes at most 1.9% of
+in 46.1 ms on one ESP32-S3 core (section 4.3). In the hybrid, P-521 takes at most 1.9% of
 the signing time at level 3.
 
 ### Verification and key generation
@@ -150,12 +151,12 @@ faster)**
 | SHRINCS, stateless part alone | 722 ms |
 | SHRINCS, stateful and stateless parts | 1.00 s |
 
-Each board's figures for every operation, and the hybrid's sums, are in Table 34 ([section
-3.10](#310-the-proposals-signatures-every-operation)). The full results, with run counts
-and every measured figure, are in [section 3](#3-detailed-results): [section
-3.7](#37-elliptic-curves-p-521-and-secp256k1) for the elliptic curves, [section
-3.8](#38-stateful-shrincs-the-current-draft) for stateful SHRINCS, and [section
-3.9](#39-optimized-code-stateless-shrincs-and-p-521) for optimized code.
+Each board's figures for every operation, and the hybrid's sums, are in Table 11 ([section
+4.4](#44-the-proposals-signatures-every-operation)). The full results, with run counts and
+every measured figure, are in [section 4](#4-detailed-results): [section
+4.1](#41-elliptic-curves-p-521-and-secp256k1) for the elliptic curves, [section
+4.2](#42-stateful-shrincs-the-current-draft) for stateful SHRINCS, and [section
+4.3](#43-optimized-code-stateless-shrincs-and-p-521) for optimized code.
 
 ## 2. Boards and levels
 
@@ -164,11 +165,11 @@ and every measured figure, are in [section 3](#3-detailed-results): [section
 | Item | Details |
 |---|---|
 | Boards | Pi Zero 2 W: BCM2710A1, four Cortex-A53 cores, run in 32-bit mode, 1 GHz<br>Pi Zero: BCM2835, one ARM1176JZF-S core, 1 GHz<br>ESP32-P4: chip revision v3.2, two cores, 400 MHz<br>ESP32-S3: chip revision v0.2, two cores, 240 MHz<br>RP2350: two Arm Cortex-M33 cores, 150 MHz |
-| Hash-based schemes and signature sizes | SLH-DSA-SHA2-128s: 7,856-byte signatures<br>SPHINCS+ 2^40: 5,776 bytes<br>SHRINCS-B and SHRINCS-L (an earlier SHRINCS design [3]), stateful: 324 and 1,092 bytes [5]<br>SHRINCS-B and SHRINCS-L, stateless: 2,568 and 4,104 bytes<br>SHRINCS (the current draft), stateful: 548 to 4,619 bytes; our own implementation, checked against the authors' code (section 3.8)<br>XMSS 2^10: 696 bytes<br>implementation: Blockstream's code in the Jade fork (jade-hbs @ f5c90a5e), with two build-time edits (methods page, Implementations and inputs) |
+| Hash-based schemes and signature sizes | SLH-DSA-SHA2-128s: 7,856-byte signatures<br>SPHINCS+ 2^40: 5,776 bytes<br>SHRINCS-B and SHRINCS-L (an earlier SHRINCS design [3]), stateful: 324 and 1,092 bytes [5]<br>SHRINCS-B and SHRINCS-L, stateless: 2,568 and 4,104 bytes<br>SHRINCS (the current draft), stateful: 548 to 4,619 bytes; our own implementation, checked against the authors' code (section 4.2)<br>XMSS 2^10: 696 bytes<br>implementation: Blockstream's code in the Jade fork (jade-hbs @ f5c90a5e), with two build-time edits (methods page, Implementations and inputs) |
 | Lattice schemes and signature sizes | ML-DSA-44, -65, and -87: 2,420, 3,309, and 4,627 bytes; mldsa-native v2.0.0, default and reduced-RAM configurations<br>FN-DSA-512 and -1024: 666 and 1,280 bytes [6]; c-fn-dsa @ 1b858880 |
 | Elliptic curves and signature sizes | P-521, ECDSA: 132 bytes (r and s, 66 bytes each); mbedTLS 3.6.6, wolfSSL 5.9.4, and, on the Pi boards, OpenSSL 3.4.1<br>secp256k1, ECDSA and Schnorr (BIP340): 64 bytes; libsecp256k1 0.8.0, and ECDSA also in mbedTLS |
 | Operations | key generation<br>signing<br>verification<br>peak stack and heap |
-| Settings | level 1: SHA-256 in portable C<br>level 2: each platform's SHA-256 acceleration<br>level 3: tuned SHA-256 code, compiler settings, and memory placement<br>one and two cores on the Pi Zero 2 W, the ESP32 boards, and the RP2350<br>each platform's default safeguards<br>optimized code: SHRINCS stateless signing on all five boards and P-521 signing on two (section 2.2) |
+| Settings | level 1: SHA-256 in portable C<br>level 2: each platform's SHA-256 acceleration<br>level 3: tuned SHA-256 code, compiler settings, and memory placement<br>one and two cores on the Pi Zero 2 W, the ESP32 boards, and the RP2350<br>each platform's default safeguards<br>optimized code: SHRINCS stateless signing on all five boards and P-521 signing on two (section 3) |
 
 ### 2.1 Processors and levels
 
@@ -188,940 +189,318 @@ and every measured figure, are in [section 3](#3-detailed-results): [section
 
 - **Lattice schemes:** levels 1 and 3, one core [8].
 - **Elliptic curves:** the levels apply to big-number arithmetic instead of SHA-256, on
-  one core (section 3.7).
+  one core (section 4.1).
 - **Two cores:** on the Pi Zero 2 W, the ESP32 boards, and the RP2350, every level also
   runs Blockstream's dual-core code paths for the hash-based schemes, which Jade's release
   builds leave compiled out [9] [10].
 - **Safeguards:** each platform's defaults [11] [12]; other settings and their cost are in
-  section 3.6.
-
-### 2.2 Optimized code
-
-The levels time Blockstream's scheme code as published, so every level runs the same
-signing algorithm with different SHA-256 code and build settings. For the two operations
-that set the proposal's signing time, SHRINCS stateless signing and P-521 signing, the
-report also times optimized code: the signing code itself changed for speed, on top of
-each board's level-3 build, producing the same signatures byte for byte [54]. Its figures
-are labeled wherever they appear: Tables 1a and 1b, one row of Table 34, and section 3.9,
-which explains each change.
-
-| Board | SHRINCS stateless signing | P-521 signing |
-|---|---|---|
-| Pi Zero 2 W | a signer of our own: five hash chains in one instruction stream, four in NEON lanes and one in integer registers; the top tree's leaves kept from key generation; four threads | level 3 |
-| Pi Zero | a signer of our own: a chain step in ARMv6 assembly that computes each chain's fixed words once; the top tree's leaves kept; most hashes on the VideoCore IV GPU [56] | level 3 |
-| ESP32-P4, prototype application [52] | the SHA unit driven from the signing loops, two chains in turn, with every load ahead of the stores; the top tree's leaves kept; on two cores, four hashes at once in the second core's vector unit | Schnorr signatures over P-521 [53]: mbedTLS's inversion, multiplication, reduction, and table lookup replaced |
-| ESP32-S3 | the SHA unit driven from the signing loops, two chains in turn, the next block written while the unit hashes; the top tree's leaves kept; on two cores, chains and FORS leaves in plain C on the second core | ECDSA: mbedTLS's inversion, multiplication (partly on the RSA unit), reduction, and table lookup replaced; on two cores, the nonce's point split between the cores |
-| RP2350 | both blocks of every hash written straight to the SHA-256 accelerator; the top tree's leaves kept; on two cores, hypertree leaves in software on the second core | level 3 |
+  section 5.6.
 
 Methods: the [methods page](../methods.html).
 
-## 3. Detailed results
+## 3. Optimizations by board
 
-### Signing time by scheme and board
+Every board signs a SHRINCS stateless signature 12 to 14 times as fast as Blockstream's
+code with SHA-256 in portable C, which is how that code hashes on the devices in Table 1c.
+The signatures stay the same, byte for byte [54].
 
-Signing time at level 3 on one core, rounded to at most three significant figures. Full
-figures and statistics follow in sections 3.1 to 3.3, 3.7, and 3.8; for devices short on
-RAM, peak stack and heap are in [section 3.4](#34-peak-stack-and-heap).
+A stateless signature takes about 1.71 million SHA-256 compressions [57], and nearly all
+of the signing time goes to them. Each step below does one of four things:
 
-**Table 2. Signing time per scheme on five boards: level 3, one core**
+- **Faster SHA-256 (levels 2 and 3):** each board's hashing hardware, or the fastest
+  SHA-256 code for its processor, first through the vendor's driver or library and then
+  directly, with tuned build settings. Blockstream's scheme code is unchanged.
+- **Fewer hashes:** the top layer's tree is the same for every signature of a key, and key
+  generation computes its 512 leaves anyway. Every board keeps them, which removes 17% of
+  the hashes.
+- **Cheaper hashes:** less work per hash. The signing loops drive the SHA-256 hardware
+  themselves (ESP32-P4, ESP32-S3, and RP2350), or run a hash step written for the hashes
+  these signatures repeat (Pi Zero and Pi Zero 2 W).
+- **More hashes at the same time:** the boards' other cores, or the Pi Zero's GPU.
 
-| Scheme | Pi Zero 2 W | Pi Zero | ESP32-P4 | ESP32-S3 | RP2350 |
-|---|---|---|---|---|---|
-| **Stateless: nothing to keep between signatures** |  |  |  |  |  |
-| SLH-DSA-SHA2-128s | 2.48 s | 5.03 s | 6.20 s | 7.34 s | 9.74 s |
-| SPHINCS+ 2^40 (the SHRINCS draft's stateless path) [3] | 1.93 s | 3.91 s | 4.89 s | 5.79 s | 7.71 s |
-| **Stateful: the device must never lose or reuse its counter** |  |  |  |  |  |
-| SHRINCS draft, 256 signatures, tree in memory | 0.357 ms | 0.751 ms | 0.868 ms | 0.928 ms | 1.23 ms |
-| SHRINCS draft, 256 signatures, tree rebuilt | 135 ms | 270 ms | 316 ms | 329 ms | 441 ms |
-| XMSS 2^10 [13] | 2.16 s | 4.08 s | 7.20 s | 9.54 s | 12.3 s |
-| **Lattice (stateless) [14]** |  |  |  |  |  |
-| ML-DSA-44 | 5.10 ms* | 9.15 ms* | 23.3 ms* | 40.4 ms* | 54.2 ms* |
-| ML-DSA-65 | 8.12 ms* | 14.6 ms* | 36.9 ms* | 66.0 ms* | 82.8 ms* |
-| ML-DSA-87 | 10.3 ms* | 18.6 ms* | 48.3 ms* | 86.9 ms* | 106 ms* |
-| FN-DSA-512 [6] | 22.5 ms | 44.1 ms | 105 ms | 190 ms | 317 ms |
-| FN-DSA-1024 [6] | 48.8 ms | 96.4 ms | 227 ms | 411 ms | 685 ms |
-| **Elliptic curves (not post-quantum)** |  |  |  |  |  |
-| P-521, ECDSA | 7.79 ms | 16.2 ms | 58.7 ms | 107 ms | 62.0 ms |
-| secp256k1, ECDSA | 0.403 ms | 1.14 ms | 2.27 ms | 6.15 ms | 4.73 ms |
-| secp256k1, Schnorr (BIP340) | 0.351 ms | 1.06 ms | 1.99 ms | 5.62 ms | 4.18 ms |
+The last three are optimized code: the signing code itself changed for speed, on top of
+each board's level-3 build. Section 4.3 gives the full figures and the detail, by kind of
+change. Optimized code covers SHRINCS stateless signing on all five boards and P-521
+signing on the ESP32-S3 and the ESP32-P4.
 
-\* Expected value per message: the signing time varies by message, and the figure comes
-from a fit over the measured messages (sections 3.1 and 3.3).
+| Board | Portable C to final, s [58] | Times as<br>fast |
+|---|---|---|
+| [Pi Zero 2 W](#pi-zero-2-w) | 3.15 to 0.225 | 14 |
+| [Pi Zero](#pi-zero) | 5.09 to 0.380 | 13 |
+| [ESP32-P4](#esp32-p4) | 19.0 to 1.55 | 12 |
+| [ESP32-S3](#esp32-s3) | 29.7 to 2.09 | 14 |
+| [RP2350](#rp2350) | 37.1 to 2.61 | 14 |
 
-SHRINCS-B and SHRINCS-L, the earlier SHRINCS design that Blockstream timed, appear only in
-the detail tables. Optimized code for SHRINCS stateless signing and P-521 is in Tables 1a
-and 1b, Table 34, and section 3.9.
+### Pi Zero 2 W
+
+**Pi Zero 2 W (Cortex-A53, 1 GHz): SHRINCS stateless signing time at each optimization
+step, seconds (shorter is faster)**
+
+| Step | Signing time, s | Times as fast as the step before |
+|---|---|---|
+| **Blockstream's code as published** |  |  |
+| Level 1: SHA-256 in portable C | 3.15 |  |
+| Level 2: OpenSSL's NEON SHA-256 code | 2.12 | 1.5 |
+| Level 3: a modified copy, called directly; -O3; LTO | 1.93 | 1.1 |
+| **Optimized code: the same signatures [54]** |  |  |
+| One thread | 0.854 | 2.3 |
+| Four threads, live progress bar [58] | 0.225 | 3.8 |
+
+- **Fewer hashes:** the top tree's leaves are kept, as on every board.
+- **A signer of our own** replaces slhdsa-c's signing function and builds each tree whole.
+  Verification stays slhdsa-c's.
+- **A shorter hash step:** WOTS+ chain steps are about 70% of the work, and within a chain
+  the first five of a hash's sixteen message words never change. Their rounds are computed
+  once per chain, so each step runs rounds 5 to 63 only.
+- **Five chains at once:** the Cortex-A53 can issue a NEON vector instruction and an
+  integer instruction in the same cycle. The step runs four chains in NEON lanes and a
+  fifth in integer registers, merged into one instruction stream: 555 cycles per chain
+  step, against 883 for integer code alone.
+- **Four threads** share the tree work: 3.9 times as fast as one thread. Without the
+  progress bar, signing takes 0.219 s.
+- **P-521 signing (level 3; no optimized code):** wolfSSL's P-521 code with its ARM
+  assembly signs in 7.79 ms, against 47.2 ms for mbedTLS in portable C.
+
+### Pi Zero
+
+**Pi Zero (ARM1176, 1 GHz): SHRINCS stateless signing time at each optimization step,
+seconds (shorter is faster)**
+
+| Step | Signing time, s | Times as fast as the step before |
+|---|---|---|
+| **Blockstream's code as published** |  |  |
+| Level 1: SHA-256 in portable C | 5.09 |  |
+| Level 2: OpenSSL's ARM assembly | 4.50 | 1.1 |
+| Level 3: a modified copy that loads whole words; -O3; LTO | 3.91 | 1.2 |
+| **Optimized code: the same signatures [54]** |  |  |
+| The ARM core alone | 2.55 | 1.5 |
+| With the GPU, live progress bar [56] [58] | 0.380 | 6.7 |
+
+- **Fewer hashes:** the top tree's leaves are kept, as on every board.
+- **A signer of our own** replaces slhdsa-c's signing function. Its WOTS+ chain step,
+  about 70% of the work, skips what does not change within a chain: the first five of a
+  hash's sixteen message words. The step is ARMv6 assembly of 1,660 instructions, against
+  about 1,920 for OpenSSL's general compression. The ARM1176 runs about one instruction
+  per cycle, so only fewer instructions can make the step faster.
+- **The GPU:** the ARM core hands the WOTS+ chains of every hypertree leaf below the top
+  tree, and all FORS leaves, to the VideoCore IV GPU, whose 12 processors run at 300 MHz.
+  The ARM builds the trees and does the rest. With no display, signing is 8.6 times as
+  fast as on the ARM alone: 0.296 s.
+- **What the GPU needs:** a kernel driver that SeedSigner OS's Pi Zero kernel leaves out
+  [56]. Secret values pass through GPU memory [55].
+- **The progress bar:** the one ARM core draws it too. In the prototype application,
+  signing takes 0.334 s on a still screen and 0.380 s with the bar.
+- **P-521 signing (level 3; no optimized code):** wolfSSL's ARM assembly, which avoids the
+  ARMv7 instructions this core lacks, signs in 16.2 ms, against 74.5 ms for mbedTLS in
+  portable C.
+
+### ESP32-P4
+
+**ESP32-P4 (400 MHz): SHRINCS stateless signing time at each optimization step, seconds
+(shorter is faster)**
+
+| Step | Signing time, s | Times as fast as the step before |
+|---|---|---|
+| **Blockstream's code as published** |  |  |
+| Level 1: SHA-256 in portable C | 19.0 |  |
+| Level 2: the SHA unit, through ESP-IDF's driver | 6.42 | 3.0 |
+| Level 3: the SHA unit's registers directly; IRAM; larger caches; -O3 | 4.89 | 1.3 |
+| **Optimized code: the same signatures [54]** |  |  |
+| One core, still screen [52] | 2.14 | 2.3 |
+| Two cores, live progress bar [58] | 1.55 | 1.4 |
+
+- **Where a hash's time goes:** the SHA unit hashes a block quickly. Most of each hash's
+  time goes to writing words to the unit's registers and reading the result back. Level 3
+  rewrites only the words that changed since the last hash, since the unit keeps the
+  others, and optimized code cuts that traffic further.
+- **Fewer hashes:** the top tree's leaves are kept, as on every board.
+- **Two chains in turn:** the signing loops drive the SHA unit themselves, with no general
+  compression function in between. While the unit hashes one chain's block, the code
+  prepares the other chain's.
+- **Loads before stores:** a store to the unit lets the processor go on, but any load,
+  even from RAM, waits until every earlier store to the unit has finished. Loading every
+  word first and then storing them takes 7% off signing. A chain step costs 531 cycles.
+- **The second core's vector unit:** the second core has no SHA unit of its own, but its
+  128-bit vector unit (the PIE) computes four SHA-256 compressions at once, at 1,280
+  cycles each against 4,150 for portable C. It takes FORS and then groups of four
+  hypertree leaves, about 30% of the hashes. Two cores sign in 36% less time than one.
+- **The progress bar:** on two cores, signing takes 1.38 s on a still screen and 1.55 s
+  with the bar.
+- **Measured in the prototype application,** which runs MicroPython, not in the benchmark
+  harness [52].
+- **P-521 signing:** at level 3, wolfSSL with its code in internal RAM signs ECDSA in 58.7
+  ms, against 170 ms for mbedTLS in portable C. The prototype application signs Schnorr
+  signatures over P-521 instead [53], with optimized code: mbedTLS's inversion,
+  multiplication, reduction, and table lookup replaced. It signs in 53.3 ms on two cores,
+  including about 25 ms to verify each signature before returning it (Table 10).
+
+### ESP32-S3
+
+**ESP32-S3 (240 MHz): SHRINCS stateless signing time at each optimization step, seconds
+(shorter is faster)**
+
+| Step | Signing time, s | Times as fast as the step before |
+|---|---|---|
+| **Blockstream's code as published** |  |  |
+| Level 1: SHA-256 in portable C | 29.7 |  |
+| Level 2: the SHA unit, through ESP-IDF's driver | 7.93 | 3.7 |
+| Level 3: the SHA unit's registers directly; IRAM; larger caches; -O3 | 5.79 | 1.4 |
+| **Optimized code: the same signatures [54]** |  |  |
+| One core | 2.25 | 2.6 |
+| Two cores, no display | 2.09 | 1.1 |
+
+- **Where a hash's time goes:** the SHA unit hashes a block quickly. Most of each hash's
+  time goes to writing words to the unit's registers and reading the result back. Level 3
+  rewrites only the words that changed since the last hash, since the unit keeps the
+  others, and optimized code cuts that traffic further.
+- **Fewer hashes:** the top tree's leaves are kept, as on every board.
+- **Two chains in turn:** for each WOTS+ chain step, the code writes the 8 state words and
+  the 5 block words that change, starts the unit, and reads the 4 result words with one
+  128-bit load. While the unit hashes one chain's block, the code writes the other chain's
+  next block. FORS leaves go through the same pipeline, eight at a time. A chain step
+  costs about 348 cycles, against about 770 per hash at level 3.
+- **The second core** has no SHA unit of its own. It computes 3 of the 35 chains of each
+  WOTS+ public key, and part of each FORS tree, in plain C, about ten times as slowly as
+  the SHA unit. Signing takes 7% less time.
+- **The same chip as the Jade Plus:** Blockstream's test of the Jade Plus, which hashes in
+  portable C, gave 43.3 s; this board signs 21 times as fast. Blockstream timed
+  differently [1].
+- **P-521 signing:** mbedTLS takes 277 ms in portable C, and 107 ms at level 3, with its
+  precomputed tables on and the big-number accelerator off. Optimized code replaces
+  mbedTLS functions at link time: the inversion, with libsecp256k1's constant-time safegcd
+  method extended to 521 bits, 28 times as fast; the multiplication, partly on the RSA
+  unit, driven directly; the reduction; and the table lookup. It signs in 46.1 ms on one
+  core and 32.5 ms on two, with the nonce's point split between the cores.
+
+### RP2350
+
+**RP2350 (Cortex-M33, 150 MHz): SHRINCS stateless signing time at each optimization step,
+seconds (shorter is faster)**
+
+| Step | Signing time, s | Times as fast as the step before |
+|---|---|---|
+| **Blockstream's code as published** |  |  |
+| Level 1: SHA-256 in portable C | 37.1 |  |
+| Level 2: the accelerator, through the SDK's driver | 10.3 | 3.6 |
+| Level 3: the accelerator's registers directly; code in SRAM; -O3 | 7.71 | 1.3 |
+| **Optimized code: the same signatures [54]** |  |  |
+| One core | 2.93 | 2.6 |
+| Two cores, no display | 2.61 | 1.1 |
+
+- **No saved state:** the accelerator cannot resume from a saved state, so every hash
+  computes two blocks: first the one that holds the public seed, then the one with the
+  address and data.
+- **Fewer hashes:** the top tree's leaves are kept, as on every board.
+- **Both blocks written straight to the accelerator,** with its byte swapping off and a
+  chain's value kept in registers from step to step. The code starts the first block
+  before preparing the second, so that the preparation overlaps the accelerator's work.
+  The accelerator's floor is about 290 cycles per hash.
+- **The second core** computes hypertree leaves in software with OpenSSL's SHA-256
+  assembly, at about 2,000 cycles per compression against about 300 per hash on the
+  accelerator. It takes about 312 of the 2,044 leaves, and signing takes 11% less time,
+  for about 22.5 KB more static RAM.
+- **Clock:** 150 MHz, the SDK's default.
+- **P-521 signing (level 3; no optimized code):** wolfSSL's Cortex-M assembly, with its
+  code and its table of precomputed points in SRAM, signs in 62.0 ms, against 508 ms for
+  mbedTLS in portable C, run from flash. That takes RAM an application may not have to
+  spare (section 4.1).
+
+Where the optimized code is and how it was built: [Optimized code](#optimized-code), on
+the methods page.
+
+## 4. Detailed results
+
+This section covers the signatures in the proposal of section 1: SHRINCS, stateless and
+stateful, and P-521, with secp256k1 for comparison. Every other scheme the benchmark timed
+is in [section 5](#5-other-schemes-and-settings).
 
 Number format [15]: one unit per table, seconds for hash-based signing and key generation,
 milliseconds for verification and the lattice schemes.
 
-### 3.1 Hash-based signing and key generation
-
-The SHRINCS-B and SHRINCS-L rows time the earlier SHRINCS design in Blockstream's Jade
-code, not the current draft [3], whose stateful path is in section 3.8.
-
-Means of n=100 runs over inputs 0 to 99 [16]. The SHRINCS-L expected value's ± is the
-fit's standard error, not the spread between messages: at level 3 on one core, single
-messages at swn=140 took 0.11 to 71 s. XMSS 2^10 has no two-core path and was run in the
-one-core build only, so its two-core cells read n/a.
-
-**Table 3. Pi Zero 2 W (Cortex-A53, 1 GHz): hash-based signing and key generation, mean
-seconds, by level and cores**
-
-| Operation | Level 1, one core | Level 1, two cores | Level 2, one core | Level 2, two cores | Level 3, one core | Level 3, two cores |
-|---|---|---|---|---|---|---|
-| **Signing** |  |  |  |  |  |  |
-| SLH-DSA-SHA2-128s | 4.047 | 2.154 | 2.710 | 1.428 | 2.483 | 1.311 |
-| SPHINCS+ 2^40 | 3.150 | 1.671 | 2.121 | 1.112 | 1.934 | 1.020 |
-| SHRINCS-B, stateful | 1.207 | 0.6125 | 0.9535 | 0.4818 | 0.6559 | 0.3346 |
-| SHRINCS-L, stateful, swn=140 (expected) | 17.34 ± 0.0004 | 8.744 ± 0.0003 | 14.44 ± 0.0003 | 7.241 ± 0.0006 | 9.890 ± 0.00004 | 4.992 ± 0.00009 |
-| XMSS 2^10 | 3.770 | n/a | 2.891 | n/a | 2.157 | n/a |
-| **Key generation [17]** |  |  |  |  |  |  |
-| SLH-DSA-SHA2-128s | 0.5320 | 0.2784 | 0.3506 | 0.1905 | 0.3225 | 0.1712 |
-| SPHINCS+ 2^40 | 0.5320 | 0.2785 | 0.3506 | 0.1904 | 0.3228 | 0.1708 |
-| SHRINCS-B | 1.205 | 0.6066 | 0.9393 | 0.4781 | 0.6558 | 0.3343 |
-| SHRINCS-L | 0.1086 | 0.06043 | 0.08669 | 0.04661 | 0.05955 | 0.03371 |
-| XMSS 2^10 | 3.767 | n/a | 2.903 | n/a | 2.154 | n/a |
-
-Means of n=100 runs over inputs 0 to 99 [16] [18]. The SHRINCS-L expected value's ± is the
-fit's standard error, not the spread between messages: at level 3 on one core, single
-messages at swn=140 took 0.22 to 140 s.
-
-**Table 4. Pi Zero (ARM1176, 1 GHz): hash-based signing and key generation, mean seconds,
-by level, one core**
-
-| Operation | Level 1 | Level 2 | Level 3 |
-|---|---|---|---|
-| **Signing** |  |  |  |
-| SLH-DSA-SHA2-128s | 6.546 | 5.79 | 5.030 |
-| SPHINCS+ 2^40 | 5.094 | 4.504 | 3.912 |
-| SHRINCS-B, stateful | 1.881 | 1.759 | 1.271 |
-| SHRINCS-L, stateful, swn=140 (expected) | 27.04 ± 0.003 | 25.44 ± 0.003 | 19.81 ± 0.003 |
-| XMSS 2^10 | 5.924 | 5.547 | 4.081 |
-| **Key generation [17]** |  |  |  |
-| SLH-DSA-SHA2-128s | 0.8514 | 0.7515 | 0.6553 |
-| SPHINCS+ 2^40 | 0.8518 | 0.7513 | 0.6555 |
-| SHRINCS-B | 1.886 | 1.762 | 1.275 |
-| SHRINCS-L | 0.1695 | 0.1596 | 0.1149 |
-| XMSS 2^10 | 5.919 | 5.716 | 4.081 |
-
-Means of n=10 runs over inputs 0 to 9. The SHRINCS-L expected value's ± is the fit's
-standard error, not the spread between messages: at level 3 on one core, single messages
-at swn=140 took 1.7 to 25 s. XMSS 2^10 has no two-core path: its two-core cells time it on
-one core of the two-core build.
-
-**Table 5. ESP32-P4 (400 MHz): hash-based signing and key generation, mean seconds, by
-level and cores**
-
-| Operation | Level 1, one core | Level 1, two cores | Level 2, one core | Level 2, two cores | Level 3, one core | Level 3, two cores |
-|---|---|---|---|---|---|---|
-| **Signing** |  |  |  |  |  |  |
-| SLH-DSA-SHA2-128s | 24.56 | 12.89 | 8.195 | 6.501 | 6.198 | 5.204 |
-| SPHINCS+ 2^40 | 19.02 | 9.946 | 6.424 | 5.107 | 4.886 | 4.174 |
-| SHRINCS-B, stateful | 7.056 | 3.634 | 2.772 | 2.269 | 2.081 | 1.721 |
-| SHRINCS-L, stateful, swn=140 (expected) | 86.45 ± 0.003 | 43.80 ± 0.004 | 40.67 ± 0.002 | 27.67 ± 0.003 | 31.28 ± 0.002 | 22.78 ± 0.005 |
-| XMSS 2^10 | 21.24 | 21.14 | 8.535 | 8.534 | 7.201 | 7.201 |
-| **Key generation** |  |  |  |  |  |  |
-| SLH-DSA-SHA2-128s | 3.215 | 1.692 | 1.057 | 0.8440 | 0.7940 | 0.6601 |
-| SPHINCS+ 2^40 | 3.215 | 1.692 | 1.057 | 0.8441 | 0.7939 | 0.6601 |
-| SHRINCS-B | 7.074 | 3.632 | 2.775 | 2.275 | 2.086 | 1.725 |
-| SHRINCS-L | 0.6445 | 0.3457 | 0.2555 | 0.1962 | 0.1983 | 0.1643 |
-| XMSS 2^10 | 21.23 | 21.12 | 8.530 | 8.529 | 7.197 | 7.199 |
-
-As Table 5. The SHRINCS-L expected value's ± is the fit's standard error, not the spread
-between messages: at level 3 on one core, single messages at swn=140 took 2.4 to 37 s.
-
-**Table 6. ESP32-S3 (240 MHz): hash-based signing and key generation, mean seconds, by
-level and cores**
-
-| Operation | Level 1, one core | Level 1, two cores | Level 2, one core | Level 2, two cores | Level 3, one core | Level 3, two cores |
-|---|---|---|---|---|---|---|
-| **Signing** |  |  |  |  |  |  |
-| SLH-DSA-SHA2-128s | 38.37 | 26.09 | 10.10 | 9.198 | 7.337 | 6.861 |
-| SPHINCS+ 2^40 | 29.68 | 20.13 | 7.926 | 7.359 | 5.794 | 5.320 |
-| SHRINCS-B, stateful | 11.09 | 7.261 | 3.767 | 3.193 | 2.562 | 2.091 |
-| SHRINCS-L, stateful, swn=140 (expected) | 139.1 ± 0.002 | 91.55 ± 0.006 | 60.05 ± 0.002 | 50.34 ± 0.002 | 45.65 ± 0.0005 | 34.85 ± 0.006 |
-| XMSS 2^10 | 33.74 | 33.74 | 12.66 | 12.66 | 9.541 | 9.541 |
-| **Key generation** |  |  |  |  |  |  |
-| SLH-DSA-SHA2-128s | 5.029 | 3.426 | 1.301 | 1.169 | 0.9377 | 0.8835 |
-| SPHINCS+ 2^40 | 5.029 | 3.427 | 1.301 | 1.169 | 0.9377 | 0.8835 |
-| SHRINCS-B | 11.11 | 7.268 | 3.771 | 3.200 | 2.562 | 2.095 |
-| SHRINCS-L | 1.015 | 0.6825 | 0.3562 | 0.3130 | 0.2537 | 0.2098 |
-| XMSS 2^10 | 33.72 | 33.72 | 12.65 | 12.65 | 9.536 | 9.536 |
-
-Means of n=10 runs over inputs 0 to 9 [19] [20]. The SHRINCS-L expected value's ± is the
-fit's standard error, not the spread between messages: at level 3 on one core, single
-messages at swn=140 took 3.5 to 54 s. XMSS 2^10 has no two-core path: its two-core cells
-time it on one core of the two-core build.
-
-**Table 7. RP2350 (Cortex-M33, 150 MHz): hash-based signing and key generation, mean
-seconds, by level and cores**
-
-| Operation | Level 1, one core | Level 1, two cores | Level 2, one core | Level 2, two cores | Level 3, one core | Level 3, two cores |
-|---|---|---|---|---|---|---|
-| **Signing** |  |  |  |  |  |  |
-| SLH-DSA-SHA2-128s | 47.76 | 26.04 | 12.90 | 20.75 | 9.737 | 8.304 |
-| SPHINCS+ 2^40 | 37.09 | 20.10 | 10.26 | 16.28 | 7.708 | 6.615 |
-| SHRINCS-B, stateful | 13.80 | 7.072 | 4.633 | 6.168 | 3.561 | 3.183 |
-| SHRINCS-L, stateful, swn=140 (expected) | 186.2 ± 0.02 | 100.5 ± 0.003 | 86.23 ± 0.002 | 59.07 ± 0.002 | 68.10 ± 0.002 | 48.43 ± 0.002 |
-| XMSS 2^10 | 44.10 | 44.07 | 16.67 | 16.70 | 12.33 | 12.39 |
-| **Key generation** |  |  |  |  |  |  |
-| SLH-DSA-SHA2-128s | 6.229 | 3.415 | 1.635 | 2.688 | 1.242 | 1.061 |
-| SPHINCS+ 2^40 | 6.229 | 3.415 | 1.635 | 2.688 | 1.241 | 1.061 |
-| SHRINCS-B | 13.81 | 7.049 | 4.640 | 6.174 | 3.568 | 3.205 |
-| SHRINCS-L | 1.250 | 0.6977 | 0.4155 | 0.3469 | 0.3220 | 0.2617 |
-| XMSS 2^10 | 44.08 | 44.05 | 16.66 | 16.69 | 12.35 | 12.38 |
-
-Level-1 time divided by level-3 time, one core, from Tables 3 to 7.
-
-**Table 8. Hash-based operations on five boards: level-1 time divided by level-3 time, one
-core**
-
-| Operation | Pi Zero 2 W | Pi Zero | ESP32-P4 | ESP32-S3 | RP2350 |
-|---|---|---|---|---|---|
-| **Signing** |  |  |  |  |  |
-| SLH-DSA-SHA2-128s | 1.63 | 1.30 | 3.96 | 5.23 | 4.90 |
-| SPHINCS+ 2^40 | 1.63 | 1.30 | 3.89 | 5.12 | 4.81 |
-| SHRINCS-B, stateful | 1.84 | 1.48 | 3.39 | 4.33 | 3.88 |
-| SHRINCS-L, stateful, swn=140 (expected) | 1.75 | 1.36 | 2.76 | 3.05 | 2.73 |
-| XMSS 2^10 | 1.75 | 1.45 | 2.95 | 3.54 | 3.58 |
-| **Key generation** |  |  |  |  |  |
-| SLH-DSA-SHA2-128s | 1.65 | 1.30 | 4.05 | 5.36 | 5.02 |
-| SPHINCS+ 2^40 | 1.65 | 1.30 | 4.05 | 5.36 | 5.02 |
-| SHRINCS-B | 1.84 | 1.48 | 3.39 | 4.34 | 3.87 |
-| SHRINCS-L | 1.82 | 1.48 | 3.25 | 4.00 | 3.88 |
-| XMSS 2^10 | 1.75 | 1.45 | 2.95 | 3.54 | 3.57 |
-
-Stateless signing in the earlier SHRINCS design (PORS+FP), expected value per message ±
-its standard error (seconds), from a fit over messages 0 to 9 (n=10) [21] [22]. The ±
-covers the fit only, not the spread between messages: single messages took 0.34 to 1.6
-times the expected value. The larger standard errors of two-core SHRINCS-B (the Pi Zero 2
-W at levels 2 and 3 and the RP2350 at level 2) come from the fit: the few WOTS+C attempts
-at swn=2040 are split between the cores by counter parity, and over these messages the two
-per-core counts vary too little to fix their terms. Fit coefficients:
-[`results/derived/stateless_fit.csv`](derived/stateless_fit.csv).
-
-**Table 9. SHRINCS stateless signing (earlier design) on five boards, expected seconds per
-message, by level and cores**
-
-| Board, cores | SHRINCS-B, level 1 | SHRINCS-B, level 2 | SHRINCS-B, level 3 | SHRINCS-L, level 1 | SHRINCS-L, level 2 | SHRINCS-L, level 3 |
-|---|---|---|---|---|---|---|
-| Pi Zero 2 W, one core | 193.7 ± 0.003 | 152.2 ± 0.007 | 111.0 ± 0.002 | 130.7 ± 0.006 | 104.9 ± 0.01 | 77.52 ± 0.002 |
-| Pi Zero 2 W, two cores | 142.7 ± 0.01 | 112 ± 2 | 83 ± 2 | 110.4 ± 0.006 | 87.78 ± 0.01 | 67.71 ± 0.02 |
-| Pi Zero, one core | 300.0 ± 0.03 | 280.0 ± 0.02 | 209.3 ± 0.07 | 201.1 ± 0.03 | 188.3 ± 0.02 | 145.9 ± 0.06 |
-| ESP32-P4, one core | 1,099 ± 0.02 | 450.4 ± 0.2 | 356.0 ± 0.009 | 699.7 ± 0.02 | 307.1 ± 0.03 | 250.5 ± 0.004 |
-| ESP32-P4, two cores | 803.4 ± 0.04 | 406.6 ± 0.03 | 324.9 ± 0.02 | 598.6 ± 0.09 | 277.6 ± 0.08 | 231.3 ± 0.008 |
-| ESP32-S3, one core | 1,734 ± 0.002 | 625.2 ± 0.002 | 458.3 ± 0.002 | 1,115 ± 0.008 | 441.3 ± 0.009 | 343.8 ± 0.01 |
-| ESP32-S3, two cores | 1,402 ± 0.03 | 575.8 ± 0.001 | 417.9 ± 0.002 | 998.8 ± 0.01 | 419.2 ± 0.009 | 319.4 ± 0.01 |
-| RP2350, one core | 2,179 ± 0.004 | 853.6 ± 0.004 | 639.1 ± 0.02 | 1,437 ± 0.08 | 659.7 ± 0.02 | 485.2 ± 0.03 |
-| RP2350, two cores | n/a | 1,005 ± 5 | 598.3 ± 0.04 | n/a | 583.0 ± 0.02 | 442.4 ± 0.005 |
-
-Level 3 on one core, as Jade's release signs, against published figures for hardware
-wallets (seconds). Coinkite timed the COLDCARD on the device [50]. Blockstream timed the
-other wallets, each with its own firmware, on the host over USB [23] [24] [25]. Both sets,
-transcribed:
-[`results/published/coinkite_2026-12-08.csv`](published/coinkite_2026-12-08.csv) and
-[`results/published/blockstream_2026-08-19.csv`](published/blockstream_2026-08-19.csv).
-
-**Table 10. Our boards at level 3 against hardware wallets: hash-based signing and key
-generation, seconds**
-
-| Operation | Pi Zero 2 W | Pi Zero | ESP32-P4 | ESP32-S3 | RP2350 | COLDCARD [50] | Jade Plus | Trezor Safe 3/5/7 [26] | Ledger Nano gen5/S+ | BitBox02 Nova |
-|---|---|---|---|---|---|---|---|---|---|---|
-| SLH-DSA-SHA2-128s sign | 2.483 | 5.030 | 6.198 | 7.337 | 9.737 | 5.41 | 52.85 | 65.31 | 120.12 | 100.1 |
-| SPHINCS+ 2^40 sign | 1.934 | 3.912 | 4.886 | 5.794 | 7.708 | 4.55 | 43.28 | 53.45 | 94.98 | 78.4 |
-| SHRINCS-B sign | 0.6559 | 1.271 | 2.081 | 2.562 | 3.561 | 0.96 | 21.75 | 25.82 | 41.83 | 30.9 |
-| SHRINCS-L sign, swn=96 | 0.05950 | 0.1146 | 0.1984 | 0.2607 | 0.3290 | 0.12 | 3.31 | 3.01 | 8.04 | 5.5 |
-| SHRINCS-L sign, swn=140 (expected) | 9.890 ± 0.00004 | 19.81 ± 0.003 | 31.28 ± 0.002 | 45.65 ± 0.0005 | 68.10 ± 0.002 | 11.32 [51] | 225.63 | 264.74 | 572.78 | 334.6 |
-| XMSS 2^10 sign | 2.157 | 4.081 | 7.201 | 9.541 | 12.33 | 1.82 | 57.8 | 75.63 | 118.2 | 79.6 |
-| SLH-DSA-SHA2-128s keygen | 0.3225 | 0.6553 | 0.7940 | 0.9377 | 1.242 | 0.63 | 7.06 | 8.64 | 15.82 | 12.7 |
-| SPHINCS+ 2^40 keygen | 0.3228 | 0.6555 | 0.7939 | 0.9377 | 1.241 | 0.64 | 7.06 | 8.64 | 15.82 | 12.7 |
-| SHRINCS-L keygen | 0.05955 | 0.1149 | 0.1983 | 0.2537 | 0.3220 | 0.12 | 1.81 | 2.35 | 6.1 | 3.3 |
-| SHRINCS-B keygen | 0.6558 | 1.275 | 2.086 | 2.562 | 3.568 | 0.97 | 18.87 | 22.8 | 40.18 | 28.8 |
-| XMSS 2^10 keygen | 2.154 | 4.081 | 7.197 | 9.536 | 12.35 | 1.81 | 57.78 | 75.64 | 117.85 | 79.5 |
-
-How long each device takes to sign, for four schemes: our boards, and every device in the
-other published reports we found. The sources used different code and timing methods, so
-the comparison is approximate [27].
-
-**Table 11. Signing time on our boards (level 3, one core) and in other published reports:
-four schemes**
-
-| Device | Chip and clock [28] | SLH-DSA-SHA2-128s | SPHINCS+ 2^40 | ML-DSA-44 | FN-DSA-512 | Source |
-|---|---|---|---|---|---|---|
-| Pi Zero 2 W | Cortex-A53, 1 GHz | 2.5 s | 1.9 s | 5.1 ms | 23 ms | this report |
-| Pi Zero | ARM1176, 1 GHz | 5.0 s | 3.9 s | 9.2 ms | 44 ms | this report |
-| ESP32-P4-Pico, 21Fruits' shrincs-c [59] | ESP32-P4, 400 MHz | – | 4.4 s | – | – | [Delving Bitcoin, topic 3338, post 180](https://delvingbitcoin.org/t/design-for-a-bitcoin-cryptography-upgrade/3338/180), 2026-12-10 |
-| COLDCARD Mk4/Mk5/Q [50] | STM32L4S5 (Cortex-M4F), 120 MHz | 5.4 s | 4.6 s | – | – | [Coldcard/firmware PR #882](https://github.com/Coldcard/firmware/pull/882), 2026-12-08 |
-| ESP32-P4 | ESP32-P4, 400 MHz | 6.2 s | 4.9 s | 23 ms | 100 ms | this report |
-| ESP32-S3 | ESP32-S3, 240 MHz | 7.3 s | 5.8 s | 40 ms | 190 ms | this report |
-| RP2350 | Cortex-M33, 150 MHz | 9.7 s | 7.7 s | 54 ms | 320 ms | this report |
-| Trezor Safe 7, developer experiment with the hash unit [2] | STM32U5G9 (Cortex-M33), 160 MHz | 20 s | – | – | – | [trezor-firmware issue #6835](https://github.com/trezor/trezor-firmware/issues/6835) and [branch notes](https://github.com/trezor/trezor-firmware/blob/cepetr/slh-dsa-hw-sha/branch-notes.md) |
-| Jade Plus | ESP32-S3, 240 MHz | 53 s | 43 s | – | – | [Blockstream, 2026-08-19](https://blog.blockstream.com/hardware-wallets-post-quantum-signatures/) |
-| Trezor Model T [29] | STM32F427 (Cortex-M4F), 180 MHz | 75 s | – | 78 ms | 510 ms | [trezor-firmware PR #4901](https://github.com/trezor/trezor-firmware/pull/4901) and [gist](https://gist.github.com/onvej-sl/3851bdae7ae5aa1f2624ca769737ea2e), 2025-04 |
-| Trezor Safe 3/5/7 | STM32F427, 180 MHz, or STM32U585 or STM32U5G9, 160 MHz | 65 s | 53 s | – | – | [Blockstream, 2026-08-19](https://blog.blockstream.com/hardware-wallets-post-quantum-signatures/) |
-| BitBox02 Nova | ATSAMD51J20A (Cortex-M4F), 120 MHz | 100 s | 78 s | – | – | [Blockstream, 2026-08-19](https://blog.blockstream.com/hardware-wallets-post-quantum-signatures/) |
-| Ledger Nano gen5/S+ | ST33K1M5 secure element, 70 or 75 MHz | 120 s | 95 s | – | – | [Blockstream, 2026-08-19](https://blog.blockstream.com/hardware-wallets-post-quantum-signatures/) |
-| Not named in the post [30] | not stated | – | – | 1,100 ms | 840 ms | [Ledger Donjon, 2026-02-26](https://www.ledger.com/blog-quantum-computing-threat-to-blockchain) |
-| NUCLEO-L4R5ZI | Cortex-M4, 20 MHz | 380 s | – | 370 ms | – | [pqm4](https://github.com/mupq/pqm4/tree/master/results/speed), derived [31] |
-
-- **Our boards:** level 3 (each board's tuned build, [section
-  2.1](#21-processors-and-levels)), one core, timed on the device.
-- **Other reports:** figures as published; their code, run counts, and timing methods
-  differ.
-- **Hash hardware:** on the Jade Plus, Blockstream's SLH-DSA-SHA2-128s and SPHINCS+ 2^40
-  code hashes in portable C, and its SHRINCS and XMSS code hashes through mbedTLS and the
-  ESP32-S3's SHA unit (Table 22); on Blockstream's other three wallets the harness hashes
-  in portable C. Of those three wallets' chips, only the Trezors' STM32U585 and STM32U5G9
-  (in the Safe 3 rev B, Safe 5, and Safe 7: a HASH unit that shipping firmware restricts
-  to secure, privileged code) and the BitBox02 Nova's SAMD51 (its ICM) have SHA-256
-  hardware; the STM32F427 and the ST33K have none. Coinkite's code hashes through the HASH
-  unit of the COLDCARD's STM32L4S5, and 21Fruits' through the ESP32-P4's SHA unit. No
-  device in any report has Keccak hardware
-  ([`docs/other-devices-hash-hardware.md`](../docs/other-devices-hash-hardware.md)).
-- **A dash:** the source did not measure that scheme.
-
-### 3.2 Verification
-
-Verification by level on the Pi Zero 2 W and Pi Zero, one core (milliseconds): means over
-host-made signatures, n=100 [32]. Lattice verification is in Tables 13a and 13b.
-
-**Table 12a. Pi Zero 2 W (Cortex-A53, 1 GHz) and Pi Zero (ARM1176, 1 GHz): hash-based
-verification, mean ms, by level, one core**
-
-| Operation | Pi Zero 2 W, level 1 | Pi Zero 2 W, level 2 | Pi Zero 2 W, level 3 | Pi Zero, level 1 | Pi Zero, level 2 | Pi Zero, level 3 |
-|---|---|---|---|---|---|---|
-| SLH-DSA-SHA2-128s | 4.10 | 2.734 | 2.493 | 6.68 | 5.92 | 5.10 |
-| SPHINCS+ 2^40 | 2.96 | 1.970 | 1.792 | 4.74 | 4.21 | 3.75 |
-| XMSS 2^10 | 2.017 | 1.555 | 1.158 | 3.191 | 2.931 | 2.196 |
-| SHRINCS-B, stateful | 4.262 | 3.339 | 2.320 | 6.75 | 6.236 | 4.510 |
-| SHRINCS-B, stateless | 8.999 | 7.014 | 4.937 | 14.09 | 13.21 | 9.70 |
-| SHRINCS-L, stateful | 0.166 | 0.131 | 0.092 | 0.276 | 0.263 | 0.199 |
-| SHRINCS-L, stateless | 0.811 | 0.606 | 0.462 | 1.303 | 1.194 | 0.96 |
-
-Verification by level on the microcontrollers, one core [33] (milliseconds): means over
-host-made signatures, n=10.
-
-**Table 12b. ESP32-P4 (400 MHz), ESP32-S3 (240 MHz), and RP2350 (150 MHz): hash-based
-verification, mean ms, by level, one core**
-
-| Operation | ESP32-P4, level 1 | ESP32-P4, level 2 | ESP32-P4, level 3 | ESP32-S3, level 1 | ESP32-S3, level 2 | ESP32-S3, level 3 | RP2350, level 1 | RP2350, level 2 | RP2350, level 3 |
-|---|---|---|---|---|---|---|---|---|---|
-| SLH-DSA-SHA2-128s | 24.5 | 8.30 | 6.35 | 38.6 | 10.5 | 7.58 | 48.2 | 13.5 | 10.04 |
-| SPHINCS+ 2^40 | 17.5 | 5.94 | 4.57 | 27.8 | 7.65 | 5.45 | 34.7 | 9.8 | 7.23 |
-| XMSS 2^10 | 11.36 | 4.63 | 3.850 | 18.37 | 7.020 | 5.112 | 23.80 | 9.29 | 6.65 |
-| SHRINCS-B, stateful | 24.90 | 9.80 | 7.373 | 39.46 | 13.43 | 9.027 | 49.10 | 16.69 | 12.87 |
-| SHRINCS-B, stateless | 52.65 | 20.66 | 15.71 | 83.25 | 28.30 | 19.24 | 104.7 | 36.01 | 26.52 |
-| SHRINCS-L, stateful | 1.03 | 0.44 | 0.337 | 1.874 | 0.752 | 0.452 | 2.25 | 0.85 | 0.537 |
-| SHRINCS-L, stateless | 4.81 | 1.92 | 1.621 | 8.02 | 2.894 | 2.080 | 11.76 | 3.37 | 2.29 |
-
-### 3.3 Lattice schemes
-
-Lattice key generation, signing, and verification at levels 1 and 3, one core
-(milliseconds): means over inputs 0 to 99 (n=100), and ML-DSA signing as the expected
-value per message ± its standard error (the fit's, not the spread between messages, which
-follows the attempt count), with the per-attempt time [34] [35] [6] [36].
-
-**Table 13a. Pi Zero 2 W (Cortex-A53, 1 GHz) and Pi Zero (ARM1176, 1 GHz): lattice keygen,
-signing, and verification, ms, levels 1 and 3, one core**
-
-| Operation | Pi Zero 2 W, level 1 | Pi Zero 2 W, level 3 | Pi Zero, level 1 | Pi Zero, level 3 |
-|---|---|---|---|---|
-| ML-DSA-44 keygen | 1.582 | 1.511 | 2.761 | 2.692 |
-| ML-DSA-44 sign (expected) | 5.24 ± 0.03 | 5.10 ± 0.03 | 8.97 ± 0.04 | 9.15 ± 0.09 |
-| ML-DSA-44 sign, per attempt | 0.835 ± 0.007 | 0.815 ± 0.007 | 1.41 ± 0.01 | 1.49 ± 0.03 |
-| ML-DSA-44 verify | 1.671 | 1.599 | 2.861 | 2.792 |
-| ML-DSA-65 keygen | 2.744 | 2.598 | 4.87 | 4.568 |
-| ML-DSA-65 sign (expected) | 8.37 ± 0.03 | 8.12 ± 0.03 | 14.68 ± 0.1 | 14.59 ± 0.08 |
-| ML-DSA-65 sign, per attempt | 1.095 ± 0.007 | 1.062 ± 0.007 | 1.93 ± 0.02 | 1.91 ± 0.02 |
-| ML-DSA-65 verify | 2.757 | 2.628 | 4.82 | 4.63 |
-| ML-DSA-87 keygen | 4.644 | 4.405 | 8.06 | 7.92 |
-| ML-DSA-87 sign (expected) | 10.86 ± 0.04 | 10.31 ± 0.04 | 19.06 ± 0.07 | 18.64 ± 0.07 |
-| ML-DSA-87 sign, per attempt | 1.64 ± 0.01 | 1.54 ± 0.01 | 2.91 ± 0.02 | 2.84 ± 0.02 |
-| ML-DSA-87 verify | 4.697 | 4.452 | 8.072 | 7.94 |
-| ML-DSA-44, reduced RAM keygen | 1.570 | 1.548 | 2.693 | 2.699 |
-| ML-DSA-44, reduced RAM sign (expected) | 9.63 ± 0.05 | 9.89 ± 0.06 | 16.0 ± 0.1 | 16.8 ± 0.1 |
-| ML-DSA-44, reduced RAM sign, per attempt | 2.07 ± 0.02 | 2.12 ± 0.02 | 3.48 ± 0.03 | 3.63 ± 0.03 |
-| ML-DSA-44, reduced RAM verify | 1.648 | 1.628 | 2.786 | 2.806 |
-| ML-DSA-65, reduced RAM keygen | 2.714 | 2.675 | 4.605 | 4.576 |
-| ML-DSA-65, reduced RAM sign (expected) | 17.47 ± 0.06 | 17.15 ± 0.06 | 29.2 ± 0.1 | 29.3 ± 0.2 |
-| ML-DSA-65, reduced RAM sign, per attempt | 3.23 ± 0.01 | 3.17 ± 0.01 | 5.35 ± 0.03 | 5.37 ± 0.04 |
-| ML-DSA-65, reduced RAM verify | 2.711 | 2.687 | 4.585 | 4.595 |
-| ML-DSA-87, reduced RAM keygen | 4.599 | 4.511 | 7.97 | 7.764 |
-| ML-DSA-87, reduced RAM sign (expected) | 22.16 ± 0.08 | 21.73 ± 0.08 | 37.2 ± 0.2 | 36.9 ± 0.2 |
-| ML-DSA-87, reduced RAM sign, per attempt | 5.46 ± 0.02 | 5.35 ± 0.02 | 9.17 ± 0.05 | 9.10 ± 0.05 |
-| ML-DSA-87, reduced RAM verify | 4.612 | 4.555 | 7.93 | 7.79 |
-| FN-DSA-512 keygen | 45 | 44 | 76 | 75 |
-| FN-DSA-512 sign | 22.98 | 22.53 | 44.2 | 44.1 |
-| FN-DSA-512 verify | 0.394 | 0.338 | 0.74 | 0.712 |
-| FN-DSA-1024 keygen | 192 | 189 | 320 | 320 |
-| FN-DSA-1024 sign | 49.71 | 48.76 | 96.3 | 96.4 |
-| FN-DSA-1024 verify | 0.775 | 0.648 | 1.405 | 1.388 |
-
-**Table 13b. ESP32-P4 (400 MHz), ESP32-S3 (240 MHz), and RP2350 (150 MHz): lattice keygen,
-signing, and verification, ms, levels 1 and 3, one core**
-
-| Operation | ESP32-P4, level 1 | ESP32-P4, level 3 | ESP32-S3, level 1 | ESP32-S3, level 3 | RP2350, level 1 | RP2350, level 3 |
-|---|---|---|---|---|---|---|
-| ML-DSA-44 keygen | 7.553 | 7.30 | 14.77 | 14.01 | 17.63 | 16.85 |
-| ML-DSA-44 sign (expected) | 23.8 ± 0.1 | 23.3 ± 0.1 | 40.8 ± 0.1 | 40.4 ± 0.1 | 53.6 ± 0.2 | 54.2 ± 0.2 |
-| ML-DSA-44 sign, per attempt | 3.75 ± 0.03 | 3.67 ± 0.03 | 6.25 ± 0.04 | 6.27 ± 0.04 | 8.38 ± 0.07 | 8.48 ± 0.07 |
-| ML-DSA-44 verify | 7.791 | 7.610 | 14.77 | 14.24 | 18.00 | 17.27 |
-| ML-DSA-65 keygen | 13.03 | 12.60 | 25.20 | 24.58 | 29.89 | 28.36 |
-| ML-DSA-65 sign (expected) | 37.7 ± 0.1 | 36.9 ± 0.1 | 63.2 ± 0.2 | 66.0 ± 0.2 | 83.9 ± 0.3 | 82.8 ± 0.3 |
-| ML-DSA-65 sign, per attempt | 4.85 ± 0.03 | 4.72 ± 0.03 | 7.76 ± 0.04 | 8.34 ± 0.04 | 10.64 ± 0.07 | 10.60 ± 0.07 |
-| ML-DSA-65 verify | 12.98 | 12.68 | 24.38 | 24.12 | 29.71 | 28.51 |
-| ML-DSA-87 keygen | 22.18 | 21.38 | 42.52 | 41.71 | 50.51 | 47.90 |
-| ML-DSA-87 sign (expected) | 49.4 ± 0.2 | 48.3 ± 0.2 | 84.7 ± 0.2 | 86.9 ± 0.2 | 109.1 ± 0.4 | 105.8 ± 0.4 |
-| ML-DSA-87 sign, per attempt | 7.24 ± 0.05 | 7.05 ± 0.05 | 11.72 ± 0.07 | 12.40 ± 0.07 | 15.7 ± 0.1 | 15.2 ± 0.1 |
-| ML-DSA-87 verify | 22.11 | 21.37 | 41.51 | 40.80 | 50.16 | 47.99 |
-| ML-DSA-44, reduced RAM keygen | 7.598 | 7.55 | 14.59 | 14.14 | 17.47 | 17.42 |
-| ML-DSA-44, reduced RAM sign (expected) | 45.4 ± 0.2 | 45.2 ± 0.2 | 80.6 ± 0.3 | 80.1 ± 0.3 | 99.3 ± 0.5 | 102.0 ± 0.5 |
-| ML-DSA-44, reduced RAM sign, per attempt | 9.84 ± 0.07 | 9.77 ± 0.07 | 17.48 ± 0.1 | 17.4 ± 0.1 | 21.4 ± 0.1 | 21.9 ± 0.2 |
-| ML-DSA-44, reduced RAM verify | 7.822 | 7.838 | 14.68 | 14.16 | 17.82 | 17.79 |
-| ML-DSA-65, reduced RAM keygen | 13.15 | 13.06 | 24.93 | 24.59 | 29.44 | 29.31 |
-| ML-DSA-65, reduced RAM sign (expected) | 83.5 ± 0.3 | 83.0 ± 0.3 | 148.4 ± 0.4 | 147.1 ± 0.4 | 181.7 ± 0.6 | 182.4 ± 0.6 |
-| ML-DSA-65, reduced RAM sign, per attempt | 15.51 ± 0.06 | 15.41 ± 0.06 | 27.69 ± 0.09 | 27.50 ± 0.09 | 33.7 ± 0.1 | 33.7 ± 0.1 |
-| ML-DSA-65, reduced RAM verify | 13.10 | 13.07 | 24.17 | 23.69 | 29.37 | 29.25 |
-| ML-DSA-87, reduced RAM keygen | 22.41 | 22.26 | 42.20 | 41.67 | 49.60 | 49.78 |
-| ML-DSA-87, reduced RAM sign (expected) | 106.4 ± 0.4 | 105.8 ± 0.4 | 190.4 ± 0.5 | 189.0 ± 0.5 | 230.8 ± 0.8 | 230.1 ± 0.8 |
-| ML-DSA-87, reduced RAM sign, per attempt | 26.3 ± 0.1 | 26.2 ± 0.1 | 47.3 ± 0.2 | 47.0 ± 0.2 | 57.0 ± 0.2 | 56.8 ± 0.2 |
-| ML-DSA-87, reduced RAM verify | 22.35 | 22.28 | 41.22 | 40.55 | 49.05 | 49.34 |
-| FN-DSA-512 keygen | 160 | 156 | 350 | 340 | 470 | 450 |
-| FN-DSA-512 sign | 104.6 | 104.7 | 191.0 | 190.3 | 313.6 | 317.4 |
-| FN-DSA-512 verify | 1.481 | 1.486 | 3.250 | 2.821 | 4.753 | 4.627 |
-| FN-DSA-1024 keygen | 670 | 660 | 1,460 | 1,420 | 1,930 | 1,860 |
-| FN-DSA-1024 sign | 226.4 | 226.7 | 412.3 | 411.3 | 678.3 | 685.2 |
-| FN-DSA-1024 verify | 2.921 | 2.922 | 5.867 | 5.477 | 9.10 | 8.95 |
-
-FN-DSA key generation over seeds 0 to 99, one core (milliseconds): n=100 [37].
-
-**Table 14. FN-DSA key generation on five boards: milliseconds over seeds 0 to 99, levels
-1 and 3, one core**
-
-| Board, level | FN-DSA-512 mean | FN-DSA-512 median | FN-DSA-512 minimum | FN-DSA-512 maximum | FN-DSA-1024 mean | FN-DSA-1024 median | FN-DSA-1024 minimum | FN-DSA-1024 maximum |
-|---|---|---|---|---|---|---|---|---|
-| Pi Zero 2 W, level 1 | 45 | 39.97 | 33.67 | 93.27 | 192 | 173.7 | 113.1 | 470.0 |
-| Pi Zero 2 W, level 3 | 44 | 39.08 | 33.79 | 86.02 | 189 | 169.6 | 114.3 | 456.9 |
-| Pi Zero, level 1 | 76 | 67.46 | 55.93 | 156.8 | 320 | 294.9 | 187.1 | 793.0 |
-| Pi Zero, level 3 | 75 | 67.69 | 56.15 | 150.8 | 320 | 292.0 | 188.9 | 796.5 |
-| ESP32-P4, level 1 | 160 | 142.2 | 118.0 | 339.4 | 670 | 607.2 | 388.8 | 1,659 |
-| ESP32-P4, level 3 | 156 | 138.8 | 115.5 | 327.7 | 660 | 592.3 | 379.8 | 1,618 |
-| ESP32-S3, level 1 | 350 | 307.3 | 255.7 | 722.8 | 1,460 | 1,319 | 836.6 | 3,600 |
-| ESP32-S3, level 3 | 340 | 300.0 | 249.2 | 703.6 | 1,420 | 1,283 | 811.7 | 3,496 |
-| RP2350, level 1 | 470 | 415.8 | 343.2 | 1,003 | 1,930 | 1,754 | 1,104 | 4,816 |
-| RP2350, level 3 | 450 | 401.0 | 331.1 | 947.0 | 1,860 | 1,694 | 1,065 | 4,628 |
-
-Reduced RAM against default, ML-DSA signing at level 3, one core: the reduced-RAM
-configuration's peak stack (Tables 17a and 17b) and expected signing time (Tables 13a and
-13b) divided by the default configuration's.
-
-**Table 15a. Pi Zero 2 W (Cortex-A53, 1 GHz) and Pi Zero (ARM1176, 1 GHz): ML-DSA reduced
-RAM over default, ratios of stack and time, level 3, one core**
-
-| Parameter set | Pi Zero 2 W, peak stack | Pi Zero 2 W, expected signing time | Pi Zero, peak stack | Pi Zero, expected signing time |
-|---|---|---|---|---|
-| ML-DSA-44 | 0.290 | 1.94 | 0.290 | 1.84 |
-| ML-DSA-65 | 0.253 | 2.11 | 0.252 | 2.01 |
-| ML-DSA-87 | 0.202 | 2.11 | 0.202 | 1.98 |
-
-**Table 15b. ESP32-P4 (400 MHz), ESP32-S3 (240 MHz), and RP2350 (150 MHz): ML-DSA reduced
-RAM over default, ratios of stack and time, level 3, one core**
-
-| Parameter set | ESP32-P4, peak stack | ESP32-P4, expected signing time | ESP32-S3, peak stack | ESP32-S3, expected signing time | RP2350, peak stack | RP2350, expected signing time |
-|---|---|---|---|---|---|---|
-| ML-DSA-44 | 0.292 | 1.94 | 0.298 | 1.99 | 0.291 | 1.88 |
-| ML-DSA-65 | 0.249 | 2.25 | 0.254 | 2.23 | 0.249 | 2.20 |
-| ML-DSA-87 | 0.203 | 2.19 | 0.206 | 2.17 | 0.202 | 2.17 |
-
-Lattice level-1 time divided by level-3 time, one core, from Tables 13a and 13b [38].
-
-**Table 16. Lattice operations on five boards: level-1 time divided by level-3 time, one
-core**
-
-| Operation | Pi Zero 2 W | Pi Zero | ESP32-P4 | ESP32-S3 | RP2350 |
-|---|---|---|---|---|---|
-| ML-DSA-44 keygen | 1.05 | 1.03 | 1.03 | 1.05 | 1.05 |
-| ML-DSA-44 sign (expected) | 1.03 | 0.981 | 1.02 | 1.01 | 0.990 |
-| ML-DSA-44 verify | 1.04 | 1.02 | 1.02 | 1.04 | 1.04 |
-| ML-DSA-65 keygen | 1.06 | 1.07 | 1.03 | 1.03 | 1.05 |
-| ML-DSA-65 sign (expected) | 1.03 | 1.01 | 1.02 | 0.958 | 1.01 |
-| ML-DSA-65 verify | 1.05 | 1.04 | 1.02 | 1.01 | 1.04 |
-| ML-DSA-87 keygen | 1.05 | 1.02 | 1.04 | 1.02 | 1.05 |
-| ML-DSA-87 sign (expected) | 1.05 | 1.02 | 1.02 | 0.975 | 1.03 |
-| ML-DSA-87 verify | 1.06 | 1.02 | 1.03 | 1.02 | 1.05 |
-| ML-DSA-44, reduced RAM keygen | 1.01 | 0.998 | 1.01 | 1.03 | 1.00 |
-| ML-DSA-44, reduced RAM sign (expected) | 0.974 | 0.954 | 1.01 | 1.01 | 0.973 |
-| ML-DSA-44, reduced RAM verify | 1.01 | 0.993 | 0.998 | 1.04 | 1.00 |
-| ML-DSA-65, reduced RAM keygen | 1.01 | 1.01 | 1.01 | 1.01 | 1.00 |
-| ML-DSA-65, reduced RAM sign (expected) | 1.02 | 0.997 | 1.01 | 1.01 | 0.996 |
-| ML-DSA-65, reduced RAM verify | 1.01 | 0.998 | 1.00 | 1.02 | 1.00 |
-| ML-DSA-87, reduced RAM keygen | 1.02 | 1.03 | 1.01 | 1.01 | 0.996 |
-| ML-DSA-87, reduced RAM sign (expected) | 1.02 | 1.01 | 1.01 | 1.01 | 1.00 |
-| ML-DSA-87, reduced RAM verify | 1.01 | 1.02 | 1.00 | 1.02 | 0.994 |
-| FN-DSA-512 keygen | 1.02 | 1.01 | 1.03 | 1.03 | 1.04 |
-| FN-DSA-512 sign | 1.02 | 1.00 | 0.999 | 1.00 | 0.988 |
-| FN-DSA-512 verify | 1.17 | 1.04 | 0.997 | 1.15 | 1.03 |
-| FN-DSA-1024 keygen | 1.02 | 1.00 | 1.03 | 1.03 | 1.04 |
-| FN-DSA-1024 sign | 1.02 | 0.999 | 0.998 | 1.00 | 0.990 |
-| FN-DSA-1024 verify | 1.20 | 1.01 | 1.00 | 1.07 | 1.02 |
-
-### 3.4 Peak stack and heap
-
-Peak stack and heap per operation at level 3, one core unless stated (bytes) [39] [40].
-The Pi boards' memory builds ran on one core only, so their tables have no two-core rows.
-
-**Table 17a. Pi Zero 2 W (Cortex-A53, 1 GHz) and Pi Zero (ARM1176, 1 GHz): peak stack and
-heap, bytes, level 3, one core**
-
-| Operation | Pi Zero 2 W stack | Pi Zero 2 W heap | Pi Zero stack | Pi Zero heap |
-|---|---|---|---|---|
-| **Hash-based** |  |  |  |  |
-| SLH-DSA-SHA2-128s keygen | 4,739 | 8,208 | 4,707 | 8,208 |
-| SLH-DSA-SHA2-128s sign | 5,523 | 7,856 | 5,475 | 7,856 |
-| SLH-DSA-SHA2-128s verify | 4,099 | 7,856 | 4,075 | 7,856 |
-| SPHINCS+ 2^40 keygen | 4,739 | 8,208 | 4,707 | 8,208 |
-| SPHINCS+ 2^40 sign | 5,523 | 5,776 | 5,475 | 5,776 |
-| SPHINCS+ 2^40 verify | 4,099 | 5,776 | 4,075 | 5,776 |
-| SHRINCS-B keygen | 1,707 | 2,288 | 1,695 | 2,288 |
-| SHRINCS-B sign, stateful | 2,515 | 324 | 2,507 | 324 |
-| SHRINCS-B verify, stateful | 2,523 | 324 | 2,551 | 324 |
-| SHRINCS-B sign, stateless | 7,539 | 2,568 | 7,675 | 2,568 |
-| SHRINCS-B verify, stateless | 3,347 | 2,568 | 3,315 | 2,568 |
-| SHRINCS-L keygen | 2,291 | 3,056 | 2,251 | 3,056 |
-| SHRINCS-L sign, stateful, swn=140 | 2,819 | 1,092 | 2,763 | 1,092 |
-| SHRINCS-L verify, stateful | 3,027 | 1,092 | 2,995 | 1,092 |
-| SHRINCS-L sign, stateless | 8,259 | 4,104 | 8,419 | 4,104 |
-| SHRINCS-L verify, stateless | 3,971 | 4,104 | 3,947 | 4,104 |
-| XMSS 2^10 keygen | 2,883 | 108 | 2,811 | 108 |
-| XMSS 2^10 sign | 2,819 | 1,424 | 2,747 | 1,424 |
-| XMSS 2^10 verify | 2,499 | 2,184 | 2,419 | 2,184 |
-| **Lattice** |  |  |  |  |
-| ML-DSA-44 keygen | 32,203 | 3,872 | 32,219 | 3,872 |
-| ML-DSA-44 sign | 50,651 | 6,292 | 50,643 | 6,292 |
-| ML-DSA-44 verify | 30,259 | 3,732 | 30,243 | 3,732 |
-| ML-DSA-65 keygen | 49,611 | 5,984 | 49,627 | 5,984 |
-| ML-DSA-65 sign | 74,499 | 9,293 | 74,395 | 9,293 |
-| ML-DSA-65 verify | 45,667 | 5,261 | 45,659 | 5,261 |
-| ML-DSA-87 keygen | 80,315 | 7,488 | 80,331 | 7,488 |
-| ML-DSA-87 sign | 113,459 | 12,115 | 113,347 | 12,115 |
-| ML-DSA-87 verify | 74,627 | 7,219 | 74,611 | 7,219 |
-| ML-DSA-44, reduced RAM keygen | 14,155 | 3,872 | 14,139 | 3,872 |
-| ML-DSA-44, reduced RAM sign | 14,675 | 6,292 | 14,691 | 6,292 |
-| ML-DSA-44, reduced RAM verify | 11,475 | 3,732 | 11,483 | 3,732 |
-| ML-DSA-65, reduced RAM keygen | 17,731 | 5,984 | 17,707 | 5,984 |
-| ML-DSA-65, reduced RAM sign | 18,867 | 9,293 | 18,771 | 9,293 |
-| ML-DSA-65, reduced RAM verify | 12,563 | 5,261 | 12,555 | 5,261 |
-| ML-DSA-87, reduced RAM keygen | 21,339 | 7,488 | 21,323 | 7,488 |
-| ML-DSA-87, reduced RAM sign | 22,955 | 12,115 | 22,851 | 12,115 |
-| ML-DSA-87, reduced RAM verify | 14,883 | 7,219 | 14,891 | 7,219 |
-| FN-DSA-512 keygen | 13,119 | 2,242 | 12,763 | 2,242 |
-| FN-DSA-512 sign | 33,479 | 2,908 | 32,763 | 2,908 |
-| FN-DSA-512 verify | 5,423 | 1,563 | 5,435 | 1,563 |
-| FN-DSA-1024 keygen | 24,399 | 4,162 | 24,035 | 4,162 |
-| FN-DSA-1024 sign | 63,815 | 5,442 | 63,091 | 5,442 |
-| FN-DSA-1024 verify | 5,423 | 3,073 | 5,435 | 3,073 |
-
-**Table 17b. ESP32-P4 (400 MHz), ESP32-S3 (240 MHz), and RP2350 (150 MHz): peak stack and
-heap, bytes, level 3, one core unless stated**
-
-| Operation | ESP32-P4 stack | ESP32-P4 heap | ESP32-S3 stack | ESP32-S3 heap | RP2350 stack | RP2350 heap |
-|---|---|---|---|---|---|---|
-| **Hash-based** |  |  |  |  |  |  |
-| SLH-DSA-SHA2-128s keygen | 4,120 | 8,728 | 4,580 | 8,724 | 3,984 | 8,216 |
-| SLH-DSA-SHA2-128s sign | 4,408 | 7,960 | 4,964 | 7,956 | 4,224 | 7,864 |
-| SLH-DSA-SHA2-128s verify | 4,152 | 8,056 | 4,980 | 8,052 | 4,032 | 7,864 |
-| SPHINCS+ 2^40 keygen | 4,120 | 8,728 | 4,580 | 8,724 | 3,984 | 8,216 |
-| SPHINCS+ 2^40 sign | 4,408 | 5,912 | 4,964 | 5,908 | 4,224 | 5,784 |
-| SPHINCS+ 2^40 verify | 4,048 | 5,912 | 4,740 | 5,908 | 4,096 | 5,784 |
-| SHRINCS-B keygen | 1,608 | 2,328 | 2,036 | 2,324 | 1,800 | 2,296 |
-| SHRINCS-B sign, stateful | 2,008 | 360 | 2,372 | 356 | 1,872 | 336 |
-| SHRINCS-B verify, stateful | 2,280 | 360 | 2,596 | 356 | 2,176 | 336 |
-| SHRINCS-B sign, stateless | 10,664 | 2,808 | 11,076 | 2,804 | 10,296 | 2,576 |
-| SHRINCS-B sign, stateless, two cores | 10,664 | 7,264 | 11,084 | 7,260 | 10,296 | 9,152 |
-| SHRINCS-B verify, stateless | 3,120 | 2,712 | 3,460 | 2,708 | 3,048 | 2,576 |
-| SHRINCS-L keygen | 2,376 | 3,096 | 2,804 | 3,092 | 2,232 | 3,064 |
-| SHRINCS-L sign, stateful, swn=140 | 3,060 | 1,176 | 3,492 | 1,172 | 2,784 | 1,104 |
-| SHRINCS-L verify, stateful | 3,088 | 1,272 | 3,380 | 1,268 | 2,992 | 1,104 |
-| SHRINCS-L sign, stateless | 10,664 | 4,472 | 11,076 | 4,468 | 10,296 | 4,112 |
-| SHRINCS-L sign, stateless, two cores | 10,664 | 8,928 | 11,084 | 8,924 | 10,296 | 10,688 |
-| SHRINCS-L verify, stateless | 3,936 | 4,376 | 4,244 | 4,372 | 3,864 | 4,112 |
-| XMSS 2^10 keygen | 2,344 | 136 | 2,676 | 132 | 2,224 | 128 |
-| XMSS 2^10 sign | 2,264 | 1,468 | 2,644 | 1,464 | 2,144 | 1,440 |
-| XMSS 2^10 verify | 1,960 | 2,244 | 2,148 | 2,240 | 1,800 | 2,216 |
-| **Lattice** |  |  |  |  |  |  |
-| ML-DSA-44 keygen | 32,408 | 3,992 | 32,916 | 3,988 | 32,384 | 3,880 |
-| ML-DSA-44 sign | 50,728 | 6,368 | 51,252 | 6,364 | 50,720 | 6,320 |
-| ML-DSA-44 verify | 30,344 | 3,804 | 30,916 | 3,800 | 30,344 | 3,752 |
-| ML-DSA-65 keygen | 51,080 | 6,168 | 51,476 | 6,164 | 50,904 | 5,992 |
-| ML-DSA-65 sign | 75,976 | 9,440 | 76,324 | 9,436 | 75,808 | 9,320 |
-| ML-DSA-65 verify | 46,872 | 5,340 | 47,460 | 5,336 | 46,840 | 5,280 |
-| ML-DSA-87 keygen | 80,696 | 7,704 | 81,092 | 7,700 | 80,536 | 7,496 |
-| ML-DSA-87 sign | 113,560 | 12,704 | 113,956 | 12,700 | 113,448 | 12,144 |
-| ML-DSA-87 verify | 74,824 | 7,580 | 75,300 | 7,576 | 74,696 | 7,240 |
-| ML-DSA-44, reduced RAM keygen | 13,608 | 3,992 | 14,132 | 3,988 | 13,632 | 3,880 |
-| ML-DSA-44, reduced RAM sign | 14,808 | 6,368 | 15,268 | 6,364 | 14,752 | 6,320 |
-| ML-DSA-44, reduced RAM verify | 11,560 | 3,804 | 12,164 | 3,800 | 11,576 | 3,752 |
-| ML-DSA-65, reduced RAM keygen | 16,760 | 6,168 | 17,204 | 6,164 | 16,664 | 5,992 |
-| ML-DSA-65, reduced RAM sign | 18,936 | 9,440 | 19,396 | 9,436 | 18,864 | 9,320 |
-| ML-DSA-65, reduced RAM verify | 12,616 | 5,340 | 13,108 | 5,336 | 12,528 | 5,280 |
-| ML-DSA-87, reduced RAM keygen | 20,856 | 7,704 | 21,284 | 7,700 | 20,760 | 7,496 |
-| ML-DSA-87, reduced RAM sign | 23,032 | 12,704 | 23,492 | 12,700 | 22,952 | 12,144 |
-| ML-DSA-87, reduced RAM verify | 14,952 | 7,580 | 15,428 | 7,576 | 14,848 | 7,240 |
-| FN-DSA-512 keygen | 12,472 | 2,328 | 13,108 | 2,324 | 12,432 | 2,256 |
-| FN-DSA-512 sign | 32,568 | 3,040 | 33,156 | 3,036 | 32,448 | 2,952 |
-| FN-DSA-512 verify | 5,204 | 1,628 | 5,684 | 1,624 | 5,168 | 1,592 |
-| FN-DSA-1024 keygen | 23,736 | 4,376 | 24,372 | 4,372 | 23,696 | 4,176 |
-| FN-DSA-1024 sign | 62,872 | 5,600 | 63,460 | 5,596 | 62,744 | 5,480 |
-| FN-DSA-1024 verify | 5,204 | 3,164 | 5,684 | 3,160 | 5,272 | 3,096 |
-
-Largest peak over all levels and core counts, with where it occurred (bytes; L: level, c:
-cores).
-
-**Table 18a. Pi Zero 2 W (Cortex-A53, 1 GHz) and Pi Zero (ARM1176, 1 GHz): largest peak
-stack and heap, bytes, any level**
-
-| Operation | Pi Zero 2 W stack (where) | Pi Zero 2 W heap (where) | Pi Zero stack (where) | Pi Zero heap (where) |
-|---|---|---|---|---|
-| **Hash-based** |  |  |  |  |
-| SLH-DSA-SHA2-128s keygen | 4,739 (L3) | 8,208 (L1) | 4,707 (L3) | 8,208 (L1) |
-| SLH-DSA-SHA2-128s sign | 5,523 (L3) | 7,856 (L1) | 5,475 (L3) | 7,856 (L1) |
-| SLH-DSA-SHA2-128s verify | 4,479 (L1) | 7,856 (L1) | 4,455 (L1) | 7,856 (L1) |
-| SPHINCS+ 2^40 keygen | 4,739 (L3) | 8,208 (L1) | 4,707 (L3) | 8,208 (L1) |
-| SPHINCS+ 2^40 sign | 5,523 (L3) | 5,776 (L1) | 5,475 (L3) | 5,776 (L1) |
-| SPHINCS+ 2^40 verify | 4,479 (L1) | 5,776 (L1) | 4,455 (L1) | 5,776 (L1) |
-| SHRINCS-B keygen | 2,171 (L2) | 2,288 (L1) | 2,163 (L2) | 2,288 (L1) |
-| SHRINCS-B sign, stateful | 2,619 (L2) | 324 (L1) | 2,611 (L2) | 324 (L1) |
-| SHRINCS-B verify, stateful | 3,163 (L2) | 324 (L1) | 3,147 (L2) | 324 (L1) |
-| SHRINCS-B sign, stateless | 10,171 (L2) | 2,568 (L1) | 10,147 (L2) | 2,568 (L1) |
-| SHRINCS-B verify, stateless | 4,043 (L2) | 2,568 (L1) | 4,027 (L2) | 2,568 (L1) |
-| SHRINCS-L keygen | 2,939 (L2) | 3,056 (L1) | 2,939 (L2) | 3,056 (L1) |
-| SHRINCS-L sign, stateful, swn=140 | 3,739 (L2) | 1,092 (L1) | 3,739 (L2) | 1,092 (L1) |
-| SHRINCS-L verify, stateful | 3,979 (L2) | 1,092 (L1) | 3,971 (L2) | 1,092 (L1) |
-| SHRINCS-L sign, stateless | 11,243 (L2) | 4,104 (L1) | 11,235 (L2) | 4,104 (L1) |
-| SHRINCS-L verify, stateless | 4,859 (L2) | 4,104 (L1) | 4,851 (L2) | 4,104 (L1) |
-| XMSS 2^10 keygen | 2,883 (L3) | 108 (L1) | 2,811 (L3) | 108 (L1) |
-| XMSS 2^10 sign | 2,819 (L3) | 1,424 (L1) | 2,747 (L3) | 1,424 (L1) |
-| XMSS 2^10 verify | 2,499 (L3) | 2,184 (L1) | 2,419 (L3) | 2,184 (L1) |
-| **Lattice** |  |  |  |  |
-| ML-DSA-44 keygen | 32,323 (L1) | 3,872 (L1) | 32,323 (L1) | 3,872 (L1) |
-| ML-DSA-44 sign | 51,107 (L1) | 6,292 (L1) | 50,707 (L1) | 6,292 (L1) |
-| ML-DSA-44 verify | 30,347 (L1) | 3,732 (L1) | 30,307 (L1) | 3,732 (L1) |
-| ML-DSA-65 keygen | 50,827 (L1) | 5,984 (L1) | 50,835 (L1) | 5,984 (L1) |
-| ML-DSA-65 sign | 76,555 (L1) | 9,293 (L1) | 76,515 (L1) | 9,293 (L1) |
-| ML-DSA-65 verify | 46,819 (L1) | 5,261 (L1) | 46,795 (L1) | 5,261 (L1) |
-| ML-DSA-87 keygen | 80,451 (L1) | 7,488 (L1) | 80,451 (L1) | 7,488 (L1) |
-| ML-DSA-87 sign | 113,459 (L3) | 12,115 (L1) | 113,403 (L1) | 12,115 (L1) |
-| ML-DSA-87 verify | 74,667 (L1) | 7,219 (L1) | 74,635 (L1) | 7,219 (L1) |
-| ML-DSA-44, reduced RAM keygen | 14,155 (L3) | 3,872 (L1) | 14,139 (L3) | 3,872 (L1) |
-| ML-DSA-44, reduced RAM sign | 14,987 (L1) | 6,292 (L1) | 14,691 (L3) | 6,292 (L1) |
-| ML-DSA-44, reduced RAM verify | 11,499 (L1) | 3,732 (L1) | 11,491 (L1) | 3,732 (L1) |
-| ML-DSA-65, reduced RAM keygen | 17,731 (L3) | 5,984 (L1) | 17,707 (L3) | 5,984 (L1) |
-| ML-DSA-65, reduced RAM sign | 18,867 (L3) | 9,293 (L1) | 18,771 (L3) | 9,293 (L1) |
-| ML-DSA-65, reduced RAM verify | 12,563 (L3) | 5,261 (L1) | 12,555 (L3) | 5,261 (L1) |
-| ML-DSA-87, reduced RAM keygen | 21,339 (L3) | 7,488 (L1) | 21,323 (L3) | 7,488 (L1) |
-| ML-DSA-87, reduced RAM sign | 22,955 (L3) | 12,115 (L1) | 22,851 (L1) | 12,115 (L1) |
-| ML-DSA-87, reduced RAM verify | 14,883 (L3) | 7,219 (L1) | 14,891 (L3) | 7,219 (L1) |
-| FN-DSA-512 keygen | 13,119 (L3) | 2,242 (L1) | 12,763 (L3) | 2,242 (L1) |
-| FN-DSA-512 sign | 33,479 (L3) | 2,908 (L1) | 32,763 (L3) | 2,908 (L1) |
-| FN-DSA-512 verify | 5,423 (L3) | 1,563 (L1) | 5,435 (L3) | 1,563 (L1) |
-| FN-DSA-1024 keygen | 24,399 (L3) | 4,162 (L1) | 24,035 (L3) | 4,162 (L1) |
-| FN-DSA-1024 sign | 63,815 (L3) | 5,442 (L1) | 63,091 (L3) | 5,442 (L1) |
-| FN-DSA-1024 verify | 5,423 (L3) | 3,073 (L1) | 5,435 (L3) | 3,073 (L1) |
-
-**Table 18b. ESP32-P4 (400 MHz), ESP32-S3 (240 MHz), and RP2350 (150 MHz): largest peak
-stack and heap, bytes, any level or core count**
-
-| Operation | ESP32-P4 stack (where) | ESP32-P4 heap (where) | ESP32-S3 stack (where) | ESP32-S3 heap (where) | RP2350 stack (where) | RP2350 heap (where) |
-|---|---|---|---|---|---|---|
-| **Hash-based** |  |  |  |  |  |  |
-| SLH-DSA-SHA2-128s keygen | 5,148 (L1, 2c) | 11,136 (L1, 2c) | 5,728 (L1, 2c) | 11,136 (L1, 2c) | 5,200 (L1, 2c) | 14,792 (L1, 2c) |
-| SLH-DSA-SHA2-128s sign | 5,356 (L1, 2c) | 11,392 (L1, 2c) | 5,936 (L1, 2c) | 11,392 (L1, 2c) | 5,304 (L1, 2c) | 14,440 (L1, 2c) |
-| SLH-DSA-SHA2-128s verify | 4,540 (L1, 1c) | 8,056 (L2, 1c) | 5,424 (L1, 2c) | 8,056 (L2, 1c) | 4,416 (L1, 1c) | 7,864 (L1, 1c) |
-| SPHINCS+ 2^40 keygen | 5,148 (L1, 2c) | 11,136 (L1, 2c) | 5,728 (L1, 2c) | 11,136 (L1, 2c) | 5,200 (L1, 2c) | 14,792 (L1, 2c) |
-| SPHINCS+ 2^40 sign | 5,356 (L1, 2c) | 9,344 (L1, 2c) | 5,936 (L1, 2c) | 9,344 (L1, 2c) | 5,304 (L1, 2c) | 12,360 (L1, 2c) |
-| SPHINCS+ 2^40 verify | 4,540 (L1, 1c) | 5,912 (L1, 1c) | 5,408 (L1, 1c) | 5,912 (L1, 1c) | 4,488 (L1, 1c) | 5,784 (L1, 1c) |
-| SHRINCS-B keygen | 2,284 (L1, 2c) | 4,736 (L1, 2c) | 2,896 (L1, 2c) | 4,736 (L1, 2c) | 2,312 (L1, 2c) | 8,872 (L1, 2c) |
-| SHRINCS-B sign, stateful | 2,620 (L1, 2c) | 4,816 (L1, 2c) | 3,200 (L1, 2c) | 4,816 (L1, 2c) | 2,616 (L1, 2c) | 6,912 (L1, 2c) |
-| SHRINCS-B verify, stateful | 2,780 (L1, 1c) | 360 (L1, 1c) | 3,232 (L1, 1c) | 360 (L1, 1c) | 2,560 (L1, 1c) | 336 (L1, 1c) |
-| SHRINCS-B sign, stateless (one and two cores) | 10,664 (L3, 1c) | 7,264 (L2, 2c) | 11,084 (L3, 2c) | 7,264 (L2, 2c) | 10,296 (L3, 1c) | 9,152 (L1, 2c) |
-| SHRINCS-B verify, stateless | 3,628 (L1, 1c) | 2,712 (L1, 1c) | 4,096 (L1, 1c) | 2,712 (L1, 1c) | 3,432 (L1, 1c) | 2,576 (L1, 1c) |
-| SHRINCS-L keygen | 3,052 (L1, 2c) | 5,600 (L1, 2c) | 3,664 (L1, 2c) | 5,600 (L1, 2c) | 3,080 (L1, 2c) | 9,640 (L1, 2c) |
-| SHRINCS-L sign, stateful, swn=140 | 3,388 (L1, 2c) | 5,632 (L1, 2c) | 3,968 (L1, 2c) | 5,632 (L1, 2c) | 3,384 (L1, 2c) | 9,728 (L1, 2c) |
-| SHRINCS-L verify, stateful | 3,480 (L1, 1c) | 1,272 (L2, 1c) | 3,888 (L1, 1c) | 1,272 (L2, 1c) | 3,376 (L1, 1c) | 1,104 (L1, 1c) |
-| SHRINCS-L sign, stateless (one and two cores) | 10,664 (L3, 1c) | 8,928 (L2, 2c) | 11,084 (L3, 2c) | 8,928 (L2, 2c) | 10,296 (L3, 1c) | 10,688 (L1, 2c) |
-| SHRINCS-L verify, stateless | 4,460 (L1, 1c) | 4,376 (L1, 1c) | 4,928 (L1, 1c) | 4,376 (L1, 1c) | 4,248 (L1, 2c) | 4,112 (L1, 1c) |
-| XMSS 2^10 keygen | 2,812 (L1, 1c) | 136 (L1, 1c) | 3,264 (L1, 1c) | 136 (L1, 1c) | 2,680 (L1, 1c) | 128 (L1, 1c) |
-| XMSS 2^10 sign | 2,732 (L1, 1c) | 1,468 (L1, 1c) | 3,232 (L1, 1c) | 1,468 (L1, 1c) | 2,600 (L1, 1c) | 1,440 (L1, 1c) |
-| XMSS 2^10 verify | 2,428 (L1, 1c) | 2,244 (L1, 1c) | 2,944 (L1, 1c) | 2,244 (L1, 1c) | 2,336 (L1, 1c) | 2,216 (L1, 1c) |
-| **Lattice** |  |  |  |  |  |  |
-| ML-DSA-44 keygen | 32,508 (L1, 1c) | 3,992 (L1, 1c) | 32,928 (L1, 1c) | 3,992 (L1, 1c) | 32,424 (L1, 1c) | 3,880 (L1, 1c) |
-| ML-DSA-44 sign | 50,892 (L1, 1c) | 6,368 (L1, 1c) | 51,296 (L1, 1c) | 6,368 (L1, 1c) | 50,800 (L1, 1c) | 6,320 (L1, 1c) |
-| ML-DSA-44 verify | 30,492 (L1, 1c) | 3,804 (L1, 1c) | 30,916 (L3, 1c) | 3,804 (L1, 1c) | 30,376 (L1, 1c) | 3,752 (L1, 1c) |
-| ML-DSA-65 keygen | 51,080 (L3, 1c) | 6,168 (L1, 1c) | 51,476 (L3, 1c) | 6,168 (L1, 1c) | 50,920 (L1, 1c) | 5,992 (L1, 1c) |
-| ML-DSA-65 sign | 75,980 (L1, 1c) | 9,440 (L1, 1c) | 76,336 (L1, 1c) | 9,440 (L1, 1c) | 75,856 (L1, 1c) | 9,320 (L1, 1c) |
-| ML-DSA-65 verify | 47,004 (L1, 1c) | 5,340 (L1, 1c) | 47,460 (L3, 1c) | 5,340 (L1, 1c) | 46,864 (L1, 1c) | 5,280 (L1, 1c) |
-| ML-DSA-87 keygen | 80,696 (L3, 1c) | 7,704 (L1, 1c) | 81,092 (L3, 1c) | 7,704 (L1, 1c) | 80,544 (L1, 1c) | 7,496 (L1, 1c) |
-| ML-DSA-87 sign | 113,596 (L1, 1c) | 12,704 (L1, 1c) | 113,956 (L3, 1c) | 12,704 (L1, 1c) | 113,488 (L1, 1c) | 12,144 (L1, 1c) |
-| ML-DSA-87 verify | 74,844 (L1, 1c) | 7,580 (L1, 1c) | 75,300 (L3, 1c) | 7,580 (L1, 1c) | 74,704 (L1, 1c) | 7,240 (L1, 1c) |
-| ML-DSA-44, reduced RAM keygen | 13,676 (L1, 1c) | 3,992 (L1, 1c) | 14,132 (L3, 1c) | 3,992 (L1, 1c) | 13,632 (L3, 1c) | 3,880 (L1, 1c) |
-| ML-DSA-44, reduced RAM sign | 14,808 (L3, 1c) | 6,368 (L1, 1c) | 15,268 (L3, 1c) | 6,368 (L1, 1c) | 14,752 (L3, 1c) | 6,320 (L1, 1c) |
-| ML-DSA-44, reduced RAM verify | 11,660 (L1, 1c) | 3,804 (L1, 1c) | 12,164 (L3, 1c) | 3,804 (L1, 1c) | 11,576 (L3, 1c) | 3,752 (L1, 1c) |
-| ML-DSA-65, reduced RAM keygen | 16,764 (L1, 1c) | 6,168 (L1, 1c) | 17,204 (L3, 1c) | 6,168 (L1, 1c) | 16,664 (L3, 1c) | 5,992 (L1, 1c) |
-| ML-DSA-65, reduced RAM sign | 18,936 (L3, 1c) | 9,440 (L1, 1c) | 19,396 (L3, 1c) | 9,440 (L1, 1c) | 18,864 (L3, 1c) | 9,320 (L1, 1c) |
-| ML-DSA-65, reduced RAM verify | 12,700 (L1, 1c) | 5,340 (L1, 1c) | 13,184 (L1, 1c) | 5,340 (L1, 1c) | 12,608 (L1, 1c) | 5,280 (L1, 1c) |
-| ML-DSA-87, reduced RAM keygen | 20,860 (L1, 1c) | 7,704 (L1, 1c) | 21,284 (L3, 1c) | 7,704 (L1, 1c) | 20,760 (L1, 1c) | 7,496 (L1, 1c) |
-| ML-DSA-87, reduced RAM sign | 23,032 (L3, 1c) | 12,704 (L1, 1c) | 23,492 (L3, 1c) | 12,704 (L1, 1c) | 22,952 (L3, 1c) | 12,144 (L1, 1c) |
-| ML-DSA-87, reduced RAM verify | 15,020 (L1, 1c) | 7,580 (L1, 1c) | 15,504 (L1, 1c) | 7,580 (L1, 1c) | 14,928 (L1, 1c) | 7,240 (L1, 1c) |
-| FN-DSA-512 keygen | 12,472 (L3, 1c) | 2,328 (L1, 1c) | 13,200 (L1, 1c) | 2,328 (L1, 1c) | 12,496 (L1, 1c) | 2,256 (L1, 1c) |
-| FN-DSA-512 sign | 32,668 (L1, 1c) | 3,040 (L1, 1c) | 33,312 (L1, 1c) | 3,040 (L1, 1c) | 32,536 (L1, 1c) | 2,952 (L1, 1c) |
-| FN-DSA-512 verify | 5,240 (L1, 1c) | 1,628 (L1, 1c) | 5,776 (L1, 1c) | 1,628 (L1, 1c) | 5,208 (L1, 1c) | 1,592 (L1, 1c) |
-| FN-DSA-1024 keygen | 23,736 (L3, 1c) | 4,376 (L1, 1c) | 24,464 (L1, 1c) | 4,376 (L1, 1c) | 23,760 (L1, 1c) | 4,176 (L1, 1c) |
-| FN-DSA-1024 sign | 62,972 (L1, 1c) | 5,600 (L1, 1c) | 63,616 (L1, 1c) | 5,600 (L1, 1c) | 62,832 (L1, 1c) | 5,480 (L1, 1c) |
-| FN-DSA-1024 verify | 5,240 (L1, 1c) | 3,164 (L1, 1c) | 5,776 (L1, 1c) | 3,164 (L1, 1c) | 5,312 (L1, 1c) | 3,096 (L1, 1c) |
-
-### 3.5 Two cores against one
-
-One-core time divided by two-core time on the boards with a second core (the Pi Zero 2 W
-and the microcontrollers), from Tables 3, 5, 6, 7, and 9. XMSS 2^10 has no two-core path:
-on the ESP32 boards and the RP2350 its row compares two builds of the same code, and the
-Pi Zero 2 W ran it on one core only.
-
-**Table 19a. Pi Zero 2 W (Cortex-A53, 1 GHz): one-core time over two-core time, by level**
-
-| Operation | Pi Zero 2 W, level 1 | Pi Zero 2 W, level 2 | Pi Zero 2 W, level 3 |
-|---|---|---|---|
-| **Signing** |  |  |  |
-| SLH-DSA-SHA2-128s | 1.88 | 1.90 | 1.89 |
-| SPHINCS+ 2^40 | 1.89 | 1.91 | 1.90 |
-| SHRINCS-B, stateful | 1.97 | 1.98 | 1.96 |
-| SHRINCS-L, stateful, swn=140 (expected) | 1.98 | 1.99 | 1.98 |
-| XMSS 2^10 | n/a | n/a | n/a |
-| **Key generation** |  |  |  |
-| SLH-DSA-SHA2-128s | 1.91 | 1.84 | 1.88 |
-| SPHINCS+ 2^40 | 1.91 | 1.84 | 1.89 |
-| SHRINCS-B | 1.99 | 1.96 | 1.96 |
-| SHRINCS-L | 1.80 | 1.86 | 1.77 |
-| XMSS 2^10 | n/a | n/a | n/a |
-| **Signing, stateless** |  |  |  |
-| SHRINCS-B, stateless (expected) | 1.36 | 1.36 | 1.35 |
-| SHRINCS-L, stateless (expected) | 1.18 | 1.19 | 1.14 |
-
-**Table 19b. ESP32-P4 (400 MHz), ESP32-S3 (240 MHz), and RP2350 (150 MHz): one-core time
-over two-core time, by level**
-
-| Operation | ESP32-P4, level 1 | ESP32-P4, level 2 | ESP32-P4, level 3 | ESP32-S3, level 1 | ESP32-S3, level 2 | ESP32-S3, level 3 | RP2350, level 1 | RP2350, level 2 | RP2350, level 3 |
-|---|---|---|---|---|---|---|---|---|---|
-| **Signing** |  |  |  |  |  |  |  |  |  |
-| SLH-DSA-SHA2-128s | 1.91 | 1.26 | 1.19 | 1.47 | 1.10 | 1.07 | 1.83 | 0.622 | 1.17 |
-| SPHINCS+ 2^40 | 1.91 | 1.26 | 1.17 | 1.47 | 1.08 | 1.09 | 1.85 | 0.630 | 1.17 |
-| SHRINCS-B, stateful | 1.94 | 1.22 | 1.21 | 1.53 | 1.18 | 1.23 | 1.95 | 0.751 | 1.12 |
-| SHRINCS-L, stateful, swn=140 (expected) | 1.97 | 1.47 | 1.37 | 1.52 | 1.19 | 1.31 | 1.85 | 1.46 | 1.41 |
-| XMSS 2^10 | 1.00 | 1.00 | 1.00 | 1.00 | 1.00 | 1.00 | 1.00 | 0.998 | 0.996 |
-| **Key generation** |  |  |  |  |  |  |  |  |  |
-| SLH-DSA-SHA2-128s | 1.90 | 1.25 | 1.20 | 1.47 | 1.11 | 1.06 | 1.82 | 0.608 | 1.17 |
-| SPHINCS+ 2^40 | 1.90 | 1.25 | 1.20 | 1.47 | 1.11 | 1.06 | 1.82 | 0.608 | 1.17 |
-| SHRINCS-B | 1.95 | 1.22 | 1.21 | 1.53 | 1.18 | 1.22 | 1.96 | 0.751 | 1.11 |
-| SHRINCS-L | 1.86 | 1.30 | 1.21 | 1.49 | 1.14 | 1.21 | 1.79 | 1.20 | 1.23 |
-| XMSS 2^10 | 1.01 | 1.00 | 1.00 | 1.00 | 1.00 | 1.00 | 1.00 | 0.998 | 0.997 |
-| **Signing, stateless** |  |  |  |  |  |  |  |  |  |
-| SHRINCS-B, stateless (expected) | 1.37 | 1.11 | 1.10 | 1.24 | 1.09 | 1.10 | n/a | 0.850 | 1.07 |
-| SHRINCS-L, stateless (expected) | 1.17 | 1.11 | 1.08 | 1.12 | 1.05 | 1.08 | n/a | 1.13 | 1.10 |
-
-### 3.6 Reproducibility, cost of safeguards, and Jade firmware calibration
-
-Tables 20a to 20c compare the second round's means with the first round's for the same
-operations (the rounds: [How the runs were done](#how-the-runs-were-done) on the methods
-page); the differences measure how well the runs repeat and correct nothing. Tables 21a,
-21b, and 22 come from the first round only.
-
-Pi Zero: second-round mean against first-round mean for the same operation, level, and
-runs (percent change) [41] [42] [43].
-
-**Table 20a. Pi Zero (ARM1176, 1 GHz): second round against first round, percent change of
-the mean, by level**
-
-| Operation | Level 1 | Level 2 | Level 3 |
-|---|---|---|---|
-| SLH-DSA-SHA2-128s sign | -0.01% | +1.00% | +0.02% |
-| SPHINCS+ 2^40 sign | +0.03% | +0.72% | +0.07% |
-| SHRINCS-B sign | -0.24% | -0.44% | -0.84% |
-| SHRINCS-L sign, swn=96 | -0.31% | -0.25% | +0.38% |
-| SHRINCS-L sign, swn=140 | -0.08% | -2.61% | -0.78% |
-| XMSS 2^10 sign | -0.02% | +3.62% | -1.46% |
-| SLH-DSA-SHA2-128s keygen | -0.28% | +0.78% | +0.01% |
-| SPHINCS+ 2^40 keygen | -0.07% | +0.69% | +0.08% |
-| SHRINCS-L keygen | -0.20% | -0.06% | +0.78% |
-| SHRINCS-B keygen | -0.17% | -0.54% | -0.76% |
-| XMSS 2^10 keygen | -0.04% | +6.80% | -1.43% |
-| SHRINCS-B self-test | -0.17% | -0.75% | -0.49% |
-| SHRINCS-L self-test | +0.12% | -2.62% | -0.71% |
-| XMSS 2^10 self-test | +0.06% | +3.26% | -1.29% |
-
-Largest absolute change per column:
-
-- Level 1: 0.31% (SHRINCS-L sign, swn=96)
-- Level 2: 6.80% (XMSS 2^10 keygen)
-- Level 3: 1.46% (XMSS 2^10 sign)
-
-Every compared output equals the first round's.
-
-The Pi Zero's level-2 build runs at a speed that depends on the process, as a layout
-diagnostic showed: XMSS 2^10 key generation took 5.417 to 5.615 s of CPU time in 6
-processes of the same level-2 binary (3.7% apart). The first round's level-2 and level-3
-binaries, run again in 6 processes each, signed XMSS 2^10 within 0.02% and less than 0.01%
-of their first-round mean CPU times. The second round's level-3 binary signed XMSS 2^10 in
-4.0562 to 4.0576 s of CPU time in 6 processes, -1.4% against the first round's 4.1140 s,
-so that difference belongs to the new binary. The SDK image randomizes the address-space
-layout, and a 100-run job is one process, so its standard deviation leaves this component
-out; most of the level-2 differences above are attributed to it. The cause inside the
-layout (cache or TLB conflicts, for example) was not investigated.
-
-ESP32-P4, as Table 20a, per level and core count (percent change) [44].
-
-**Table 20b. ESP32-P4 (400 MHz): second round against first round, percent change of the
-mean, by level and cores**
-
-| Operation | Level 1, one core | Level 1, two cores | Level 2, one core | Level 2, two cores | Level 3, one core | Level 3, two cores |
-|---|---|---|---|---|---|---|
-| SLH-DSA-SHA2-128s sign | -0.12% | -0.11% | -0.13% | -0.05% | -0.17% | +0.21% |
-| SPHINCS+ 2^40 sign | -0.12% | -0.11% | -0.14% | -0.06% | -0.15% | +0.27% |
-| SHRINCS-B sign | -0.12% | +2.25% | -0.50% | +2.33% | +0.36% | +0.15% |
-| SHRINCS-L sign, swn=96 | -0.00% | -0.01% | -1.45% | +0.59% | -2.22% | +0.54% |
-| SHRINCS-L sign, swn=140 | +0.00% | +0.72% | -0.02% | +1.04% | -0.05% | +0.08% |
-| XMSS 2^10 sign | +0.80% | +0.35% | -0.26% | -0.28% | +0.06% | +0.03% |
-| SLH-DSA-SHA2-128s keygen | -0.12% | -0.09% | -0.27% | -0.03% | -0.25% | +0.16% |
-| SPHINCS+ 2^40 keygen | -0.12% | -0.09% | -0.18% | -0.03% | -0.22% | +0.15% |
-| SHRINCS-L keygen | +0.72% | +0.04% | +0.04% | +2.70% | +0.74% | +0.47% |
-| SHRINCS-B keygen | -0.05% | +2.28% | -0.49% | +2.36% | +0.55% | +0.17% |
-| XMSS 2^10 keygen | +0.29% | -0.34% | -0.27% | -0.41% | +0.07% | +0.06% |
-| SHRINCS-B self-test | -0.05% | +2.27% | -0.47% | +2.32% | +0.42% | +0.23% |
-| SHRINCS-L self-test | +0.01% | +2.14% | -0.00% | +2.14% | +0.01% | -0.02% |
-| XMSS 2^10 self-test | +0.46% | +0.03% | -0.26% | -0.27% | +0.05% | +0.03% |
-
-Largest absolute change per column:
-
-- Level 1, one core: 0.80% (XMSS 2^10 sign)
-- Level 1, two cores: 2.28% (SHRINCS-B keygen)
-- Level 2, one core: 1.45% (SHRINCS-L sign, swn=96)
-- Level 2, two cores: 2.70% (SHRINCS-L keygen)
-- Level 3, one core: 2.22% (SHRINCS-L sign, swn=96)
-- Level 3, two cores: 0.54% (SHRINCS-L sign, swn=96)
-
-Every compared output equals the first round's.
-
-ESP32-S3, as Table 20b (percent change).
-
-**Table 20c. ESP32-S3 (240 MHz): second round against first round, percent change of the
-mean, by level and cores**
-
-| Operation | Level 1, one core | Level 1, two cores | Level 2, one core | Level 2, two cores | Level 3, one core | Level 3, two cores |
-|---|---|---|---|---|---|---|
-| SLH-DSA-SHA2-128s sign | +0.00% | +0.00% | +0.00% | +0.00% | +0.00% | -0.00% |
-| SPHINCS+ 2^40 sign | +0.00% | +0.00% | +0.00% | +0.00% | +0.00% | -0.00% |
-| SHRINCS-B sign | -0.01% | -0.00% | +0.03% | -0.00% | +0.12% | -0.10% |
-| SHRINCS-L sign, swn=96 | +0.30% | -0.01% | -0.77% | -0.01% | +1.55% | -0.11% |
-| SHRINCS-L sign, swn=140 | -0.00% | -0.02% | +0.01% | +0.00% | +0.01% | -0.14% |
-| XMSS 2^10 sign | +0.00% | +0.00% | +0.00% | +0.00% | -0.00% | -0.00% |
-| SLH-DSA-SHA2-128s keygen | +0.00% | -0.00% | +0.00% | +0.00% | +0.00% | -0.00% |
-| SPHINCS+ 2^40 keygen | +0.00% | -0.00% | +0.00% | +0.00% | +0.00% | +0.00% |
-| SHRINCS-L keygen | +0.00% | +0.00% | +0.00% | +0.00% | +0.00% | -0.10% |
-| SHRINCS-B keygen | +0.00% | -0.00% | +0.00% | +0.00% | +0.00% | -0.10% |
-| XMSS 2^10 keygen | +0.00% | +0.00% | +0.00% | -0.00% | +0.00% | +0.00% |
-| SHRINCS-B self-test | -0.09% | -0.01% | +0.16% | +0.00% | +0.25% | -0.10% |
-| SHRINCS-L self-test | +0.00% | +0.00% | +0.01% | -0.00% | -0.02% | -0.01% |
-| XMSS 2^10 self-test | +0.00% | -0.00% | +0.00% | +0.00% | +0.00% | +0.00% |
-
-Largest absolute change per column:
-
-- Level 1, one core: 0.30% (SHRINCS-L sign, swn=96)
-- Level 1, two cores: 0.02% (SHRINCS-L sign, swn=140)
-- Level 2, one core: 0.77% (SHRINCS-L sign, swn=96)
-- Level 2, two cores: 0.01% (SHRINCS-L sign, swn=96)
-- Level 3, one core: 1.55% (SHRINCS-L sign, swn=96)
-- Level 3, two cores: 0.14% (SHRINCS-L sign, swn=140)
-
-Every compared output equals the first round's.
-
-Cost of safeguards, Pi Zero level 3, first round: means of n=100 runs (seconds), and in
-the last two columns the percent change from adding the stack protector (static builds)
-and from moving to PIE with dynamic linking [45].
-
-**Table 21a. Pi Zero (ARM1176, 1 GHz): cost of safeguards at level 3, mean seconds and
-percent change, first round**
-
-| Operation | Static, no stack protector (s) | Static, stack protector (s) | PIE, stack protector, SDK defaults (s) | Stack protector, static builds | PIE and dynamic linking |
-|---|---|---|---|---|---|
-| SLH-DSA-SHA2-128s sign | 4.929 | 4.968 | 5.029 | +0.8% | +1.2% |
-| SPHINCS+ 2^40 sign | 3.825 | 3.855 | 3.909 | +0.8% | +1.4% |
-| SHRINCS-B sign | 1.272 | 1.271 | 1.282 | -0.1% | +0.9% |
-| SHRINCS-L sign, swn=140 (expected) | 20.41 | 20.91 | 19.97 | +2.4% | -4.5% |
-| XMSS 2^10 sign | 3.978 | 4.376 | 4.142 | +10.0% | -5.3% |
-| SLH-DSA-SHA2-128s keygen | 0.6431 | 0.6490 | 0.6553 | +0.9% | +1.0% |
-| SPHINCS+ 2^40 keygen | 0.6432 | 0.6480 | 0.6550 | +0.7% | +1.1% |
-| SHRINCS-L keygen | 0.1153 | 0.1144 | 0.1140 | -0.8% | -0.3% |
-| SHRINCS-B keygen | 1.276 | 1.274 | 1.284 | -0.2% | +0.8% |
-| XMSS 2^10 keygen | 3.977 | 4.373 | 4.140 | +10.0% | -5.3% |
-
-Cost of the ESP32 compiler stack protector (`-fstack-protector-strong`) at level 3, first
-round (percent change against ESP-IDF's defaults) [46] [47].
-
-**Table 21b. ESP32-P4 and ESP32-S3: cost of the compiler stack protector at level 3,
-percent change, first round**
-
-| Operation | ESP32-P4, one core | ESP32-P4, two cores | ESP32-S3, one core | ESP32-S3, two cores |
-|---|---|---|---|---|
-| SLH-DSA-SHA2-128s sign | +0.0% | +0.7% | +0.7% | +0.9% |
-| SPHINCS+ 2^40 sign | +0.1% | +0.8% | +0.9% | +0.9% |
-| SHRINCS-B sign | +1.4% | +0.6% | +1.5% | +1.7% |
-| SHRINCS-L sign, swn=140 (expected) | -3.7% | -0.7% | +0.0% | -0.4% |
-| XMSS 2^10 sign | +1.5% | +5.5% | +3.7% | +3.7% |
-
-Jade firmware calibration, first round: Blockstream's unmodified Jade firmware on our
-ESP32-S3 board, timed on the host over USB as Blockstream timed it, against Blockstream's
-published Jade Plus figures (seconds) [25].
-
-**Table 22. Jade firmware on our ESP32-S3 board (240 MHz) against Blockstream's Jade Plus
-figures, seconds**
-
-| Operation | Jade firmware, our ESP32-S3 board (s) | n | Jade Plus, Blockstream's published figure (s) | Ours divided by published |
-|---|---|---|---|---|
-| SLH-DSA-SHA2-128s sign | 48.99 | 10 | 52.85 | 0.927 |
-| SPHINCS+ 2^40 sign | 37.96 | 10 | 43.28 | 0.877 |
-| SHRINCS-B sign | 16.19 | 10 | 21.75 | 0.745 |
-| XMSS 2^10 sign | 47.60 | 10 | 57.8 | 0.824 |
-| SLH-DSA-SHA2-128s keygen | 6.581 | 10 | 7.06 | 0.932 |
-| SPHINCS+ 2^40 keygen | 6.576 | 10 | 7.06 | 0.931 |
-| SHRINCS-B keygen | 15.33 | 10 | 18.87 | 0.812 |
-| XMSS 2^10 keygen | 47.56 | 10 | 57.78 | 0.823 |
-
-### 3.7 Elliptic curves: P-521 and secp256k1
+### Each board's fastest signing times
+
+Tables 2a to 2e give each board's fastest signing time for each signature in the proposal
+of section 1, with secp256k1 for comparison. SHRINCS stateless signing is timed with
+optimized code in the setup the board would ship with, as in Table 1b [58], and P-521 with
+optimized code where there is any for ECDSA. The other figures are level 3 on one core,
+the fastest build of each, as no other code was optimized. The second line under each
+signature names its setup.
+
+**Table 2a. Pi Zero 2 W (Cortex-A53, 1 GHz): fastest signing time for each of the
+proposal's signatures (shorter is faster)**
+
+| Signature | Signing time | Setup |
+|---|---|---|
+| secp256k1, for comparison | 0.351 ms | Schnorr (BIP340), level 3, one core |
+| SHRINCS, stateful, tree in memory | 0.357 ms | level 3, one core |
+| P-521 | 7.79 ms | ECDSA, level 3, one core |
+| SHRINCS, stateful, tree rebuilt | 135 ms | level 3, one core |
+| SHRINCS, stateless | 225 ms | optimized code, four threads, live progress bar [58] |
+
+**Table 2b. Pi Zero (ARM1176, 1 GHz): fastest signing time for each of the proposal's
+signatures (shorter is faster)**
+
+| Signature | Signing time | Setup |
+|---|---|---|
+| SHRINCS, stateful, tree in memory | 0.751 ms | level 3, one core |
+| secp256k1, for comparison | 1.06 ms | Schnorr (BIP340), level 3, one core |
+| P-521 | 16.2 ms | ECDSA, level 3, one core |
+| SHRINCS, stateful, tree rebuilt | 270 ms | level 3, one core |
+| SHRINCS, stateless | 380 ms | optimized code, with the GPU, live progress bar [56] [58] |
+
+**Table 2c. ESP32-P4 (400 MHz): fastest signing time for each of the proposal's signatures
+(shorter is faster)**
+
+| Signature | Signing time | Setup |
+|---|---|---|
+| SHRINCS, stateful, tree in memory | 0.868 ms | level 3, one core |
+| secp256k1, for comparison | 1.99 ms | Schnorr (BIP340), level 3, one core |
+| P-521 | 58.7 ms | ECDSA, level 3, one core |
+| SHRINCS, stateful, tree rebuilt | 316 ms | level 3, one core |
+| SHRINCS, stateless | 1.55 s | optimized code, two cores, live progress bar [52] [58] |
+
+**Table 2d. ESP32-S3 (240 MHz): fastest signing time for each of the proposal's signatures
+(shorter is faster)**
+
+| Signature | Signing time | Setup |
+|---|---|---|
+| SHRINCS, stateful, tree in memory | 0.928 ms | level 3, one core |
+| secp256k1, for comparison | 5.62 ms | Schnorr (BIP340), level 3, one core |
+| P-521 | 32.5 ms | ECDSA, optimized code, two cores |
+| SHRINCS, stateful, tree rebuilt | 329 ms | level 3, one core |
+| SHRINCS, stateless | 2.09 s | optimized code, two cores, no display |
+
+**Table 2e. RP2350 (Cortex-M33, 150 MHz): fastest signing time for each of the proposal's
+signatures (shorter is faster)**
+
+| Signature | Signing time | Setup |
+|---|---|---|
+| SHRINCS, stateful, tree in memory | 1.23 ms | level 3, one core |
+| secp256k1, for comparison | 4.18 ms | Schnorr (BIP340), level 3, one core |
+| P-521 | 62.0 ms | ECDSA, level 3, one core |
+| SHRINCS, stateful, tree rebuilt | 441 ms | level 3, one core |
+| SHRINCS, stateless | 2.61 s | optimized code, two cores, no display |
+
+- **Stateful SHRINCS:** a key that signs up to 256 times this way, as in Table 1d. With
+  the tree rebuilt, the signer first computes the key's tree again, because it was not
+  kept in memory.
+- **P-521:** ECDSA, as the design does not say which signature algorithm it would use (as
+  of 2026-12-09). The ESP32-P4 prototype signs Schnorr signatures over P-521 instead [53],
+  with optimized code, in 53.3 ms on two cores, including about 25 ms to verify each
+  signature before returning it (Table 10).
+- **Every figure with its run count:** Table 8 for SHRINCS stateless signing, Table 6 for
+  stateful SHRINCS, Table 3 for P-521 at each level, Table 34 for secp256k1, and Table 10
+  for P-521 with optimized code. How each board reached its stateless time is in [section
+  3](#3-optimizations-by-board).
+
+### 4.1 Elliptic curves: P-521 and secp256k1
 
 P-521 is the elliptic curve in the proposal described in section 1; secp256k1 is the one
 Bitcoin uses today. Both are timed on one core, as means of n=100 runs over inputs 0 to
 99, in milliseconds. Level 3 is the fastest of all the builds tried for each operation
-[48].
+[48]. secp256k1's own figures, and P-521 against it, are in [section 5.7](#57-secp256k1).
 
-**Table 23. P-521 and secp256k1 on five boards: mean ms, level 3, one core**
-
-| Operation | Pi Zero 2 W | Pi Zero | ESP32-P4 | ESP32-S3 | RP2350 |
-|---|---|---|---|---|---|
-| **secp256k1 (libsecp256k1)** |  |  |  |  |  |
-| Key generation | 0.338 | 0.977 | 1.921 | 5.518 | 4.064 |
-| ECDSA signing | 0.403 | 1.137 | 2.270 | 6.149 | 4.733 |
-| Schnorr signing (BIP340) | 0.351 | 1.057 | 1.990 | 5.622 | 4.181 |
-| ECDSA verification | 0.703 | 1.902 | 4.360 | 12.46 | 6.942 |
-| Schnorr verification (BIP340) | 0.709 | 1.92 | 4.412 | 12.55 | 7.00 |
-| **P-521 (fastest library)** |  |  |  |  |  |
-| Key generation | 5.106 (wolfSSL) | 11.77 (wolfSSL) | 38.97 (wolfSSL) | 80.05 (wolfSSL) | 45.30 (wolfSSL) |
-| ECDSA signing | 7.786 (wolfSSL) | 16.18 (wolfSSL) | 58.74 (wolfSSL) | 106.9 (mbedTLS) | 61.98 (wolfSSL) |
-| ECDSA verification | 16.79 (wolfSSL) | 25.32 (wolfSSL) | 131.7 (wolfSSL) | 228.7 (wolfSSL) | 123.3 (wolfSSL) |
-
-On the Pi Zero, no tuned build of libsecp256k1 was faster than the level-1 build, so its
-secp256k1 figures are the level-1 ones. Where a board's fastest P-521 operations come from
-two libraries, matching every figure means shipping both.
-
-**Table 24. P-521 ECDSA on five boards: mean ms, by level, one core**
+**Table 3. P-521 ECDSA on five boards: mean ms, by level, one core**
 
 | Level and library | Key generation | Signing | Verification |
 |---|---|---|---|
@@ -1150,6 +529,9 @@ two libraries, matching every figure means shipping both.
 | Level 2: no public-key accelerator | n/a | n/a | n/a |
 | Level 3: wolfSSL | 45.30 | 61.98 | 123.3 |
 | Level 1 ÷ level 3 | 10.3 | 8.20 | 8.15 |
+
+Where a board's fastest P-521 operations come from two libraries, as on the ESP32-S3,
+matching every figure means shipping both.
 
 - **wolfSSL, which has code written for P-521,** is the fastest at verification on every
   board and at signing on all but the ESP32-S3, where mbedTLS is.
@@ -1182,22 +564,8 @@ signatures the fastest: 123 ms, against 132 ms on the ESP32-P4 and 229 ms on the
   The RP2350 then signs in 62.0 ms, against 58.7 ms on the ESP32-P4 and 107 ms on the
   ESP32-S3.
 
-**Table 25. P-521 against secp256k1, ECDSA signing: mean ms, one core**
-
-| Board | secp256k1, mbedTLS, level 1 | P-521, mbedTLS, level 1 | Ratio | secp256k1, fastest | P-521, fastest | Ratio |
-|---|---|---|---|---|---|---|
-| Pi Zero 2 W | 15.91 | 47.24 | 2.97 | 0.403 | 7.786 | 19.3 |
-| Pi Zero | 27.38 | 74.5 | 2.72 | 1.137 | 16.18 | 14.2 |
-| ESP32-P4 | 64.77 | 169.7 | 2.62 | 2.270 | 58.74 | 25.9 |
-| ESP32-S3 | 114.1 | 276.7 | 2.42 | 6.149 | 106.9 | 17.4 |
-| RP2350 | 207.0 | 508.0 | 2.45 | 4.733 | 61.98 | 13.1 |
-
-In the same library, P-521 signing takes 2.4 to 3.0 times as long as secp256k1. The gap
-between each curve's fastest code is wider because libsecp256k1 is tuned for its one
-curve.
-
-**Table 26a. ESP32-P4 (400 MHz), ESP32-S3 (240 MHz), and RP2350 (150 MHz): elliptic-curve
-peak stack and heap, bytes, for the level-3 figures of Table 23**
+**Table 4a. ESP32-P4 (400 MHz), ESP32-S3 (240 MHz), and RP2350 (150 MHz): elliptic-curve
+peak stack and heap, bytes, for the level-3 figures of Tables 3 and 34**
 
 | Operation | ESP32-P4 stack | ESP32-P4 heap | ESP32-S3 stack | ESP32-S3 heap | RP2350 stack | RP2350 heap |
 |---|---|---|---|---|---|---|
@@ -1210,7 +578,7 @@ peak stack and heap, bytes, for the level-3 figures of Table 23**
 Every signing and verification run does both steps, only one of them timed, so each figure
 covers both.
 
-**Table 26b. RP2350 (150 MHz): speed with the code in flash and in RAM, one core**
+**Table 4b. RP2350 (150 MHz): speed with the code in flash and in RAM, one core**
 
 | Operation | Code in flash | Fastest build (level 3) | Extra RAM for the fastest build |
 |---|---|---|---|
@@ -1226,7 +594,7 @@ and libsecp256k1 and wolfSSL together take 246 KB of its 520 KB. The benchmark f
 has the chip to itself, and no application was run beside it.
 
 - **The extra RAM holds code** and two tables: libsecp256k1's 22 KB and wolfSSL's 34 KB.
-  It comes on top of the stack and heap in Tables 26a and 30.
+  It comes on top of the stack and heap in Tables 4a and 7.
 - **An application could need less.** Each library is counted whole, and the SHRINCS
   figure, the same for all three rows, covers the benchmark's other hash-based schemes
   too.
@@ -1236,7 +604,7 @@ has the chip to itself, and no application was run beside it.
   depends on where the code lands: three builds with the same mbedTLS code signed with
   P-521 in 181 to 213 ms.
 
-### 3.8 Stateful SHRINCS: the current draft
+### 4.2 Stateful SHRINCS: the current draft
 
 A SHRINCS key's stateful part is a tree of one-time keys, and every stateful signature
 uses one of them up. The [draft](https://github.com/SHRINCS/shrincs-bip), also submitted
@@ -1248,7 +616,7 @@ defines two shapes:
 - **BXMSS (balanced):** every signature has the same size. The draft gives 8 to 20 as
   typical depths.
 
-**Table 27. The trees timed**
+**Table 5. The trees timed**
 
 | Tree | Signatures per key | Signature size (bytes) | Tree in memory (bytes) |
 |---|---|---|---|
@@ -1263,7 +631,7 @@ nodes it needs for a signature; one that keeps nothing computes nearly the whole
 again each time. Both are timed. A signer could also keep part of the tree; that was not
 timed.
 
-**Table 28. Stateful SHRINCS on five boards: ms, level 3, one core**
+**Table 6. Stateful SHRINCS on five boards: ms, level 3, one core**
 
 | Operation and tree | Pi Zero 2 W | Pi Zero | ESP32-P4 | ESP32-S3 | RP2350 |
 |---|---|---|---|---|---|
@@ -1279,12 +647,6 @@ timed.
 | BXMSS, depth 8 | 135.0 | 269.1 | 316.7 | 330.4 | 441.8 |
 | BXMSS, depth 10 | 540.9 | 1,086 | 1,268 | 1,323 | 1,769 |
 | BXMSS, depth 12 | 2,163 | 4,313 | 5,073 | 5,293 | 7,076 |
-| **Building the tree, all nodes kept** |  |  |  |  |  |
-| UXMSS, depth 31 | 16.93 | 33.68 | 39.68 | 41.21 | 55.69 |
-| UXMSS, depth 255 | 135.2 | 269.5 | 317.3 | 329.6 | 445.2 |
-| BXMSS, depth 8 | 135.3 | 270 | 317.4 | 330.9 | 443.1 |
-| BXMSS, depth 10 | 540.9 | 1,078 | 1,269 | 1,324 | 1,772 |
-| BXMSS, depth 12 | 2,163 | 4,315 | 5,075 | 5,295 | 7,088 |
 | **Key generation, stateful and stateless parts** |  |  |  |  |  |
 | UXMSS, depth 31 | 339.5 | 687 | 833.3 | 978.8 | 1,293 |
 | UXMSS, depth 255 | 457.7 | 931 | 1,111 | 1,267 | 1,681 |
@@ -1305,44 +667,11 @@ timed.
 - **Some messages take longer:** the signer tries counters until one fits, 66 on average.
   The rows with the tree in memory are therefore expected values per message, from a fit
   over 100 messages; the others are means [49].
+- **Keeping the tree costs one build:** building the whole tree, to keep it in memory,
+  takes within 2% of signing with the tree rebuilt, so the table does not repeat it; those
+  figures are in summary.csv.
 
-**Table 29. Stateful SHRINCS with 256 signatures per key (UXMSS, depth 255): ms, by level,
-one core**
-
-| Level | Signing, tree in memory (expected) | Signing, tree rebuilt | Key generation | Verification, 4,619 bytes |
-|---|---|---|---|---|
-| **Pi Zero 2 W** |  |  |  |  |
-| Level 1 | 0.580 | 220.2 | 739.1 | 0.866 |
-| Level 2 | 0.375 | 141.9 | 492.2 | 0.566 |
-| Level 3 | 0.357 | 134.9 | 457.7 | 0.531 |
-| Level 1 ÷ level 3 | 1.63 | 1.63 | 1.61 | 1.63 |
-| **Pi Zero** |  |  |  |  |
-| Level 1 | 0.962 | 356 | 1,210 | 1.418 |
-| Level 2 | 0.837 | 316 | 1,060 | 1.228 |
-| Level 3 | 0.751 | 270 | 931 | 1.076 |
-| Level 1 ÷ level 3 | 1.28 | 1.32 | 1.30 | 1.32 |
-| **ESP32-P4** |  |  |  |  |
-| Level 1 | 3.738 | 1,416 | 4,634 | 5.519 |
-| Level 2 | 1.177 | 431.6 | 1,488 | 1.767 |
-| Level 3 | 0.868 | 316.3 | 1,111 | 1.367 |
-| Level 1 ÷ level 3 | 4.31 | 4.48 | 4.17 | 4.04 |
-| **ESP32-S3** |  |  |  |  |
-| Level 1 | 6.060 | 2,194 | 7,227 | 8.672 |
-| Level 2 | 1.519 | 493.1 | 1,795 | 2.160 |
-| Level 3 | 0.928 | 328.7 | 1,267 | 1.557 |
-| Level 1 ÷ level 3 | 6.53 | 6.67 | 5.70 | 5.57 |
-| **RP2350** |  |  |  |  |
-| Level 1 | 7.36 | 3,704 | 9,927 | 11.16 |
-| Level 2 | 1.824 | 589.7 | 2,213 | 2.537 |
-| Level 3 | 1.229 | 441.2 | 1,681 | 1.853 |
-| Level 1 ÷ level 3 | 5.99 | 8.40 | 5.91 | 6.03 |
-
-On the RP2350, levels 1 and 2 run from flash, and where the linker places the code can
-change their speed. This round's level 2 build took 6.6% longer than the fourth round's
-for the same stateless signing, with the same options; at level 3, which runs from SRAM,
-the two rounds agree within 0.4%.
-
-**Table 30. SHRINCS peak stack and heap, bytes: level 3, one core (UXMSS, depth 255)**
+**Table 7. SHRINCS peak stack and heap, bytes: level 3, one core (UXMSS, depth 255)**
 
 | Operation | Pi Zero 2 W stack | Pi Zero 2 W heap | Pi Zero stack | Pi Zero heap | ESP32-P4 stack | ESP32-P4 heap | ESP32-S3 stack | ESP32-S3 heap | RP2350 stack | RP2350 heap |
 |---|---|---|---|---|---|---|---|---|---|---|
@@ -1356,14 +685,15 @@ The heap holds the signature, in a buffer for the largest one (4,619 bytes state
 stateless), and, where the tree is kept, its 8,160 bytes. The stack and heap used to load
 the key beforehand are not counted.
 
-### 3.9 Optimized code: stateless SHRINCS and P-521
+### 4.3 Optimized code: stateless SHRINCS and P-521
 
-Optimized code (section 2.2) changes the signing code for SHRINCS stateless signing on all
-five boards and for P-521 signing on two. Every signature equals the unmodified code's,
-byte for byte [54]. Each board keeps its level-3 safeguards. The changes were not analyzed
-for side channels [55].
+Optimized code changes the signing code for SHRINCS stateless signing on all five boards
+and for P-521 signing on two. Every signature equals the unmodified code's, byte for byte
+[54]. Each board keeps its level-3 safeguards. The changes were not analyzed for side
+channels [55]. [Section 3](#3-optimizations-by-board) gives each board's steps and what
+changed in each; this section gives the full figures and the detail, by kind of change.
 
-**Table 31. SHRINCS stateless signing on five boards: level 3 and optimized code, mean
+**Table 8. SHRINCS stateless signing on five boards: level 3 and optimized code, mean
 seconds**
 
 | Board | Level 3, one core | Optimized, one core | Optimized, all cores | Optimized, with a live progress bar |
@@ -1398,9 +728,9 @@ Each hash is one compression, because its first block, the key's public seed pad
 bytes, is the same for every hash of a key and is computed once. The RP2350's accelerator
 cannot resume from a saved state, so there every hash computes both blocks. Optimized code
 makes signing faster in three ways: fewer hashes, cheaper hashes, and more hashes at the
-same time. Table 32 gives the result per hash on one core.
+same time. Table 9 gives the result per hash on one core.
 
-**Table 32. Signing time per hash on five boards: one core, processor cycles**
+**Table 9. Signing time per hash on five boards: one core, processor cycles**
 
 | Board | Clock | Level 3 | Optimized code |
 |---|---|---|---|
@@ -1526,7 +856,7 @@ times a second [58]. Drawing it takes processor time from signing:
 signatures over P-521 [53]) have optimized P-521 code. On the other boards, level 3 signs
 in 62.0 ms or less.
 
-**Table 33. P-521 with optimized code on the ESP32-S3 (240 MHz) and in the ESP32-P4
+**Table 10. P-521 with optimized code on the ESP32-S3 (240 MHz) and in the ESP32-P4
 prototype (400 MHz), ms**
 
 | Operation | Level 3, one core | Optimized, one core | Optimized, two cores |
@@ -1579,11 +909,11 @@ Level 3 is the fastest library's figure: mbedTLS for signing and wolfSSL for ver
     secret key, and it verifies every signature before returning it. That verification
     takes about 25 ms of the 53 ms on two cores.
 
-### 3.10 The proposal's signatures: every operation
+### 4.4 The proposal's signatures: every operation
 
 Every timed operation of the signatures in the proposal of section 1, on five boards.
 
-**Table 34. The proposal's signatures on five boards: level 3, one core, except the
+**Table 11. The proposal's signatures on five boards: level 3, one core, except the
 optimized-code row**
 
 | Signature | Pi Zero 2 W | Pi Zero | ESP32-P4 | ESP32-S3 | RP2350 |
@@ -1612,26 +942,984 @@ and "tree rebuilt" are as in Table 1d. The P-521 figures time ECDSA, and the sec
 figures Schnorr signatures (BIP340). The hybrid's figures add two measured times; the
 combination itself was not run.
 
-## 4. Footnotes
+## 5. Other schemes and settings
+
+The benchmark timed more than the proposal's signatures, and this section holds the rest:
+the hash-based schemes in Blockstream's Jade code (SLH-DSA-SHA2-128s, SPHINCS+ 2^40,
+SHRINCS-B and SHRINCS-L, and XMSS 2^10), the lattice schemes ML-DSA and FN-DSA, and
+secp256k1, by level and core count, with verification, memory use, the gain from a second
+core, reproducibility across rounds, the cost of safeguards, and a check against Jade's
+own firmware. Some of it concerns the proposal's signatures too: the SPHINCS+ 2^40 rows of
+Tables 13 to 17 are SHRINCS stateless signing with Blockstream's code at each level, the
+starting points of section 3's steps; Table 22 gives stateful SHRINCS by level; and Tables
+20 and 21 compare our boards with other signing devices and other published reports.
+
+### Signing time by scheme and board
+
+Every scheme's signing time at level 3 on one core, rounded to at most three significant
+figures. Full figures and statistics are in sections 4.1 and 4.2 for P-521 and stateful
+SHRINCS, and in sections 5.1, 5.3, and 5.7 for the rest; for devices short on RAM, peak
+stack and heap are in [section 5.4](#54-peak-stack-and-heap).
+
+**Table 12. Signing time per scheme on five boards: level 3, one core**
+
+| Scheme | Pi Zero 2 W | Pi Zero | ESP32-P4 | ESP32-S3 | RP2350 |
+|---|---|---|---|---|---|
+| **Stateless: nothing to keep between signatures** |  |  |  |  |  |
+| SLH-DSA-SHA2-128s | 2.48 s | 5.03 s | 6.20 s | 7.34 s | 9.74 s |
+| SPHINCS+ 2^40 (the SHRINCS draft's stateless path) [3] | 1.93 s | 3.91 s | 4.89 s | 5.79 s | 7.71 s |
+| **Stateful: the device must never lose or reuse its counter** |  |  |  |  |  |
+| SHRINCS draft, 256 signatures, tree in memory | 0.357 ms | 0.751 ms | 0.868 ms | 0.928 ms | 1.23 ms |
+| SHRINCS draft, 256 signatures, tree rebuilt | 135 ms | 270 ms | 316 ms | 329 ms | 441 ms |
+| XMSS 2^10 [13] | 2.16 s | 4.08 s | 7.20 s | 9.54 s | 12.3 s |
+| **Lattice (stateless) [14]** |  |  |  |  |  |
+| ML-DSA-44 | 5.10 ms* | 9.15 ms* | 23.3 ms* | 40.4 ms* | 54.2 ms* |
+| ML-DSA-65 | 8.12 ms* | 14.6 ms* | 36.9 ms* | 66.0 ms* | 82.8 ms* |
+| ML-DSA-87 | 10.3 ms* | 18.6 ms* | 48.3 ms* | 86.9 ms* | 106 ms* |
+| FN-DSA-512 [6] | 22.5 ms | 44.1 ms | 105 ms | 190 ms | 317 ms |
+| FN-DSA-1024 [6] | 48.8 ms | 96.4 ms | 227 ms | 411 ms | 685 ms |
+| **Elliptic curves (not post-quantum)** |  |  |  |  |  |
+| P-521, ECDSA | 7.79 ms | 16.2 ms | 58.7 ms | 107 ms | 62.0 ms |
+| secp256k1, ECDSA | 0.403 ms | 1.14 ms | 2.27 ms | 6.15 ms | 4.73 ms |
+| secp256k1, Schnorr (BIP340) | 0.351 ms | 1.06 ms | 1.99 ms | 5.62 ms | 4.18 ms |
+
+\* Expected value per message: the signing time varies by message, and the figure comes
+from a fit over the measured messages (sections 5.1 and 5.3).
+
+SHRINCS-B and SHRINCS-L, the earlier SHRINCS design that Blockstream timed, appear only in
+the detail tables. Optimized code for SHRINCS stateless signing and P-521 is in Tables 1a
+and 1b, Table 11, and section 4.3.
+
+### 5.1 Hash-based signing and key generation
+
+The SHRINCS-B and SHRINCS-L rows time the earlier SHRINCS design in Blockstream's Jade
+code, not the current draft [3], whose stateful path is in section 4.2.
+
+Means of n=100 runs over inputs 0 to 99 [16]. The SHRINCS-L expected value's ± is the
+fit's standard error, not the spread between messages: at level 3 on one core, single
+messages at swn=140 took 0.11 to 71 s. XMSS 2^10 has no two-core path and was run in the
+one-core build only, so its two-core cells read n/a.
+
+**Table 13. Pi Zero 2 W (Cortex-A53, 1 GHz): hash-based signing and key generation, mean
+seconds, by level and cores**
+
+| Operation | Level 1, one core | Level 1, two cores | Level 2, one core | Level 2, two cores | Level 3, one core | Level 3, two cores |
+|---|---|---|---|---|---|---|
+| **Signing** |  |  |  |  |  |  |
+| SLH-DSA-SHA2-128s | 4.047 | 2.154 | 2.710 | 1.428 | 2.483 | 1.311 |
+| SPHINCS+ 2^40 | 3.150 | 1.671 | 2.121 | 1.112 | 1.934 | 1.020 |
+| SHRINCS-B, stateful | 1.207 | 0.6125 | 0.9535 | 0.4818 | 0.6559 | 0.3346 |
+| SHRINCS-L, stateful, swn=140 (expected) | 17.34 ± 0.0004 | 8.744 ± 0.0003 | 14.44 ± 0.0003 | 7.241 ± 0.0006 | 9.890 ± 0.00004 | 4.992 ± 0.00009 |
+| XMSS 2^10 | 3.770 | n/a | 2.891 | n/a | 2.157 | n/a |
+| **Key generation [17]** |  |  |  |  |  |  |
+| SLH-DSA-SHA2-128s | 0.5320 | 0.2784 | 0.3506 | 0.1905 | 0.3225 | 0.1712 |
+| SPHINCS+ 2^40 | 0.5320 | 0.2785 | 0.3506 | 0.1904 | 0.3228 | 0.1708 |
+| SHRINCS-B | 1.205 | 0.6066 | 0.9393 | 0.4781 | 0.6558 | 0.3343 |
+| SHRINCS-L | 0.1086 | 0.06043 | 0.08669 | 0.04661 | 0.05955 | 0.03371 |
+| XMSS 2^10 | 3.767 | n/a | 2.903 | n/a | 2.154 | n/a |
+
+Means of n=100 runs over inputs 0 to 99 [16] [18]. The SHRINCS-L expected value's ± is the
+fit's standard error, not the spread between messages: at level 3 on one core, single
+messages at swn=140 took 0.22 to 140 s.
+
+**Table 14. Pi Zero (ARM1176, 1 GHz): hash-based signing and key generation, mean seconds,
+by level, one core**
+
+| Operation | Level 1 | Level 2 | Level 3 |
+|---|---|---|---|
+| **Signing** |  |  |  |
+| SLH-DSA-SHA2-128s | 6.546 | 5.79 | 5.030 |
+| SPHINCS+ 2^40 | 5.094 | 4.504 | 3.912 |
+| SHRINCS-B, stateful | 1.881 | 1.759 | 1.271 |
+| SHRINCS-L, stateful, swn=140 (expected) | 27.04 ± 0.003 | 25.44 ± 0.003 | 19.81 ± 0.003 |
+| XMSS 2^10 | 5.924 | 5.547 | 4.081 |
+| **Key generation [17]** |  |  |  |
+| SLH-DSA-SHA2-128s | 0.8514 | 0.7515 | 0.6553 |
+| SPHINCS+ 2^40 | 0.8518 | 0.7513 | 0.6555 |
+| SHRINCS-B | 1.886 | 1.762 | 1.275 |
+| SHRINCS-L | 0.1695 | 0.1596 | 0.1149 |
+| XMSS 2^10 | 5.919 | 5.716 | 4.081 |
+
+Means of n=10 runs over inputs 0 to 9. The SHRINCS-L expected value's ± is the fit's
+standard error, not the spread between messages: at level 3 on one core, single messages
+at swn=140 took 1.7 to 25 s. XMSS 2^10 has no two-core path: its two-core cells time it on
+one core of the two-core build.
+
+**Table 15. ESP32-P4 (400 MHz): hash-based signing and key generation, mean seconds, by
+level and cores**
+
+| Operation | Level 1, one core | Level 1, two cores | Level 2, one core | Level 2, two cores | Level 3, one core | Level 3, two cores |
+|---|---|---|---|---|---|---|
+| **Signing** |  |  |  |  |  |  |
+| SLH-DSA-SHA2-128s | 24.56 | 12.89 | 8.195 | 6.501 | 6.198 | 5.204 |
+| SPHINCS+ 2^40 | 19.02 | 9.946 | 6.424 | 5.107 | 4.886 | 4.174 |
+| SHRINCS-B, stateful | 7.056 | 3.634 | 2.772 | 2.269 | 2.081 | 1.721 |
+| SHRINCS-L, stateful, swn=140 (expected) | 86.45 ± 0.003 | 43.80 ± 0.004 | 40.67 ± 0.002 | 27.67 ± 0.003 | 31.28 ± 0.002 | 22.78 ± 0.005 |
+| XMSS 2^10 | 21.24 | 21.14 | 8.535 | 8.534 | 7.201 | 7.201 |
+| **Key generation** |  |  |  |  |  |  |
+| SLH-DSA-SHA2-128s | 3.215 | 1.692 | 1.057 | 0.8440 | 0.7940 | 0.6601 |
+| SPHINCS+ 2^40 | 3.215 | 1.692 | 1.057 | 0.8441 | 0.7939 | 0.6601 |
+| SHRINCS-B | 7.074 | 3.632 | 2.775 | 2.275 | 2.086 | 1.725 |
+| SHRINCS-L | 0.6445 | 0.3457 | 0.2555 | 0.1962 | 0.1983 | 0.1643 |
+| XMSS 2^10 | 21.23 | 21.12 | 8.530 | 8.529 | 7.197 | 7.199 |
+
+As Table 15. The SHRINCS-L expected value's ± is the fit's standard error, not the spread
+between messages: at level 3 on one core, single messages at swn=140 took 2.4 to 37 s.
+
+**Table 16. ESP32-S3 (240 MHz): hash-based signing and key generation, mean seconds, by
+level and cores**
+
+| Operation | Level 1, one core | Level 1, two cores | Level 2, one core | Level 2, two cores | Level 3, one core | Level 3, two cores |
+|---|---|---|---|---|---|---|
+| **Signing** |  |  |  |  |  |  |
+| SLH-DSA-SHA2-128s | 38.37 | 26.09 | 10.10 | 9.198 | 7.337 | 6.861 |
+| SPHINCS+ 2^40 | 29.68 | 20.13 | 7.926 | 7.359 | 5.794 | 5.320 |
+| SHRINCS-B, stateful | 11.09 | 7.261 | 3.767 | 3.193 | 2.562 | 2.091 |
+| SHRINCS-L, stateful, swn=140 (expected) | 139.1 ± 0.002 | 91.55 ± 0.006 | 60.05 ± 0.002 | 50.34 ± 0.002 | 45.65 ± 0.0005 | 34.85 ± 0.006 |
+| XMSS 2^10 | 33.74 | 33.74 | 12.66 | 12.66 | 9.541 | 9.541 |
+| **Key generation** |  |  |  |  |  |  |
+| SLH-DSA-SHA2-128s | 5.029 | 3.426 | 1.301 | 1.169 | 0.9377 | 0.8835 |
+| SPHINCS+ 2^40 | 5.029 | 3.427 | 1.301 | 1.169 | 0.9377 | 0.8835 |
+| SHRINCS-B | 11.11 | 7.268 | 3.771 | 3.200 | 2.562 | 2.095 |
+| SHRINCS-L | 1.015 | 0.6825 | 0.3562 | 0.3130 | 0.2537 | 0.2098 |
+| XMSS 2^10 | 33.72 | 33.72 | 12.65 | 12.65 | 9.536 | 9.536 |
+
+Means of n=10 runs over inputs 0 to 9 [19] [20]. The SHRINCS-L expected value's ± is the
+fit's standard error, not the spread between messages: at level 3 on one core, single
+messages at swn=140 took 3.5 to 54 s. XMSS 2^10 has no two-core path: its two-core cells
+time it on one core of the two-core build.
+
+**Table 17. RP2350 (Cortex-M33, 150 MHz): hash-based signing and key generation, mean
+seconds, by level and cores**
+
+| Operation | Level 1, one core | Level 1, two cores | Level 2, one core | Level 2, two cores | Level 3, one core | Level 3, two cores |
+|---|---|---|---|---|---|---|
+| **Signing** |  |  |  |  |  |  |
+| SLH-DSA-SHA2-128s | 47.76 | 26.04 | 12.90 | 20.75 | 9.737 | 8.304 |
+| SPHINCS+ 2^40 | 37.09 | 20.10 | 10.26 | 16.28 | 7.708 | 6.615 |
+| SHRINCS-B, stateful | 13.80 | 7.072 | 4.633 | 6.168 | 3.561 | 3.183 |
+| SHRINCS-L, stateful, swn=140 (expected) | 186.2 ± 0.02 | 100.5 ± 0.003 | 86.23 ± 0.002 | 59.07 ± 0.002 | 68.10 ± 0.002 | 48.43 ± 0.002 |
+| XMSS 2^10 | 44.10 | 44.07 | 16.67 | 16.70 | 12.33 | 12.39 |
+| **Key generation** |  |  |  |  |  |  |
+| SLH-DSA-SHA2-128s | 6.229 | 3.415 | 1.635 | 2.688 | 1.242 | 1.061 |
+| SPHINCS+ 2^40 | 6.229 | 3.415 | 1.635 | 2.688 | 1.241 | 1.061 |
+| SHRINCS-B | 13.81 | 7.049 | 4.640 | 6.174 | 3.568 | 3.205 |
+| SHRINCS-L | 1.250 | 0.6977 | 0.4155 | 0.3469 | 0.3220 | 0.2617 |
+| XMSS 2^10 | 44.08 | 44.05 | 16.66 | 16.69 | 12.35 | 12.38 |
+
+Level-1 time divided by level-3 time, one core, from Tables 13 to 17.
+
+**Table 18. Hash-based operations on five boards: level-1 time divided by level-3 time,
+one core**
+
+| Operation | Pi Zero 2 W | Pi Zero | ESP32-P4 | ESP32-S3 | RP2350 |
+|---|---|---|---|---|---|
+| **Signing** |  |  |  |  |  |
+| SLH-DSA-SHA2-128s | 1.63 | 1.30 | 3.96 | 5.23 | 4.90 |
+| SPHINCS+ 2^40 | 1.63 | 1.30 | 3.89 | 5.12 | 4.81 |
+| SHRINCS-B, stateful | 1.84 | 1.48 | 3.39 | 4.33 | 3.88 |
+| SHRINCS-L, stateful, swn=140 (expected) | 1.75 | 1.36 | 2.76 | 3.05 | 2.73 |
+| XMSS 2^10 | 1.75 | 1.45 | 2.95 | 3.54 | 3.58 |
+| **Key generation** |  |  |  |  |  |
+| SLH-DSA-SHA2-128s | 1.65 | 1.30 | 4.05 | 5.36 | 5.02 |
+| SPHINCS+ 2^40 | 1.65 | 1.30 | 4.05 | 5.36 | 5.02 |
+| SHRINCS-B | 1.84 | 1.48 | 3.39 | 4.34 | 3.87 |
+| SHRINCS-L | 1.82 | 1.48 | 3.25 | 4.00 | 3.88 |
+| XMSS 2^10 | 1.75 | 1.45 | 2.95 | 3.54 | 3.57 |
+
+Stateless signing in the earlier SHRINCS design (PORS+FP), expected value per message ±
+its standard error (seconds), from a fit over messages 0 to 9 (n=10) [21] [22]. The ±
+covers the fit only, not the spread between messages: single messages took 0.34 to 1.6
+times the expected value. The larger standard errors of two-core SHRINCS-B (the Pi Zero 2
+W at levels 2 and 3 and the RP2350 at level 2) come from the fit: the few WOTS+C attempts
+at swn=2040 are split between the cores by counter parity, and over these messages the two
+per-core counts vary too little to fix their terms. Fit coefficients:
+[`results/derived/stateless_fit.csv`](derived/stateless_fit.csv).
+
+**Table 19. SHRINCS stateless signing (earlier design) on five boards, expected seconds
+per message, by level and cores**
+
+| Board, cores | SHRINCS-B, level 1 | SHRINCS-B, level 2 | SHRINCS-B, level 3 | SHRINCS-L, level 1 | SHRINCS-L, level 2 | SHRINCS-L, level 3 |
+|---|---|---|---|---|---|---|
+| Pi Zero 2 W, one core | 193.7 ± 0.003 | 152.2 ± 0.007 | 111.0 ± 0.002 | 130.7 ± 0.006 | 104.9 ± 0.01 | 77.52 ± 0.002 |
+| Pi Zero 2 W, two cores | 142.7 ± 0.01 | 112 ± 2 | 83 ± 2 | 110.4 ± 0.006 | 87.78 ± 0.01 | 67.71 ± 0.02 |
+| Pi Zero, one core | 300.0 ± 0.03 | 280.0 ± 0.02 | 209.3 ± 0.07 | 201.1 ± 0.03 | 188.3 ± 0.02 | 145.9 ± 0.06 |
+| ESP32-P4, one core | 1,099 ± 0.02 | 450.4 ± 0.2 | 356.0 ± 0.009 | 699.7 ± 0.02 | 307.1 ± 0.03 | 250.5 ± 0.004 |
+| ESP32-P4, two cores | 803.4 ± 0.04 | 406.6 ± 0.03 | 324.9 ± 0.02 | 598.6 ± 0.09 | 277.6 ± 0.08 | 231.3 ± 0.008 |
+| ESP32-S3, one core | 1,734 ± 0.002 | 625.2 ± 0.002 | 458.3 ± 0.002 | 1,115 ± 0.008 | 441.3 ± 0.009 | 343.8 ± 0.01 |
+| ESP32-S3, two cores | 1,402 ± 0.03 | 575.8 ± 0.001 | 417.9 ± 0.002 | 998.8 ± 0.01 | 419.2 ± 0.009 | 319.4 ± 0.01 |
+| RP2350, one core | 2,179 ± 0.004 | 853.6 ± 0.004 | 639.1 ± 0.02 | 1,437 ± 0.08 | 659.7 ± 0.02 | 485.2 ± 0.03 |
+| RP2350, two cores | n/a | 1,005 ± 5 | 598.3 ± 0.04 | n/a | 583.0 ± 0.02 | 442.4 ± 0.005 |
+
+Level 3 on one core, as Jade's release signs, against published figures for other signing
+devices (seconds). Coinkite timed the COLDCARD on the device [50]. Blockstream timed the
+other devices, each with its own firmware, on the host over USB [23] [24] [25]. Both sets,
+transcribed:
+[`results/published/coinkite_2026-12-08.csv`](published/coinkite_2026-12-08.csv) and
+[`results/published/blockstream_2026-08-19.csv`](published/blockstream_2026-08-19.csv).
+
+**Table 20. Our boards at level 3 against other signing devices: hash-based signing and
+key generation, seconds**
+
+| Operation | Pi Zero 2 W | Pi Zero | ESP32-P4 | ESP32-S3 | RP2350 | COLDCARD [50] | Jade Plus | Trezor Safe 3/5/7 [26] | Ledger Nano gen5/S+ | BitBox02 Nova |
+|---|---|---|---|---|---|---|---|---|---|---|
+| SLH-DSA-SHA2-128s sign | 2.483 | 5.030 | 6.198 | 7.337 | 9.737 | 5.41 | 52.85 | 65.31 | 120.12 | 100.1 |
+| SPHINCS+ 2^40 sign | 1.934 | 3.912 | 4.886 | 5.794 | 7.708 | 4.55 | 43.28 | 53.45 | 94.98 | 78.4 |
+| SHRINCS-B sign | 0.6559 | 1.271 | 2.081 | 2.562 | 3.561 | 0.96 | 21.75 | 25.82 | 41.83 | 30.9 |
+| SHRINCS-L sign, swn=96 | 0.05950 | 0.1146 | 0.1984 | 0.2607 | 0.3290 | 0.12 | 3.31 | 3.01 | 8.04 | 5.5 |
+| SHRINCS-L sign, swn=140 (expected) | 9.890 ± 0.00004 | 19.81 ± 0.003 | 31.28 ± 0.002 | 45.65 ± 0.0005 | 68.10 ± 0.002 | 11.32 [51] | 225.63 | 264.74 | 572.78 | 334.6 |
+| XMSS 2^10 sign | 2.157 | 4.081 | 7.201 | 9.541 | 12.33 | 1.82 | 57.8 | 75.63 | 118.2 | 79.6 |
+| SLH-DSA-SHA2-128s keygen | 0.3225 | 0.6553 | 0.7940 | 0.9377 | 1.242 | 0.63 | 7.06 | 8.64 | 15.82 | 12.7 |
+| SPHINCS+ 2^40 keygen | 0.3228 | 0.6555 | 0.7939 | 0.9377 | 1.241 | 0.64 | 7.06 | 8.64 | 15.82 | 12.7 |
+| SHRINCS-L keygen | 0.05955 | 0.1149 | 0.1983 | 0.2537 | 0.3220 | 0.12 | 1.81 | 2.35 | 6.1 | 3.3 |
+| SHRINCS-B keygen | 0.6558 | 1.275 | 2.086 | 2.562 | 3.568 | 0.97 | 18.87 | 22.8 | 40.18 | 28.8 |
+| XMSS 2^10 keygen | 2.154 | 4.081 | 7.197 | 9.536 | 12.35 | 1.81 | 57.78 | 75.64 | 117.85 | 79.5 |
+
+How long each device takes to sign, for four schemes: our boards, and every device in the
+other published reports we found. The sources used different code and timing methods, so
+the comparison is approximate [27].
+
+**Table 21. Signing time on our boards (level 3, one core) and in other published reports:
+four schemes**
+
+| Device | Chip and clock [28] | SLH-DSA-SHA2-128s | SPHINCS+ 2^40 | ML-DSA-44 | FN-DSA-512 | Source |
+|---|---|---|---|---|---|---|
+| Pi Zero 2 W | Cortex-A53, 1 GHz | 2.5 s | 1.9 s | 5.1 ms | 23 ms | this report |
+| Pi Zero | ARM1176, 1 GHz | 5.0 s | 3.9 s | 9.2 ms | 44 ms | this report |
+| ESP32-P4-Pico, 21Fruits' shrincs-c [59] | ESP32-P4, 400 MHz | – | 4.4 s | – | – | [Delving Bitcoin, topic 3338, post 180](https://delvingbitcoin.org/t/design-for-a-bitcoin-cryptography-upgrade/3338/180), 2026-12-10 |
+| COLDCARD Mk4/Mk5/Q [50] | STM32L4S5 (Cortex-M4F), 120 MHz | 5.4 s | 4.6 s | – | – | [Coldcard/firmware PR #882](https://github.com/Coldcard/firmware/pull/882), 2026-12-08 |
+| ESP32-P4 | ESP32-P4, 400 MHz | 6.2 s | 4.9 s | 23 ms | 100 ms | this report |
+| ESP32-S3 | ESP32-S3, 240 MHz | 7.3 s | 5.8 s | 40 ms | 190 ms | this report |
+| RP2350 | Cortex-M33, 150 MHz | 9.7 s | 7.7 s | 54 ms | 320 ms | this report |
+| Trezor Safe 7, developer experiment with the hash unit [2] | STM32U5G9 (Cortex-M33), 160 MHz | 20 s | – | – | – | [trezor-firmware issue #6835](https://github.com/trezor/trezor-firmware/issues/6835) and [branch notes](https://github.com/trezor/trezor-firmware/blob/cepetr/slh-dsa-hw-sha/branch-notes.md) |
+| Jade Plus | ESP32-S3, 240 MHz | 53 s | 43 s | – | – | [Blockstream, 2026-08-19](https://blog.blockstream.com/hardware-wallets-post-quantum-signatures/) |
+| Trezor Model T [29] | STM32F427 (Cortex-M4F), 180 MHz | 75 s | – | 78 ms | 510 ms | [trezor-firmware PR #4901](https://github.com/trezor/trezor-firmware/pull/4901) and [gist](https://gist.github.com/onvej-sl/3851bdae7ae5aa1f2624ca769737ea2e), 2025-04 |
+| Trezor Safe 3/5/7 | STM32F427, 180 MHz, or STM32U585 or STM32U5G9, 160 MHz | 65 s | 53 s | – | – | [Blockstream, 2026-08-19](https://blog.blockstream.com/hardware-wallets-post-quantum-signatures/) |
+| BitBox02 Nova | ATSAMD51J20A (Cortex-M4F), 120 MHz | 100 s | 78 s | – | – | [Blockstream, 2026-08-19](https://blog.blockstream.com/hardware-wallets-post-quantum-signatures/) |
+| Ledger Nano gen5/S+ | ST33K1M5 secure element, 70 or 75 MHz | 120 s | 95 s | – | – | [Blockstream, 2026-08-19](https://blog.blockstream.com/hardware-wallets-post-quantum-signatures/) |
+| Not named in the post [30] | not stated | – | – | 1,100 ms | 840 ms | [Ledger Donjon, 2026-02-26](https://www.ledger.com/blog-quantum-computing-threat-to-blockchain) |
+| NUCLEO-L4R5ZI | Cortex-M4, 20 MHz | 380 s | – | 370 ms | – | [pqm4](https://github.com/mupq/pqm4/tree/master/results/speed), derived [31] |
+
+- **Our boards:** level 3 (each board's tuned build, [section
+  2.1](#21-processors-and-levels)), one core, timed on the device.
+- **Other reports:** figures as published; their code, run counts, and timing methods
+  differ.
+- **Hash hardware:** on the Jade Plus, Blockstream's SLH-DSA-SHA2-128s and SPHINCS+ 2^40
+  code hashes in portable C, and its SHRINCS and XMSS code hashes through mbedTLS and the
+  ESP32-S3's SHA unit (Table 33); on Blockstream's other three devices the harness hashes
+  in portable C. Of those three devices' chips, only the Trezors' STM32U585 and STM32U5G9
+  (in the Safe 3 rev B, Safe 5, and Safe 7: a HASH unit that shipping firmware restricts
+  to secure, privileged code) and the BitBox02 Nova's SAMD51 (its ICM) have SHA-256
+  hardware; the STM32F427 and the ST33K have none. Coinkite's code hashes through the HASH
+  unit of the COLDCARD's STM32L4S5, and 21Fruits' through the ESP32-P4's SHA unit. No
+  device in any report has Keccak hardware
+  ([`docs/other-devices-hash-hardware.md`](../docs/other-devices-hash-hardware.md)).
+- **A dash:** the source did not measure that scheme.
+
+**Table 22. Stateful SHRINCS with 256 signatures per key (UXMSS, depth 255): ms, by level,
+one core**
+
+| Level | Signing, tree in memory (expected) | Signing, tree rebuilt | Key generation | Verification, 4,619 bytes |
+|---|---|---|---|---|
+| **Pi Zero 2 W** |  |  |  |  |
+| Level 1 | 0.580 | 220.2 | 739.1 | 0.866 |
+| Level 2 | 0.375 | 141.9 | 492.2 | 0.566 |
+| Level 3 | 0.357 | 134.9 | 457.7 | 0.531 |
+| Level 1 ÷ level 3 | 1.63 | 1.63 | 1.61 | 1.63 |
+| **Pi Zero** |  |  |  |  |
+| Level 1 | 0.962 | 356 | 1,210 | 1.418 |
+| Level 2 | 0.837 | 316 | 1,060 | 1.228 |
+| Level 3 | 0.751 | 270 | 931 | 1.076 |
+| Level 1 ÷ level 3 | 1.28 | 1.32 | 1.30 | 1.32 |
+| **ESP32-P4** |  |  |  |  |
+| Level 1 | 3.738 | 1,416 | 4,634 | 5.519 |
+| Level 2 | 1.177 | 431.6 | 1,488 | 1.767 |
+| Level 3 | 0.868 | 316.3 | 1,111 | 1.367 |
+| Level 1 ÷ level 3 | 4.31 | 4.48 | 4.17 | 4.04 |
+| **ESP32-S3** |  |  |  |  |
+| Level 1 | 6.060 | 2,194 | 7,227 | 8.672 |
+| Level 2 | 1.519 | 493.1 | 1,795 | 2.160 |
+| Level 3 | 0.928 | 328.7 | 1,267 | 1.557 |
+| Level 1 ÷ level 3 | 6.53 | 6.67 | 5.70 | 5.57 |
+| **RP2350** |  |  |  |  |
+| Level 1 | 7.36 | 3,704 | 9,927 | 11.16 |
+| Level 2 | 1.824 | 589.7 | 2,213 | 2.537 |
+| Level 3 | 1.229 | 441.2 | 1,681 | 1.853 |
+| Level 1 ÷ level 3 | 5.99 | 8.40 | 5.91 | 6.03 |
+
+On the RP2350, levels 1 and 2 run from flash, and where the linker places the code can
+change their speed. This round's level 2 build took 6.6% longer than the fourth round's
+for the same stateless signing, with the same options; at level 3, which runs from SRAM,
+the two rounds agree within 0.4%.
+
+### 5.2 Verification
+
+Verification by level on the Pi Zero 2 W and Pi Zero, one core (milliseconds): means over
+host-made signatures, n=100 [32]. Lattice verification is in Tables 24a and 24b.
+
+**Table 23a. Pi Zero 2 W (Cortex-A53, 1 GHz) and Pi Zero (ARM1176, 1 GHz): hash-based
+verification, mean ms, by level, one core**
+
+| Operation | Pi Zero 2 W, level 1 | Pi Zero 2 W, level 2 | Pi Zero 2 W, level 3 | Pi Zero, level 1 | Pi Zero, level 2 | Pi Zero, level 3 |
+|---|---|---|---|---|---|---|
+| SLH-DSA-SHA2-128s | 4.10 | 2.734 | 2.493 | 6.68 | 5.92 | 5.10 |
+| SPHINCS+ 2^40 | 2.96 | 1.970 | 1.792 | 4.74 | 4.21 | 3.75 |
+| XMSS 2^10 | 2.017 | 1.555 | 1.158 | 3.191 | 2.931 | 2.196 |
+| SHRINCS-B, stateful | 4.262 | 3.339 | 2.320 | 6.75 | 6.236 | 4.510 |
+| SHRINCS-B, stateless | 8.999 | 7.014 | 4.937 | 14.09 | 13.21 | 9.70 |
+| SHRINCS-L, stateful | 0.166 | 0.131 | 0.092 | 0.276 | 0.263 | 0.199 |
+| SHRINCS-L, stateless | 0.811 | 0.606 | 0.462 | 1.303 | 1.194 | 0.96 |
+
+Verification by level on the microcontrollers, one core [33] (milliseconds): means over
+host-made signatures, n=10.
+
+**Table 23b. ESP32-P4 (400 MHz), ESP32-S3 (240 MHz), and RP2350 (150 MHz): hash-based
+verification, mean ms, by level, one core**
+
+| Operation | ESP32-P4, level 1 | ESP32-P4, level 2 | ESP32-P4, level 3 | ESP32-S3, level 1 | ESP32-S3, level 2 | ESP32-S3, level 3 | RP2350, level 1 | RP2350, level 2 | RP2350, level 3 |
+|---|---|---|---|---|---|---|---|---|---|
+| SLH-DSA-SHA2-128s | 24.5 | 8.30 | 6.35 | 38.6 | 10.5 | 7.58 | 48.2 | 13.5 | 10.04 |
+| SPHINCS+ 2^40 | 17.5 | 5.94 | 4.57 | 27.8 | 7.65 | 5.45 | 34.7 | 9.8 | 7.23 |
+| XMSS 2^10 | 11.36 | 4.63 | 3.850 | 18.37 | 7.020 | 5.112 | 23.80 | 9.29 | 6.65 |
+| SHRINCS-B, stateful | 24.90 | 9.80 | 7.373 | 39.46 | 13.43 | 9.027 | 49.10 | 16.69 | 12.87 |
+| SHRINCS-B, stateless | 52.65 | 20.66 | 15.71 | 83.25 | 28.30 | 19.24 | 104.7 | 36.01 | 26.52 |
+| SHRINCS-L, stateful | 1.03 | 0.44 | 0.337 | 1.874 | 0.752 | 0.452 | 2.25 | 0.85 | 0.537 |
+| SHRINCS-L, stateless | 4.81 | 1.92 | 1.621 | 8.02 | 2.894 | 2.080 | 11.76 | 3.37 | 2.29 |
+
+### 5.3 Lattice schemes
+
+Lattice key generation, signing, and verification at levels 1 and 3, one core
+(milliseconds): means over inputs 0 to 99 (n=100), and ML-DSA signing as the expected
+value per message ± its standard error (the fit's, not the spread between messages, which
+follows the attempt count), with the per-attempt time [34] [35] [6] [36].
+
+**Table 24a. Pi Zero 2 W (Cortex-A53, 1 GHz) and Pi Zero (ARM1176, 1 GHz): lattice keygen,
+signing, and verification, ms, levels 1 and 3, one core**
+
+| Operation | Pi Zero 2 W, level 1 | Pi Zero 2 W, level 3 | Pi Zero, level 1 | Pi Zero, level 3 |
+|---|---|---|---|---|
+| ML-DSA-44 keygen | 1.582 | 1.511 | 2.761 | 2.692 |
+| ML-DSA-44 sign (expected) | 5.24 ± 0.03 | 5.10 ± 0.03 | 8.97 ± 0.04 | 9.15 ± 0.09 |
+| ML-DSA-44 sign, per attempt | 0.835 ± 0.007 | 0.815 ± 0.007 | 1.41 ± 0.01 | 1.49 ± 0.03 |
+| ML-DSA-44 verify | 1.671 | 1.599 | 2.861 | 2.792 |
+| ML-DSA-65 keygen | 2.744 | 2.598 | 4.87 | 4.568 |
+| ML-DSA-65 sign (expected) | 8.37 ± 0.03 | 8.12 ± 0.03 | 14.68 ± 0.1 | 14.59 ± 0.08 |
+| ML-DSA-65 sign, per attempt | 1.095 ± 0.007 | 1.062 ± 0.007 | 1.93 ± 0.02 | 1.91 ± 0.02 |
+| ML-DSA-65 verify | 2.757 | 2.628 | 4.82 | 4.63 |
+| ML-DSA-87 keygen | 4.644 | 4.405 | 8.06 | 7.92 |
+| ML-DSA-87 sign (expected) | 10.86 ± 0.04 | 10.31 ± 0.04 | 19.06 ± 0.07 | 18.64 ± 0.07 |
+| ML-DSA-87 sign, per attempt | 1.64 ± 0.01 | 1.54 ± 0.01 | 2.91 ± 0.02 | 2.84 ± 0.02 |
+| ML-DSA-87 verify | 4.697 | 4.452 | 8.072 | 7.94 |
+| ML-DSA-44, reduced RAM keygen | 1.570 | 1.548 | 2.693 | 2.699 |
+| ML-DSA-44, reduced RAM sign (expected) | 9.63 ± 0.05 | 9.89 ± 0.06 | 16.0 ± 0.1 | 16.8 ± 0.1 |
+| ML-DSA-44, reduced RAM sign, per attempt | 2.07 ± 0.02 | 2.12 ± 0.02 | 3.48 ± 0.03 | 3.63 ± 0.03 |
+| ML-DSA-44, reduced RAM verify | 1.648 | 1.628 | 2.786 | 2.806 |
+| ML-DSA-65, reduced RAM keygen | 2.714 | 2.675 | 4.605 | 4.576 |
+| ML-DSA-65, reduced RAM sign (expected) | 17.47 ± 0.06 | 17.15 ± 0.06 | 29.2 ± 0.1 | 29.3 ± 0.2 |
+| ML-DSA-65, reduced RAM sign, per attempt | 3.23 ± 0.01 | 3.17 ± 0.01 | 5.35 ± 0.03 | 5.37 ± 0.04 |
+| ML-DSA-65, reduced RAM verify | 2.711 | 2.687 | 4.585 | 4.595 |
+| ML-DSA-87, reduced RAM keygen | 4.599 | 4.511 | 7.97 | 7.764 |
+| ML-DSA-87, reduced RAM sign (expected) | 22.16 ± 0.08 | 21.73 ± 0.08 | 37.2 ± 0.2 | 36.9 ± 0.2 |
+| ML-DSA-87, reduced RAM sign, per attempt | 5.46 ± 0.02 | 5.35 ± 0.02 | 9.17 ± 0.05 | 9.10 ± 0.05 |
+| ML-DSA-87, reduced RAM verify | 4.612 | 4.555 | 7.93 | 7.79 |
+| FN-DSA-512 keygen | 45 | 44 | 76 | 75 |
+| FN-DSA-512 sign | 22.98 | 22.53 | 44.2 | 44.1 |
+| FN-DSA-512 verify | 0.394 | 0.338 | 0.74 | 0.712 |
+| FN-DSA-1024 keygen | 192 | 189 | 320 | 320 |
+| FN-DSA-1024 sign | 49.71 | 48.76 | 96.3 | 96.4 |
+| FN-DSA-1024 verify | 0.775 | 0.648 | 1.405 | 1.388 |
+
+**Table 24b. ESP32-P4 (400 MHz), ESP32-S3 (240 MHz), and RP2350 (150 MHz): lattice keygen,
+signing, and verification, ms, levels 1 and 3, one core**
+
+| Operation | ESP32-P4, level 1 | ESP32-P4, level 3 | ESP32-S3, level 1 | ESP32-S3, level 3 | RP2350, level 1 | RP2350, level 3 |
+|---|---|---|---|---|---|---|
+| ML-DSA-44 keygen | 7.553 | 7.30 | 14.77 | 14.01 | 17.63 | 16.85 |
+| ML-DSA-44 sign (expected) | 23.8 ± 0.1 | 23.3 ± 0.1 | 40.8 ± 0.1 | 40.4 ± 0.1 | 53.6 ± 0.2 | 54.2 ± 0.2 |
+| ML-DSA-44 sign, per attempt | 3.75 ± 0.03 | 3.67 ± 0.03 | 6.25 ± 0.04 | 6.27 ± 0.04 | 8.38 ± 0.07 | 8.48 ± 0.07 |
+| ML-DSA-44 verify | 7.791 | 7.610 | 14.77 | 14.24 | 18.00 | 17.27 |
+| ML-DSA-65 keygen | 13.03 | 12.60 | 25.20 | 24.58 | 29.89 | 28.36 |
+| ML-DSA-65 sign (expected) | 37.7 ± 0.1 | 36.9 ± 0.1 | 63.2 ± 0.2 | 66.0 ± 0.2 | 83.9 ± 0.3 | 82.8 ± 0.3 |
+| ML-DSA-65 sign, per attempt | 4.85 ± 0.03 | 4.72 ± 0.03 | 7.76 ± 0.04 | 8.34 ± 0.04 | 10.64 ± 0.07 | 10.60 ± 0.07 |
+| ML-DSA-65 verify | 12.98 | 12.68 | 24.38 | 24.12 | 29.71 | 28.51 |
+| ML-DSA-87 keygen | 22.18 | 21.38 | 42.52 | 41.71 | 50.51 | 47.90 |
+| ML-DSA-87 sign (expected) | 49.4 ± 0.2 | 48.3 ± 0.2 | 84.7 ± 0.2 | 86.9 ± 0.2 | 109.1 ± 0.4 | 105.8 ± 0.4 |
+| ML-DSA-87 sign, per attempt | 7.24 ± 0.05 | 7.05 ± 0.05 | 11.72 ± 0.07 | 12.40 ± 0.07 | 15.7 ± 0.1 | 15.2 ± 0.1 |
+| ML-DSA-87 verify | 22.11 | 21.37 | 41.51 | 40.80 | 50.16 | 47.99 |
+| ML-DSA-44, reduced RAM keygen | 7.598 | 7.55 | 14.59 | 14.14 | 17.47 | 17.42 |
+| ML-DSA-44, reduced RAM sign (expected) | 45.4 ± 0.2 | 45.2 ± 0.2 | 80.6 ± 0.3 | 80.1 ± 0.3 | 99.3 ± 0.5 | 102.0 ± 0.5 |
+| ML-DSA-44, reduced RAM sign, per attempt | 9.84 ± 0.07 | 9.77 ± 0.07 | 17.48 ± 0.1 | 17.4 ± 0.1 | 21.4 ± 0.1 | 21.9 ± 0.2 |
+| ML-DSA-44, reduced RAM verify | 7.822 | 7.838 | 14.68 | 14.16 | 17.82 | 17.79 |
+| ML-DSA-65, reduced RAM keygen | 13.15 | 13.06 | 24.93 | 24.59 | 29.44 | 29.31 |
+| ML-DSA-65, reduced RAM sign (expected) | 83.5 ± 0.3 | 83.0 ± 0.3 | 148.4 ± 0.4 | 147.1 ± 0.4 | 181.7 ± 0.6 | 182.4 ± 0.6 |
+| ML-DSA-65, reduced RAM sign, per attempt | 15.51 ± 0.06 | 15.41 ± 0.06 | 27.69 ± 0.09 | 27.50 ± 0.09 | 33.7 ± 0.1 | 33.7 ± 0.1 |
+| ML-DSA-65, reduced RAM verify | 13.10 | 13.07 | 24.17 | 23.69 | 29.37 | 29.25 |
+| ML-DSA-87, reduced RAM keygen | 22.41 | 22.26 | 42.20 | 41.67 | 49.60 | 49.78 |
+| ML-DSA-87, reduced RAM sign (expected) | 106.4 ± 0.4 | 105.8 ± 0.4 | 190.4 ± 0.5 | 189.0 ± 0.5 | 230.8 ± 0.8 | 230.1 ± 0.8 |
+| ML-DSA-87, reduced RAM sign, per attempt | 26.3 ± 0.1 | 26.2 ± 0.1 | 47.3 ± 0.2 | 47.0 ± 0.2 | 57.0 ± 0.2 | 56.8 ± 0.2 |
+| ML-DSA-87, reduced RAM verify | 22.35 | 22.28 | 41.22 | 40.55 | 49.05 | 49.34 |
+| FN-DSA-512 keygen | 160 | 156 | 350 | 340 | 470 | 450 |
+| FN-DSA-512 sign | 104.6 | 104.7 | 191.0 | 190.3 | 313.6 | 317.4 |
+| FN-DSA-512 verify | 1.481 | 1.486 | 3.250 | 2.821 | 4.753 | 4.627 |
+| FN-DSA-1024 keygen | 670 | 660 | 1,460 | 1,420 | 1,930 | 1,860 |
+| FN-DSA-1024 sign | 226.4 | 226.7 | 412.3 | 411.3 | 678.3 | 685.2 |
+| FN-DSA-1024 verify | 2.921 | 2.922 | 5.867 | 5.477 | 9.10 | 8.95 |
+
+FN-DSA key generation over seeds 0 to 99, one core (milliseconds): n=100 [37].
+
+**Table 25. FN-DSA key generation on five boards: milliseconds over seeds 0 to 99, levels
+1 and 3, one core**
+
+| Board, level | FN-DSA-512 mean | FN-DSA-512 median | FN-DSA-512 minimum | FN-DSA-512 maximum | FN-DSA-1024 mean | FN-DSA-1024 median | FN-DSA-1024 minimum | FN-DSA-1024 maximum |
+|---|---|---|---|---|---|---|---|---|
+| Pi Zero 2 W, level 1 | 45 | 39.97 | 33.67 | 93.27 | 192 | 173.7 | 113.1 | 470.0 |
+| Pi Zero 2 W, level 3 | 44 | 39.08 | 33.79 | 86.02 | 189 | 169.6 | 114.3 | 456.9 |
+| Pi Zero, level 1 | 76 | 67.46 | 55.93 | 156.8 | 320 | 294.9 | 187.1 | 793.0 |
+| Pi Zero, level 3 | 75 | 67.69 | 56.15 | 150.8 | 320 | 292.0 | 188.9 | 796.5 |
+| ESP32-P4, level 1 | 160 | 142.2 | 118.0 | 339.4 | 670 | 607.2 | 388.8 | 1,659 |
+| ESP32-P4, level 3 | 156 | 138.8 | 115.5 | 327.7 | 660 | 592.3 | 379.8 | 1,618 |
+| ESP32-S3, level 1 | 350 | 307.3 | 255.7 | 722.8 | 1,460 | 1,319 | 836.6 | 3,600 |
+| ESP32-S3, level 3 | 340 | 300.0 | 249.2 | 703.6 | 1,420 | 1,283 | 811.7 | 3,496 |
+| RP2350, level 1 | 470 | 415.8 | 343.2 | 1,003 | 1,930 | 1,754 | 1,104 | 4,816 |
+| RP2350, level 3 | 450 | 401.0 | 331.1 | 947.0 | 1,860 | 1,694 | 1,065 | 4,628 |
+
+Reduced RAM against default, ML-DSA signing at level 3, one core: the reduced-RAM
+configuration's peak stack (Tables 28a and 28b) and expected signing time (Tables 24a and
+24b) divided by the default configuration's.
+
+**Table 26a. Pi Zero 2 W (Cortex-A53, 1 GHz) and Pi Zero (ARM1176, 1 GHz): ML-DSA reduced
+RAM over default, ratios of stack and time, level 3, one core**
+
+| Parameter set | Pi Zero 2 W, peak stack | Pi Zero 2 W, expected signing time | Pi Zero, peak stack | Pi Zero, expected signing time |
+|---|---|---|---|---|
+| ML-DSA-44 | 0.290 | 1.94 | 0.290 | 1.84 |
+| ML-DSA-65 | 0.253 | 2.11 | 0.252 | 2.01 |
+| ML-DSA-87 | 0.202 | 2.11 | 0.202 | 1.98 |
+
+**Table 26b. ESP32-P4 (400 MHz), ESP32-S3 (240 MHz), and RP2350 (150 MHz): ML-DSA reduced
+RAM over default, ratios of stack and time, level 3, one core**
+
+| Parameter set | ESP32-P4, peak stack | ESP32-P4, expected signing time | ESP32-S3, peak stack | ESP32-S3, expected signing time | RP2350, peak stack | RP2350, expected signing time |
+|---|---|---|---|---|---|---|
+| ML-DSA-44 | 0.292 | 1.94 | 0.298 | 1.99 | 0.291 | 1.88 |
+| ML-DSA-65 | 0.249 | 2.25 | 0.254 | 2.23 | 0.249 | 2.20 |
+| ML-DSA-87 | 0.203 | 2.19 | 0.206 | 2.17 | 0.202 | 2.17 |
+
+Lattice level-1 time divided by level-3 time, one core, from Tables 24a and 24b [38].
+
+**Table 27. Lattice operations on five boards: level-1 time divided by level-3 time, one
+core**
+
+| Operation | Pi Zero 2 W | Pi Zero | ESP32-P4 | ESP32-S3 | RP2350 |
+|---|---|---|---|---|---|
+| ML-DSA-44 keygen | 1.05 | 1.03 | 1.03 | 1.05 | 1.05 |
+| ML-DSA-44 sign (expected) | 1.03 | 0.981 | 1.02 | 1.01 | 0.990 |
+| ML-DSA-44 verify | 1.04 | 1.02 | 1.02 | 1.04 | 1.04 |
+| ML-DSA-65 keygen | 1.06 | 1.07 | 1.03 | 1.03 | 1.05 |
+| ML-DSA-65 sign (expected) | 1.03 | 1.01 | 1.02 | 0.958 | 1.01 |
+| ML-DSA-65 verify | 1.05 | 1.04 | 1.02 | 1.01 | 1.04 |
+| ML-DSA-87 keygen | 1.05 | 1.02 | 1.04 | 1.02 | 1.05 |
+| ML-DSA-87 sign (expected) | 1.05 | 1.02 | 1.02 | 0.975 | 1.03 |
+| ML-DSA-87 verify | 1.06 | 1.02 | 1.03 | 1.02 | 1.05 |
+| ML-DSA-44, reduced RAM keygen | 1.01 | 0.998 | 1.01 | 1.03 | 1.00 |
+| ML-DSA-44, reduced RAM sign (expected) | 0.974 | 0.954 | 1.01 | 1.01 | 0.973 |
+| ML-DSA-44, reduced RAM verify | 1.01 | 0.993 | 0.998 | 1.04 | 1.00 |
+| ML-DSA-65, reduced RAM keygen | 1.01 | 1.01 | 1.01 | 1.01 | 1.00 |
+| ML-DSA-65, reduced RAM sign (expected) | 1.02 | 0.997 | 1.01 | 1.01 | 0.996 |
+| ML-DSA-65, reduced RAM verify | 1.01 | 0.998 | 1.00 | 1.02 | 1.00 |
+| ML-DSA-87, reduced RAM keygen | 1.02 | 1.03 | 1.01 | 1.01 | 0.996 |
+| ML-DSA-87, reduced RAM sign (expected) | 1.02 | 1.01 | 1.01 | 1.01 | 1.00 |
+| ML-DSA-87, reduced RAM verify | 1.01 | 1.02 | 1.00 | 1.02 | 0.994 |
+| FN-DSA-512 keygen | 1.02 | 1.01 | 1.03 | 1.03 | 1.04 |
+| FN-DSA-512 sign | 1.02 | 1.00 | 0.999 | 1.00 | 0.988 |
+| FN-DSA-512 verify | 1.17 | 1.04 | 0.997 | 1.15 | 1.03 |
+| FN-DSA-1024 keygen | 1.02 | 1.00 | 1.03 | 1.03 | 1.04 |
+| FN-DSA-1024 sign | 1.02 | 0.999 | 0.998 | 1.00 | 0.990 |
+| FN-DSA-1024 verify | 1.20 | 1.01 | 1.00 | 1.07 | 1.02 |
+
+### 5.4 Peak stack and heap
+
+Peak stack and heap per operation at level 3, one core unless stated (bytes) [39] [40].
+The Pi boards' memory builds ran on one core only, so their tables have no two-core rows.
+
+**Table 28a. Pi Zero 2 W (Cortex-A53, 1 GHz) and Pi Zero (ARM1176, 1 GHz): peak stack and
+heap, bytes, level 3, one core**
+
+| Operation | Pi Zero 2 W stack | Pi Zero 2 W heap | Pi Zero stack | Pi Zero heap |
+|---|---|---|---|---|
+| **Hash-based** |  |  |  |  |
+| SLH-DSA-SHA2-128s keygen | 4,739 | 8,208 | 4,707 | 8,208 |
+| SLH-DSA-SHA2-128s sign | 5,523 | 7,856 | 5,475 | 7,856 |
+| SLH-DSA-SHA2-128s verify | 4,099 | 7,856 | 4,075 | 7,856 |
+| SPHINCS+ 2^40 keygen | 4,739 | 8,208 | 4,707 | 8,208 |
+| SPHINCS+ 2^40 sign | 5,523 | 5,776 | 5,475 | 5,776 |
+| SPHINCS+ 2^40 verify | 4,099 | 5,776 | 4,075 | 5,776 |
+| SHRINCS-B keygen | 1,707 | 2,288 | 1,695 | 2,288 |
+| SHRINCS-B sign, stateful | 2,515 | 324 | 2,507 | 324 |
+| SHRINCS-B verify, stateful | 2,523 | 324 | 2,551 | 324 |
+| SHRINCS-B sign, stateless | 7,539 | 2,568 | 7,675 | 2,568 |
+| SHRINCS-B verify, stateless | 3,347 | 2,568 | 3,315 | 2,568 |
+| SHRINCS-L keygen | 2,291 | 3,056 | 2,251 | 3,056 |
+| SHRINCS-L sign, stateful, swn=140 | 2,819 | 1,092 | 2,763 | 1,092 |
+| SHRINCS-L verify, stateful | 3,027 | 1,092 | 2,995 | 1,092 |
+| SHRINCS-L sign, stateless | 8,259 | 4,104 | 8,419 | 4,104 |
+| SHRINCS-L verify, stateless | 3,971 | 4,104 | 3,947 | 4,104 |
+| XMSS 2^10 keygen | 2,883 | 108 | 2,811 | 108 |
+| XMSS 2^10 sign | 2,819 | 1,424 | 2,747 | 1,424 |
+| XMSS 2^10 verify | 2,499 | 2,184 | 2,419 | 2,184 |
+| **Lattice** |  |  |  |  |
+| ML-DSA-44 keygen | 32,203 | 3,872 | 32,219 | 3,872 |
+| ML-DSA-44 sign | 50,651 | 6,292 | 50,643 | 6,292 |
+| ML-DSA-44 verify | 30,259 | 3,732 | 30,243 | 3,732 |
+| ML-DSA-65 keygen | 49,611 | 5,984 | 49,627 | 5,984 |
+| ML-DSA-65 sign | 74,499 | 9,293 | 74,395 | 9,293 |
+| ML-DSA-65 verify | 45,667 | 5,261 | 45,659 | 5,261 |
+| ML-DSA-87 keygen | 80,315 | 7,488 | 80,331 | 7,488 |
+| ML-DSA-87 sign | 113,459 | 12,115 | 113,347 | 12,115 |
+| ML-DSA-87 verify | 74,627 | 7,219 | 74,611 | 7,219 |
+| ML-DSA-44, reduced RAM keygen | 14,155 | 3,872 | 14,139 | 3,872 |
+| ML-DSA-44, reduced RAM sign | 14,675 | 6,292 | 14,691 | 6,292 |
+| ML-DSA-44, reduced RAM verify | 11,475 | 3,732 | 11,483 | 3,732 |
+| ML-DSA-65, reduced RAM keygen | 17,731 | 5,984 | 17,707 | 5,984 |
+| ML-DSA-65, reduced RAM sign | 18,867 | 9,293 | 18,771 | 9,293 |
+| ML-DSA-65, reduced RAM verify | 12,563 | 5,261 | 12,555 | 5,261 |
+| ML-DSA-87, reduced RAM keygen | 21,339 | 7,488 | 21,323 | 7,488 |
+| ML-DSA-87, reduced RAM sign | 22,955 | 12,115 | 22,851 | 12,115 |
+| ML-DSA-87, reduced RAM verify | 14,883 | 7,219 | 14,891 | 7,219 |
+| FN-DSA-512 keygen | 13,119 | 2,242 | 12,763 | 2,242 |
+| FN-DSA-512 sign | 33,479 | 2,908 | 32,763 | 2,908 |
+| FN-DSA-512 verify | 5,423 | 1,563 | 5,435 | 1,563 |
+| FN-DSA-1024 keygen | 24,399 | 4,162 | 24,035 | 4,162 |
+| FN-DSA-1024 sign | 63,815 | 5,442 | 63,091 | 5,442 |
+| FN-DSA-1024 verify | 5,423 | 3,073 | 5,435 | 3,073 |
+
+**Table 28b. ESP32-P4 (400 MHz), ESP32-S3 (240 MHz), and RP2350 (150 MHz): peak stack and
+heap, bytes, level 3, one core unless stated**
+
+| Operation | ESP32-P4 stack | ESP32-P4 heap | ESP32-S3 stack | ESP32-S3 heap | RP2350 stack | RP2350 heap |
+|---|---|---|---|---|---|---|
+| **Hash-based** |  |  |  |  |  |  |
+| SLH-DSA-SHA2-128s keygen | 4,120 | 8,728 | 4,580 | 8,724 | 3,984 | 8,216 |
+| SLH-DSA-SHA2-128s sign | 4,408 | 7,960 | 4,964 | 7,956 | 4,224 | 7,864 |
+| SLH-DSA-SHA2-128s verify | 4,152 | 8,056 | 4,980 | 8,052 | 4,032 | 7,864 |
+| SPHINCS+ 2^40 keygen | 4,120 | 8,728 | 4,580 | 8,724 | 3,984 | 8,216 |
+| SPHINCS+ 2^40 sign | 4,408 | 5,912 | 4,964 | 5,908 | 4,224 | 5,784 |
+| SPHINCS+ 2^40 verify | 4,048 | 5,912 | 4,740 | 5,908 | 4,096 | 5,784 |
+| SHRINCS-B keygen | 1,608 | 2,328 | 2,036 | 2,324 | 1,800 | 2,296 |
+| SHRINCS-B sign, stateful | 2,008 | 360 | 2,372 | 356 | 1,872 | 336 |
+| SHRINCS-B verify, stateful | 2,280 | 360 | 2,596 | 356 | 2,176 | 336 |
+| SHRINCS-B sign, stateless | 10,664 | 2,808 | 11,076 | 2,804 | 10,296 | 2,576 |
+| SHRINCS-B sign, stateless, two cores | 10,664 | 7,264 | 11,084 | 7,260 | 10,296 | 9,152 |
+| SHRINCS-B verify, stateless | 3,120 | 2,712 | 3,460 | 2,708 | 3,048 | 2,576 |
+| SHRINCS-L keygen | 2,376 | 3,096 | 2,804 | 3,092 | 2,232 | 3,064 |
+| SHRINCS-L sign, stateful, swn=140 | 3,060 | 1,176 | 3,492 | 1,172 | 2,784 | 1,104 |
+| SHRINCS-L verify, stateful | 3,088 | 1,272 | 3,380 | 1,268 | 2,992 | 1,104 |
+| SHRINCS-L sign, stateless | 10,664 | 4,472 | 11,076 | 4,468 | 10,296 | 4,112 |
+| SHRINCS-L sign, stateless, two cores | 10,664 | 8,928 | 11,084 | 8,924 | 10,296 | 10,688 |
+| SHRINCS-L verify, stateless | 3,936 | 4,376 | 4,244 | 4,372 | 3,864 | 4,112 |
+| XMSS 2^10 keygen | 2,344 | 136 | 2,676 | 132 | 2,224 | 128 |
+| XMSS 2^10 sign | 2,264 | 1,468 | 2,644 | 1,464 | 2,144 | 1,440 |
+| XMSS 2^10 verify | 1,960 | 2,244 | 2,148 | 2,240 | 1,800 | 2,216 |
+| **Lattice** |  |  |  |  |  |  |
+| ML-DSA-44 keygen | 32,408 | 3,992 | 32,916 | 3,988 | 32,384 | 3,880 |
+| ML-DSA-44 sign | 50,728 | 6,368 | 51,252 | 6,364 | 50,720 | 6,320 |
+| ML-DSA-44 verify | 30,344 | 3,804 | 30,916 | 3,800 | 30,344 | 3,752 |
+| ML-DSA-65 keygen | 51,080 | 6,168 | 51,476 | 6,164 | 50,904 | 5,992 |
+| ML-DSA-65 sign | 75,976 | 9,440 | 76,324 | 9,436 | 75,808 | 9,320 |
+| ML-DSA-65 verify | 46,872 | 5,340 | 47,460 | 5,336 | 46,840 | 5,280 |
+| ML-DSA-87 keygen | 80,696 | 7,704 | 81,092 | 7,700 | 80,536 | 7,496 |
+| ML-DSA-87 sign | 113,560 | 12,704 | 113,956 | 12,700 | 113,448 | 12,144 |
+| ML-DSA-87 verify | 74,824 | 7,580 | 75,300 | 7,576 | 74,696 | 7,240 |
+| ML-DSA-44, reduced RAM keygen | 13,608 | 3,992 | 14,132 | 3,988 | 13,632 | 3,880 |
+| ML-DSA-44, reduced RAM sign | 14,808 | 6,368 | 15,268 | 6,364 | 14,752 | 6,320 |
+| ML-DSA-44, reduced RAM verify | 11,560 | 3,804 | 12,164 | 3,800 | 11,576 | 3,752 |
+| ML-DSA-65, reduced RAM keygen | 16,760 | 6,168 | 17,204 | 6,164 | 16,664 | 5,992 |
+| ML-DSA-65, reduced RAM sign | 18,936 | 9,440 | 19,396 | 9,436 | 18,864 | 9,320 |
+| ML-DSA-65, reduced RAM verify | 12,616 | 5,340 | 13,108 | 5,336 | 12,528 | 5,280 |
+| ML-DSA-87, reduced RAM keygen | 20,856 | 7,704 | 21,284 | 7,700 | 20,760 | 7,496 |
+| ML-DSA-87, reduced RAM sign | 23,032 | 12,704 | 23,492 | 12,700 | 22,952 | 12,144 |
+| ML-DSA-87, reduced RAM verify | 14,952 | 7,580 | 15,428 | 7,576 | 14,848 | 7,240 |
+| FN-DSA-512 keygen | 12,472 | 2,328 | 13,108 | 2,324 | 12,432 | 2,256 |
+| FN-DSA-512 sign | 32,568 | 3,040 | 33,156 | 3,036 | 32,448 | 2,952 |
+| FN-DSA-512 verify | 5,204 | 1,628 | 5,684 | 1,624 | 5,168 | 1,592 |
+| FN-DSA-1024 keygen | 23,736 | 4,376 | 24,372 | 4,372 | 23,696 | 4,176 |
+| FN-DSA-1024 sign | 62,872 | 5,600 | 63,460 | 5,596 | 62,744 | 5,480 |
+| FN-DSA-1024 verify | 5,204 | 3,164 | 5,684 | 3,160 | 5,272 | 3,096 |
+
+Largest peak over all levels and core counts, with where it occurred (bytes; L: level, c:
+cores).
+
+**Table 29a. Pi Zero 2 W (Cortex-A53, 1 GHz) and Pi Zero (ARM1176, 1 GHz): largest peak
+stack and heap, bytes, any level**
+
+| Operation | Pi Zero 2 W stack (where) | Pi Zero 2 W heap (where) | Pi Zero stack (where) | Pi Zero heap (where) |
+|---|---|---|---|---|
+| **Hash-based** |  |  |  |  |
+| SLH-DSA-SHA2-128s keygen | 4,739 (L3) | 8,208 (L1) | 4,707 (L3) | 8,208 (L1) |
+| SLH-DSA-SHA2-128s sign | 5,523 (L3) | 7,856 (L1) | 5,475 (L3) | 7,856 (L1) |
+| SLH-DSA-SHA2-128s verify | 4,479 (L1) | 7,856 (L1) | 4,455 (L1) | 7,856 (L1) |
+| SPHINCS+ 2^40 keygen | 4,739 (L3) | 8,208 (L1) | 4,707 (L3) | 8,208 (L1) |
+| SPHINCS+ 2^40 sign | 5,523 (L3) | 5,776 (L1) | 5,475 (L3) | 5,776 (L1) |
+| SPHINCS+ 2^40 verify | 4,479 (L1) | 5,776 (L1) | 4,455 (L1) | 5,776 (L1) |
+| SHRINCS-B keygen | 2,171 (L2) | 2,288 (L1) | 2,163 (L2) | 2,288 (L1) |
+| SHRINCS-B sign, stateful | 2,619 (L2) | 324 (L1) | 2,611 (L2) | 324 (L1) |
+| SHRINCS-B verify, stateful | 3,163 (L2) | 324 (L1) | 3,147 (L2) | 324 (L1) |
+| SHRINCS-B sign, stateless | 10,171 (L2) | 2,568 (L1) | 10,147 (L2) | 2,568 (L1) |
+| SHRINCS-B verify, stateless | 4,043 (L2) | 2,568 (L1) | 4,027 (L2) | 2,568 (L1) |
+| SHRINCS-L keygen | 2,939 (L2) | 3,056 (L1) | 2,939 (L2) | 3,056 (L1) |
+| SHRINCS-L sign, stateful, swn=140 | 3,739 (L2) | 1,092 (L1) | 3,739 (L2) | 1,092 (L1) |
+| SHRINCS-L verify, stateful | 3,979 (L2) | 1,092 (L1) | 3,971 (L2) | 1,092 (L1) |
+| SHRINCS-L sign, stateless | 11,243 (L2) | 4,104 (L1) | 11,235 (L2) | 4,104 (L1) |
+| SHRINCS-L verify, stateless | 4,859 (L2) | 4,104 (L1) | 4,851 (L2) | 4,104 (L1) |
+| XMSS 2^10 keygen | 2,883 (L3) | 108 (L1) | 2,811 (L3) | 108 (L1) |
+| XMSS 2^10 sign | 2,819 (L3) | 1,424 (L1) | 2,747 (L3) | 1,424 (L1) |
+| XMSS 2^10 verify | 2,499 (L3) | 2,184 (L1) | 2,419 (L3) | 2,184 (L1) |
+| **Lattice** |  |  |  |  |
+| ML-DSA-44 keygen | 32,323 (L1) | 3,872 (L1) | 32,323 (L1) | 3,872 (L1) |
+| ML-DSA-44 sign | 51,107 (L1) | 6,292 (L1) | 50,707 (L1) | 6,292 (L1) |
+| ML-DSA-44 verify | 30,347 (L1) | 3,732 (L1) | 30,307 (L1) | 3,732 (L1) |
+| ML-DSA-65 keygen | 50,827 (L1) | 5,984 (L1) | 50,835 (L1) | 5,984 (L1) |
+| ML-DSA-65 sign | 76,555 (L1) | 9,293 (L1) | 76,515 (L1) | 9,293 (L1) |
+| ML-DSA-65 verify | 46,819 (L1) | 5,261 (L1) | 46,795 (L1) | 5,261 (L1) |
+| ML-DSA-87 keygen | 80,451 (L1) | 7,488 (L1) | 80,451 (L1) | 7,488 (L1) |
+| ML-DSA-87 sign | 113,459 (L3) | 12,115 (L1) | 113,403 (L1) | 12,115 (L1) |
+| ML-DSA-87 verify | 74,667 (L1) | 7,219 (L1) | 74,635 (L1) | 7,219 (L1) |
+| ML-DSA-44, reduced RAM keygen | 14,155 (L3) | 3,872 (L1) | 14,139 (L3) | 3,872 (L1) |
+| ML-DSA-44, reduced RAM sign | 14,987 (L1) | 6,292 (L1) | 14,691 (L3) | 6,292 (L1) |
+| ML-DSA-44, reduced RAM verify | 11,499 (L1) | 3,732 (L1) | 11,491 (L1) | 3,732 (L1) |
+| ML-DSA-65, reduced RAM keygen | 17,731 (L3) | 5,984 (L1) | 17,707 (L3) | 5,984 (L1) |
+| ML-DSA-65, reduced RAM sign | 18,867 (L3) | 9,293 (L1) | 18,771 (L3) | 9,293 (L1) |
+| ML-DSA-65, reduced RAM verify | 12,563 (L3) | 5,261 (L1) | 12,555 (L3) | 5,261 (L1) |
+| ML-DSA-87, reduced RAM keygen | 21,339 (L3) | 7,488 (L1) | 21,323 (L3) | 7,488 (L1) |
+| ML-DSA-87, reduced RAM sign | 22,955 (L3) | 12,115 (L1) | 22,851 (L1) | 12,115 (L1) |
+| ML-DSA-87, reduced RAM verify | 14,883 (L3) | 7,219 (L1) | 14,891 (L3) | 7,219 (L1) |
+| FN-DSA-512 keygen | 13,119 (L3) | 2,242 (L1) | 12,763 (L3) | 2,242 (L1) |
+| FN-DSA-512 sign | 33,479 (L3) | 2,908 (L1) | 32,763 (L3) | 2,908 (L1) |
+| FN-DSA-512 verify | 5,423 (L3) | 1,563 (L1) | 5,435 (L3) | 1,563 (L1) |
+| FN-DSA-1024 keygen | 24,399 (L3) | 4,162 (L1) | 24,035 (L3) | 4,162 (L1) |
+| FN-DSA-1024 sign | 63,815 (L3) | 5,442 (L1) | 63,091 (L3) | 5,442 (L1) |
+| FN-DSA-1024 verify | 5,423 (L3) | 3,073 (L1) | 5,435 (L3) | 3,073 (L1) |
+
+**Table 29b. ESP32-P4 (400 MHz), ESP32-S3 (240 MHz), and RP2350 (150 MHz): largest peak
+stack and heap, bytes, any level or core count**
+
+| Operation | ESP32-P4 stack (where) | ESP32-P4 heap (where) | ESP32-S3 stack (where) | ESP32-S3 heap (where) | RP2350 stack (where) | RP2350 heap (where) |
+|---|---|---|---|---|---|---|
+| **Hash-based** |  |  |  |  |  |  |
+| SLH-DSA-SHA2-128s keygen | 5,148 (L1, 2c) | 11,136 (L1, 2c) | 5,728 (L1, 2c) | 11,136 (L1, 2c) | 5,200 (L1, 2c) | 14,792 (L1, 2c) |
+| SLH-DSA-SHA2-128s sign | 5,356 (L1, 2c) | 11,392 (L1, 2c) | 5,936 (L1, 2c) | 11,392 (L1, 2c) | 5,304 (L1, 2c) | 14,440 (L1, 2c) |
+| SLH-DSA-SHA2-128s verify | 4,540 (L1, 1c) | 8,056 (L2, 1c) | 5,424 (L1, 2c) | 8,056 (L2, 1c) | 4,416 (L1, 1c) | 7,864 (L1, 1c) |
+| SPHINCS+ 2^40 keygen | 5,148 (L1, 2c) | 11,136 (L1, 2c) | 5,728 (L1, 2c) | 11,136 (L1, 2c) | 5,200 (L1, 2c) | 14,792 (L1, 2c) |
+| SPHINCS+ 2^40 sign | 5,356 (L1, 2c) | 9,344 (L1, 2c) | 5,936 (L1, 2c) | 9,344 (L1, 2c) | 5,304 (L1, 2c) | 12,360 (L1, 2c) |
+| SPHINCS+ 2^40 verify | 4,540 (L1, 1c) | 5,912 (L1, 1c) | 5,408 (L1, 1c) | 5,912 (L1, 1c) | 4,488 (L1, 1c) | 5,784 (L1, 1c) |
+| SHRINCS-B keygen | 2,284 (L1, 2c) | 4,736 (L1, 2c) | 2,896 (L1, 2c) | 4,736 (L1, 2c) | 2,312 (L1, 2c) | 8,872 (L1, 2c) |
+| SHRINCS-B sign, stateful | 2,620 (L1, 2c) | 4,816 (L1, 2c) | 3,200 (L1, 2c) | 4,816 (L1, 2c) | 2,616 (L1, 2c) | 6,912 (L1, 2c) |
+| SHRINCS-B verify, stateful | 2,780 (L1, 1c) | 360 (L1, 1c) | 3,232 (L1, 1c) | 360 (L1, 1c) | 2,560 (L1, 1c) | 336 (L1, 1c) |
+| SHRINCS-B sign, stateless (one and two cores) | 10,664 (L3, 1c) | 7,264 (L2, 2c) | 11,084 (L3, 2c) | 7,264 (L2, 2c) | 10,296 (L3, 1c) | 9,152 (L1, 2c) |
+| SHRINCS-B verify, stateless | 3,628 (L1, 1c) | 2,712 (L1, 1c) | 4,096 (L1, 1c) | 2,712 (L1, 1c) | 3,432 (L1, 1c) | 2,576 (L1, 1c) |
+| SHRINCS-L keygen | 3,052 (L1, 2c) | 5,600 (L1, 2c) | 3,664 (L1, 2c) | 5,600 (L1, 2c) | 3,080 (L1, 2c) | 9,640 (L1, 2c) |
+| SHRINCS-L sign, stateful, swn=140 | 3,388 (L1, 2c) | 5,632 (L1, 2c) | 3,968 (L1, 2c) | 5,632 (L1, 2c) | 3,384 (L1, 2c) | 9,728 (L1, 2c) |
+| SHRINCS-L verify, stateful | 3,480 (L1, 1c) | 1,272 (L2, 1c) | 3,888 (L1, 1c) | 1,272 (L2, 1c) | 3,376 (L1, 1c) | 1,104 (L1, 1c) |
+| SHRINCS-L sign, stateless (one and two cores) | 10,664 (L3, 1c) | 8,928 (L2, 2c) | 11,084 (L3, 2c) | 8,928 (L2, 2c) | 10,296 (L3, 1c) | 10,688 (L1, 2c) |
+| SHRINCS-L verify, stateless | 4,460 (L1, 1c) | 4,376 (L1, 1c) | 4,928 (L1, 1c) | 4,376 (L1, 1c) | 4,248 (L1, 2c) | 4,112 (L1, 1c) |
+| XMSS 2^10 keygen | 2,812 (L1, 1c) | 136 (L1, 1c) | 3,264 (L1, 1c) | 136 (L1, 1c) | 2,680 (L1, 1c) | 128 (L1, 1c) |
+| XMSS 2^10 sign | 2,732 (L1, 1c) | 1,468 (L1, 1c) | 3,232 (L1, 1c) | 1,468 (L1, 1c) | 2,600 (L1, 1c) | 1,440 (L1, 1c) |
+| XMSS 2^10 verify | 2,428 (L1, 1c) | 2,244 (L1, 1c) | 2,944 (L1, 1c) | 2,244 (L1, 1c) | 2,336 (L1, 1c) | 2,216 (L1, 1c) |
+| **Lattice** |  |  |  |  |  |  |
+| ML-DSA-44 keygen | 32,508 (L1, 1c) | 3,992 (L1, 1c) | 32,928 (L1, 1c) | 3,992 (L1, 1c) | 32,424 (L1, 1c) | 3,880 (L1, 1c) |
+| ML-DSA-44 sign | 50,892 (L1, 1c) | 6,368 (L1, 1c) | 51,296 (L1, 1c) | 6,368 (L1, 1c) | 50,800 (L1, 1c) | 6,320 (L1, 1c) |
+| ML-DSA-44 verify | 30,492 (L1, 1c) | 3,804 (L1, 1c) | 30,916 (L3, 1c) | 3,804 (L1, 1c) | 30,376 (L1, 1c) | 3,752 (L1, 1c) |
+| ML-DSA-65 keygen | 51,080 (L3, 1c) | 6,168 (L1, 1c) | 51,476 (L3, 1c) | 6,168 (L1, 1c) | 50,920 (L1, 1c) | 5,992 (L1, 1c) |
+| ML-DSA-65 sign | 75,980 (L1, 1c) | 9,440 (L1, 1c) | 76,336 (L1, 1c) | 9,440 (L1, 1c) | 75,856 (L1, 1c) | 9,320 (L1, 1c) |
+| ML-DSA-65 verify | 47,004 (L1, 1c) | 5,340 (L1, 1c) | 47,460 (L3, 1c) | 5,340 (L1, 1c) | 46,864 (L1, 1c) | 5,280 (L1, 1c) |
+| ML-DSA-87 keygen | 80,696 (L3, 1c) | 7,704 (L1, 1c) | 81,092 (L3, 1c) | 7,704 (L1, 1c) | 80,544 (L1, 1c) | 7,496 (L1, 1c) |
+| ML-DSA-87 sign | 113,596 (L1, 1c) | 12,704 (L1, 1c) | 113,956 (L3, 1c) | 12,704 (L1, 1c) | 113,488 (L1, 1c) | 12,144 (L1, 1c) |
+| ML-DSA-87 verify | 74,844 (L1, 1c) | 7,580 (L1, 1c) | 75,300 (L3, 1c) | 7,580 (L1, 1c) | 74,704 (L1, 1c) | 7,240 (L1, 1c) |
+| ML-DSA-44, reduced RAM keygen | 13,676 (L1, 1c) | 3,992 (L1, 1c) | 14,132 (L3, 1c) | 3,992 (L1, 1c) | 13,632 (L3, 1c) | 3,880 (L1, 1c) |
+| ML-DSA-44, reduced RAM sign | 14,808 (L3, 1c) | 6,368 (L1, 1c) | 15,268 (L3, 1c) | 6,368 (L1, 1c) | 14,752 (L3, 1c) | 6,320 (L1, 1c) |
+| ML-DSA-44, reduced RAM verify | 11,660 (L1, 1c) | 3,804 (L1, 1c) | 12,164 (L3, 1c) | 3,804 (L1, 1c) | 11,576 (L3, 1c) | 3,752 (L1, 1c) |
+| ML-DSA-65, reduced RAM keygen | 16,764 (L1, 1c) | 6,168 (L1, 1c) | 17,204 (L3, 1c) | 6,168 (L1, 1c) | 16,664 (L3, 1c) | 5,992 (L1, 1c) |
+| ML-DSA-65, reduced RAM sign | 18,936 (L3, 1c) | 9,440 (L1, 1c) | 19,396 (L3, 1c) | 9,440 (L1, 1c) | 18,864 (L3, 1c) | 9,320 (L1, 1c) |
+| ML-DSA-65, reduced RAM verify | 12,700 (L1, 1c) | 5,340 (L1, 1c) | 13,184 (L1, 1c) | 5,340 (L1, 1c) | 12,608 (L1, 1c) | 5,280 (L1, 1c) |
+| ML-DSA-87, reduced RAM keygen | 20,860 (L1, 1c) | 7,704 (L1, 1c) | 21,284 (L3, 1c) | 7,704 (L1, 1c) | 20,760 (L1, 1c) | 7,496 (L1, 1c) |
+| ML-DSA-87, reduced RAM sign | 23,032 (L3, 1c) | 12,704 (L1, 1c) | 23,492 (L3, 1c) | 12,704 (L1, 1c) | 22,952 (L3, 1c) | 12,144 (L1, 1c) |
+| ML-DSA-87, reduced RAM verify | 15,020 (L1, 1c) | 7,580 (L1, 1c) | 15,504 (L1, 1c) | 7,580 (L1, 1c) | 14,928 (L1, 1c) | 7,240 (L1, 1c) |
+| FN-DSA-512 keygen | 12,472 (L3, 1c) | 2,328 (L1, 1c) | 13,200 (L1, 1c) | 2,328 (L1, 1c) | 12,496 (L1, 1c) | 2,256 (L1, 1c) |
+| FN-DSA-512 sign | 32,668 (L1, 1c) | 3,040 (L1, 1c) | 33,312 (L1, 1c) | 3,040 (L1, 1c) | 32,536 (L1, 1c) | 2,952 (L1, 1c) |
+| FN-DSA-512 verify | 5,240 (L1, 1c) | 1,628 (L1, 1c) | 5,776 (L1, 1c) | 1,628 (L1, 1c) | 5,208 (L1, 1c) | 1,592 (L1, 1c) |
+| FN-DSA-1024 keygen | 23,736 (L3, 1c) | 4,376 (L1, 1c) | 24,464 (L1, 1c) | 4,376 (L1, 1c) | 23,760 (L1, 1c) | 4,176 (L1, 1c) |
+| FN-DSA-1024 sign | 62,972 (L1, 1c) | 5,600 (L1, 1c) | 63,616 (L1, 1c) | 5,600 (L1, 1c) | 62,832 (L1, 1c) | 5,480 (L1, 1c) |
+| FN-DSA-1024 verify | 5,240 (L1, 1c) | 3,164 (L1, 1c) | 5,776 (L1, 1c) | 3,164 (L1, 1c) | 5,312 (L1, 1c) | 3,096 (L1, 1c) |
+
+### 5.5 Two cores against one
+
+One-core time divided by two-core time on the boards with a second core (the Pi Zero 2 W
+and the microcontrollers), from Tables 13, 15, 16, 17, and 19. XMSS 2^10 has no two-core
+path: on the ESP32 boards and the RP2350 its row compares two builds of the same code, and
+the Pi Zero 2 W ran it on one core only.
+
+**Table 30a. Pi Zero 2 W (Cortex-A53, 1 GHz): one-core time over two-core time, by level**
+
+| Operation | Pi Zero 2 W, level 1 | Pi Zero 2 W, level 2 | Pi Zero 2 W, level 3 |
+|---|---|---|---|
+| **Signing** |  |  |  |
+| SLH-DSA-SHA2-128s | 1.88 | 1.90 | 1.89 |
+| SPHINCS+ 2^40 | 1.89 | 1.91 | 1.90 |
+| SHRINCS-B, stateful | 1.97 | 1.98 | 1.96 |
+| SHRINCS-L, stateful, swn=140 (expected) | 1.98 | 1.99 | 1.98 |
+| XMSS 2^10 | n/a | n/a | n/a |
+| **Key generation** |  |  |  |
+| SLH-DSA-SHA2-128s | 1.91 | 1.84 | 1.88 |
+| SPHINCS+ 2^40 | 1.91 | 1.84 | 1.89 |
+| SHRINCS-B | 1.99 | 1.96 | 1.96 |
+| SHRINCS-L | 1.80 | 1.86 | 1.77 |
+| XMSS 2^10 | n/a | n/a | n/a |
+| **Signing, stateless** |  |  |  |
+| SHRINCS-B, stateless (expected) | 1.36 | 1.36 | 1.35 |
+| SHRINCS-L, stateless (expected) | 1.18 | 1.19 | 1.14 |
+
+**Table 30b. ESP32-P4 (400 MHz), ESP32-S3 (240 MHz), and RP2350 (150 MHz): one-core time
+over two-core time, by level**
+
+| Operation | ESP32-P4, level 1 | ESP32-P4, level 2 | ESP32-P4, level 3 | ESP32-S3, level 1 | ESP32-S3, level 2 | ESP32-S3, level 3 | RP2350, level 1 | RP2350, level 2 | RP2350, level 3 |
+|---|---|---|---|---|---|---|---|---|---|
+| **Signing** |  |  |  |  |  |  |  |  |  |
+| SLH-DSA-SHA2-128s | 1.91 | 1.26 | 1.19 | 1.47 | 1.10 | 1.07 | 1.83 | 0.622 | 1.17 |
+| SPHINCS+ 2^40 | 1.91 | 1.26 | 1.17 | 1.47 | 1.08 | 1.09 | 1.85 | 0.630 | 1.17 |
+| SHRINCS-B, stateful | 1.94 | 1.22 | 1.21 | 1.53 | 1.18 | 1.23 | 1.95 | 0.751 | 1.12 |
+| SHRINCS-L, stateful, swn=140 (expected) | 1.97 | 1.47 | 1.37 | 1.52 | 1.19 | 1.31 | 1.85 | 1.46 | 1.41 |
+| XMSS 2^10 | 1.00 | 1.00 | 1.00 | 1.00 | 1.00 | 1.00 | 1.00 | 0.998 | 0.996 |
+| **Key generation** |  |  |  |  |  |  |  |  |  |
+| SLH-DSA-SHA2-128s | 1.90 | 1.25 | 1.20 | 1.47 | 1.11 | 1.06 | 1.82 | 0.608 | 1.17 |
+| SPHINCS+ 2^40 | 1.90 | 1.25 | 1.20 | 1.47 | 1.11 | 1.06 | 1.82 | 0.608 | 1.17 |
+| SHRINCS-B | 1.95 | 1.22 | 1.21 | 1.53 | 1.18 | 1.22 | 1.96 | 0.751 | 1.11 |
+| SHRINCS-L | 1.86 | 1.30 | 1.21 | 1.49 | 1.14 | 1.21 | 1.79 | 1.20 | 1.23 |
+| XMSS 2^10 | 1.01 | 1.00 | 1.00 | 1.00 | 1.00 | 1.00 | 1.00 | 0.998 | 0.997 |
+| **Signing, stateless** |  |  |  |  |  |  |  |  |  |
+| SHRINCS-B, stateless (expected) | 1.37 | 1.11 | 1.10 | 1.24 | 1.09 | 1.10 | n/a | 0.850 | 1.07 |
+| SHRINCS-L, stateless (expected) | 1.17 | 1.11 | 1.08 | 1.12 | 1.05 | 1.08 | n/a | 1.13 | 1.10 |
+
+### 5.6 Reproducibility, cost of safeguards, and Jade firmware calibration
+
+Tables 31a to 31c compare the second round's means with the first round's for the same
+operations (the rounds: [How the runs were done](#how-the-runs-were-done) on the methods
+page); the differences measure how well the runs repeat and correct nothing. Tables 32a,
+32b, and 33 come from the first round only.
+
+Pi Zero: second-round mean against first-round mean for the same operation, level, and
+runs (percent change) [41] [42] [43].
+
+**Table 31a. Pi Zero (ARM1176, 1 GHz): second round against first round, percent change of
+the mean, by level**
+
+| Operation | Level 1 | Level 2 | Level 3 |
+|---|---|---|---|
+| SLH-DSA-SHA2-128s sign | -0.01% | +1.00% | +0.02% |
+| SPHINCS+ 2^40 sign | +0.03% | +0.72% | +0.07% |
+| SHRINCS-B sign | -0.24% | -0.44% | -0.84% |
+| SHRINCS-L sign, swn=96 | -0.31% | -0.25% | +0.38% |
+| SHRINCS-L sign, swn=140 | -0.08% | -2.61% | -0.78% |
+| XMSS 2^10 sign | -0.02% | +3.62% | -1.46% |
+| SLH-DSA-SHA2-128s keygen | -0.28% | +0.78% | +0.01% |
+| SPHINCS+ 2^40 keygen | -0.07% | +0.69% | +0.08% |
+| SHRINCS-L keygen | -0.20% | -0.06% | +0.78% |
+| SHRINCS-B keygen | -0.17% | -0.54% | -0.76% |
+| XMSS 2^10 keygen | -0.04% | +6.80% | -1.43% |
+| SHRINCS-B self-test | -0.17% | -0.75% | -0.49% |
+| SHRINCS-L self-test | +0.12% | -2.62% | -0.71% |
+| XMSS 2^10 self-test | +0.06% | +3.26% | -1.29% |
+
+Largest absolute change per column:
+
+- Level 1: 0.31% (SHRINCS-L sign, swn=96)
+- Level 2: 6.80% (XMSS 2^10 keygen)
+- Level 3: 1.46% (XMSS 2^10 sign)
+
+Every compared output equals the first round's.
+
+The Pi Zero's level-2 build runs at a speed that depends on the process, as a layout
+diagnostic showed: XMSS 2^10 key generation took 5.417 to 5.615 s of CPU time in 6
+processes of the same level-2 binary (3.7% apart). The first round's level-2 and level-3
+binaries, run again in 6 processes each, signed XMSS 2^10 within 0.02% and less than 0.01%
+of their first-round mean CPU times. The second round's level-3 binary signed XMSS 2^10 in
+4.0562 to 4.0576 s of CPU time in 6 processes, -1.4% against the first round's 4.1140 s,
+so that difference belongs to the new binary. The SDK image randomizes the address-space
+layout, and a 100-run job is one process, so its standard deviation leaves this component
+out; most of the level-2 differences above are attributed to it. The cause inside the
+layout (cache or TLB conflicts, for example) was not investigated.
+
+ESP32-P4, as Table 31a, per level and core count (percent change) [44].
+
+**Table 31b. ESP32-P4 (400 MHz): second round against first round, percent change of the
+mean, by level and cores**
+
+| Operation | Level 1, one core | Level 1, two cores | Level 2, one core | Level 2, two cores | Level 3, one core | Level 3, two cores |
+|---|---|---|---|---|---|---|
+| SLH-DSA-SHA2-128s sign | -0.12% | -0.11% | -0.13% | -0.05% | -0.17% | +0.21% |
+| SPHINCS+ 2^40 sign | -0.12% | -0.11% | -0.14% | -0.06% | -0.15% | +0.27% |
+| SHRINCS-B sign | -0.12% | +2.25% | -0.50% | +2.33% | +0.36% | +0.15% |
+| SHRINCS-L sign, swn=96 | -0.00% | -0.01% | -1.45% | +0.59% | -2.22% | +0.54% |
+| SHRINCS-L sign, swn=140 | +0.00% | +0.72% | -0.02% | +1.04% | -0.05% | +0.08% |
+| XMSS 2^10 sign | +0.80% | +0.35% | -0.26% | -0.28% | +0.06% | +0.03% |
+| SLH-DSA-SHA2-128s keygen | -0.12% | -0.09% | -0.27% | -0.03% | -0.25% | +0.16% |
+| SPHINCS+ 2^40 keygen | -0.12% | -0.09% | -0.18% | -0.03% | -0.22% | +0.15% |
+| SHRINCS-L keygen | +0.72% | +0.04% | +0.04% | +2.70% | +0.74% | +0.47% |
+| SHRINCS-B keygen | -0.05% | +2.28% | -0.49% | +2.36% | +0.55% | +0.17% |
+| XMSS 2^10 keygen | +0.29% | -0.34% | -0.27% | -0.41% | +0.07% | +0.06% |
+| SHRINCS-B self-test | -0.05% | +2.27% | -0.47% | +2.32% | +0.42% | +0.23% |
+| SHRINCS-L self-test | +0.01% | +2.14% | -0.00% | +2.14% | +0.01% | -0.02% |
+| XMSS 2^10 self-test | +0.46% | +0.03% | -0.26% | -0.27% | +0.05% | +0.03% |
+
+Largest absolute change per column:
+
+- Level 1, one core: 0.80% (XMSS 2^10 sign)
+- Level 1, two cores: 2.28% (SHRINCS-B keygen)
+- Level 2, one core: 1.45% (SHRINCS-L sign, swn=96)
+- Level 2, two cores: 2.70% (SHRINCS-L keygen)
+- Level 3, one core: 2.22% (SHRINCS-L sign, swn=96)
+- Level 3, two cores: 0.54% (SHRINCS-L sign, swn=96)
+
+Every compared output equals the first round's.
+
+ESP32-S3, as Table 31b (percent change).
+
+**Table 31c. ESP32-S3 (240 MHz): second round against first round, percent change of the
+mean, by level and cores**
+
+| Operation | Level 1, one core | Level 1, two cores | Level 2, one core | Level 2, two cores | Level 3, one core | Level 3, two cores |
+|---|---|---|---|---|---|---|
+| SLH-DSA-SHA2-128s sign | +0.00% | +0.00% | +0.00% | +0.00% | +0.00% | -0.00% |
+| SPHINCS+ 2^40 sign | +0.00% | +0.00% | +0.00% | +0.00% | +0.00% | -0.00% |
+| SHRINCS-B sign | -0.01% | -0.00% | +0.03% | -0.00% | +0.12% | -0.10% |
+| SHRINCS-L sign, swn=96 | +0.30% | -0.01% | -0.77% | -0.01% | +1.55% | -0.11% |
+| SHRINCS-L sign, swn=140 | -0.00% | -0.02% | +0.01% | +0.00% | +0.01% | -0.14% |
+| XMSS 2^10 sign | +0.00% | +0.00% | +0.00% | +0.00% | -0.00% | -0.00% |
+| SLH-DSA-SHA2-128s keygen | +0.00% | -0.00% | +0.00% | +0.00% | +0.00% | -0.00% |
+| SPHINCS+ 2^40 keygen | +0.00% | -0.00% | +0.00% | +0.00% | +0.00% | +0.00% |
+| SHRINCS-L keygen | +0.00% | +0.00% | +0.00% | +0.00% | +0.00% | -0.10% |
+| SHRINCS-B keygen | +0.00% | -0.00% | +0.00% | +0.00% | +0.00% | -0.10% |
+| XMSS 2^10 keygen | +0.00% | +0.00% | +0.00% | -0.00% | +0.00% | +0.00% |
+| SHRINCS-B self-test | -0.09% | -0.01% | +0.16% | +0.00% | +0.25% | -0.10% |
+| SHRINCS-L self-test | +0.00% | +0.00% | +0.01% | -0.00% | -0.02% | -0.01% |
+| XMSS 2^10 self-test | +0.00% | -0.00% | +0.00% | +0.00% | +0.00% | +0.00% |
+
+Largest absolute change per column:
+
+- Level 1, one core: 0.30% (SHRINCS-L sign, swn=96)
+- Level 1, two cores: 0.02% (SHRINCS-L sign, swn=140)
+- Level 2, one core: 0.77% (SHRINCS-L sign, swn=96)
+- Level 2, two cores: 0.01% (SHRINCS-L sign, swn=96)
+- Level 3, one core: 1.55% (SHRINCS-L sign, swn=96)
+- Level 3, two cores: 0.14% (SHRINCS-L sign, swn=140)
+
+Every compared output equals the first round's.
+
+Cost of safeguards, Pi Zero level 3, first round: means of n=100 runs (seconds), and in
+the last two columns the percent change from adding the stack protector (static builds)
+and from moving to PIE with dynamic linking [45].
+
+**Table 32a. Pi Zero (ARM1176, 1 GHz): cost of safeguards at level 3, mean seconds and
+percent change, first round**
+
+| Operation | Static, no stack protector (s) | Static, stack protector (s) | PIE, stack protector, SDK defaults (s) | Stack protector, static builds | PIE and dynamic linking |
+|---|---|---|---|---|---|
+| SLH-DSA-SHA2-128s sign | 4.929 | 4.968 | 5.029 | +0.8% | +1.2% |
+| SPHINCS+ 2^40 sign | 3.825 | 3.855 | 3.909 | +0.8% | +1.4% |
+| SHRINCS-B sign | 1.272 | 1.271 | 1.282 | -0.1% | +0.9% |
+| SHRINCS-L sign, swn=140 (expected) | 20.41 | 20.91 | 19.97 | +2.4% | -4.5% |
+| XMSS 2^10 sign | 3.978 | 4.376 | 4.142 | +10.0% | -5.3% |
+| SLH-DSA-SHA2-128s keygen | 0.6431 | 0.6490 | 0.6553 | +0.9% | +1.0% |
+| SPHINCS+ 2^40 keygen | 0.6432 | 0.6480 | 0.6550 | +0.7% | +1.1% |
+| SHRINCS-L keygen | 0.1153 | 0.1144 | 0.1140 | -0.8% | -0.3% |
+| SHRINCS-B keygen | 1.276 | 1.274 | 1.284 | -0.2% | +0.8% |
+| XMSS 2^10 keygen | 3.977 | 4.373 | 4.140 | +10.0% | -5.3% |
+
+Cost of the ESP32 compiler stack protector (`-fstack-protector-strong`) at level 3, first
+round (percent change against ESP-IDF's defaults) [46] [47].
+
+**Table 32b. ESP32-P4 and ESP32-S3: cost of the compiler stack protector at level 3,
+percent change, first round**
+
+| Operation | ESP32-P4, one core | ESP32-P4, two cores | ESP32-S3, one core | ESP32-S3, two cores |
+|---|---|---|---|---|
+| SLH-DSA-SHA2-128s sign | +0.0% | +0.7% | +0.7% | +0.9% |
+| SPHINCS+ 2^40 sign | +0.1% | +0.8% | +0.9% | +0.9% |
+| SHRINCS-B sign | +1.4% | +0.6% | +1.5% | +1.7% |
+| SHRINCS-L sign, swn=140 (expected) | -3.7% | -0.7% | +0.0% | -0.4% |
+| XMSS 2^10 sign | +1.5% | +5.5% | +3.7% | +3.7% |
+
+Jade firmware calibration, first round: Blockstream's unmodified Jade firmware on our
+ESP32-S3 board, timed on the host over USB as Blockstream timed it, against Blockstream's
+published Jade Plus figures (seconds) [25].
+
+**Table 33. Jade firmware on our ESP32-S3 board (240 MHz) against Blockstream's Jade Plus
+figures, seconds**
+
+| Operation | Jade firmware, our ESP32-S3 board (s) | n | Jade Plus, Blockstream's published figure (s) | Ours divided by published |
+|---|---|---|---|---|
+| SLH-DSA-SHA2-128s sign | 48.99 | 10 | 52.85 | 0.927 |
+| SPHINCS+ 2^40 sign | 37.96 | 10 | 43.28 | 0.877 |
+| SHRINCS-B sign | 16.19 | 10 | 21.75 | 0.745 |
+| XMSS 2^10 sign | 47.60 | 10 | 57.8 | 0.824 |
+| SLH-DSA-SHA2-128s keygen | 6.581 | 10 | 7.06 | 0.932 |
+| SPHINCS+ 2^40 keygen | 6.576 | 10 | 7.06 | 0.931 |
+| SHRINCS-B keygen | 15.33 | 10 | 18.87 | 0.812 |
+| XMSS 2^10 keygen | 47.56 | 10 | 57.78 | 0.823 |
+
+### 5.7 secp256k1
+
+secp256k1 is the curve Bitcoin uses today. Timed on one core, as means of n=100 runs over
+inputs 0 to 99, in milliseconds; level 3 is the fastest build tried for each operation
+[48].
+
+**Table 34. secp256k1 (libsecp256k1) on five boards: mean ms, level 3, one core**
+
+| Operation | Pi Zero 2 W | Pi Zero | ESP32-P4 | ESP32-S3 | RP2350 |
+|---|---|---|---|---|---|
+| Key generation | 0.338 | 0.977 | 1.921 | 5.518 | 4.064 |
+| ECDSA signing | 0.403 | 1.137 | 2.270 | 6.149 | 4.733 |
+| Schnorr signing (BIP340) | 0.351 | 1.057 | 1.990 | 5.622 | 4.181 |
+| ECDSA verification | 0.703 | 1.902 | 4.360 | 12.46 | 6.942 |
+| Schnorr verification (BIP340) | 0.709 | 1.92 | 4.412 | 12.55 | 7.00 |
+
+On the Pi Zero, no tuned build of libsecp256k1 was faster than the level-1 build, so its
+secp256k1 figures are the level-1 ones.
+
+**Table 35. P-521 against secp256k1, ECDSA signing: mean ms, one core**
+
+| Board | secp256k1, mbedTLS, level 1 | P-521, mbedTLS, level 1 | Ratio | secp256k1, fastest | P-521, fastest | Ratio |
+|---|---|---|---|---|---|---|
+| Pi Zero 2 W | 15.91 | 47.24 | 2.97 | 0.403 | 7.786 | 19.3 |
+| Pi Zero | 27.38 | 74.5 | 2.72 | 1.137 | 16.18 | 14.2 |
+| ESP32-P4 | 64.77 | 169.7 | 2.62 | 2.270 | 58.74 | 25.9 |
+| ESP32-S3 | 114.1 | 276.7 | 2.42 | 6.149 | 106.9 | 17.4 |
+| RP2350 | 207.0 | 508.0 | 2.45 | 4.733 | 61.98 | 13.1 |
+
+In the same library, P-521 signing takes 2.4 to 3.0 times as long as secp256k1. The gap
+between each curve's fastest code is wider because libsecp256k1 is tuned for its one
+curve.
+
+## 6. Footnotes
 
 - [1] Tables 1b and 1c: SPHINCS+ 2^40 signing times, to three significant figures. They
   leave out the few hash calls that a whole SHRINCS signature adds [3]. Hashing hardware
   in Table 1b: the SHA-256 units of the ESP32-P4, ESP32-S3, RP2350, and the COLDCARD's
   STM32L4S5, the Pi Zero's GPU, and the Pi Zero 2 W's vector instructions (NEON), as its
   chip has no SHA-256 hardware. In Table 1c, Blockstream's code hashes in portable C on
-  every wallet, the Jade Plus included (Table 11's notes). Our boards: optimized code in
-  the setup each board would ship with [58], from Table 31; chips and clocks in section
-  2.1. With Blockstream's code as published (level 3, one core), they are in section 3.1
-  and Table 10. Blockstream's wallets: its published averages of 100 executions, timed on
-  the host over each wallet's USB interface, which includes data transfer and any display
+  every device, the Jade Plus included (Table 21's notes). Our boards: optimized code in
+  the setup each board would ship with [58], from Table 8; chips and clocks in section
+  2.1. With Blockstream's code as published (level 3, one core), they are in section 5.1
+  and Table 20. Blockstream's tests: its published averages of 100 executions, timed on
+  the host over each device's USB interface, which includes data transfer and any display
   work during the operation (`results/published/blockstream_2026-08-19.csv`). The
   COLDCARD: Coinkite's published figure, timed on the device [50]. The chips and clocks of
-  Blockstream's wallets come from vendor and certification documents, not from the post:
-  Jade Plus, ESP32-S3, 240 MHz; Trezor Safe 3/5/7, STM32F427, 180 MHz, or STM32U585 or
-  STM32U5G9, 160 MHz; Ledger Nano gen5/S+, ST33K1M5 secure element, 70 or 75 MHz; BitBox02
-  Nova, ATSAMD51J20A (Cortex-M4F), 120 MHz (Jade Plus: Jade's build configuration;
-  Blockstream's Trezor signing figures are labeled Trezor Safe 3/5/7, and it does not say
-  which model or hardware revision it timed; `docs/other-devices-hash-hardware.md`).
+  the devices in Blockstream's tests come from vendor and certification documents, not
+  from the post: Jade Plus, ESP32-S3, 240 MHz; Trezor Safe 3/5/7, STM32F427, 180 MHz, or
+  STM32U585 or STM32U5G9, 160 MHz; Ledger Nano gen5/S+, ST33K1M5 secure element, 70 or 75
+  MHz; BitBox02 Nova, ATSAMD51J20A (Cortex-M4F), 120 MHz (Jade Plus: Jade's build
+  configuration; Blockstream's Trezor signing figures are labeled Trezor Safe 3/5/7, and
+  it does not say which model or hardware revision it timed;
+  `docs/other-devices-hash-hardware.md`).
 - [2] A Trezor developer wrote in trezor/trezor-firmware issue #6835 (2026-04-29) that
   branch `cepetr/slh-dsa-hw-sha` reduced SLH-DSA-128 signing time to 20 seconds; the
   branch notes record "Signed in 19.657 s" for the vendored SPHINCS+ SHA2-128s reference
@@ -1651,7 +1939,7 @@ combination itself was not run.
   format take within 0.5% of these times, and they equal the output of the draft's own
   code byte for byte (commits e03720b and 6717352, 2026-12-09, and commit 7bfbd44 of
   bitcoin/bips pull request #2407, 2026-12-10). A SHRINCS key also has a stateful tree
-  (section 3.8), which the SPHINCS+ 2^40 key generation rows leave out. SHRINCS-B and
+  (section 4.2), which the SPHINCS+ 2^40 key generation rows leave out. SHRINCS-B and
   SHRINCS-L time Blockstream's code in the Jade fork: the earlier design behind
   Blockstream's published figures, not the current draft. Its stateful path uses other
   WOTS+C parameters (SHRINCS-B: 16 chains with w=256; SHRINCS-L: 64 chains with w=4; the
@@ -1705,7 +1993,7 @@ combination itself was not run.
   firmware does. The fixed SHRINCS key is consistent under SHRINCS-L and inconsistent
   under SHRINCS-B, and the fixed XMSS key is inconsistent (its stored root differs from
   the one its seeds produce), so SHRINCS-B and XMSS signatures made with them cannot be
-  verified; timing does not depend on this. Verification (Tables 12a and 12b) and the
+  verified; timing does not depend on this. Verification (Tables 23a and 23b) and the
   self-tests use keys derived consistently from seeds: recomputing each fixed key's public
   parts from its seeds (`scripts/xmss_fixed_key_check.c`) and verifying with shrincs-cpp
   (`scripts/shrincs_cpp_verify.py`) showed the mismatches above.
@@ -1720,10 +2008,10 @@ combination itself was not run.
   fourth), whichever is coarser. Expected values carry their standard error after ±, to
   one significant figure; it covers the fit only, not the spread of the per-message work
   around its expectation. Ratios have three significant figures; percent changes are given
-  to 0.01 or 0.1 points. Tables 1a to 1g and Table 2 round the detail tables' figures
+  to 0.01 or 0.1 points. Tables 1a to 1g and Table 12 round the detail tables' figures
   further (half up). The generator computes those of the fifth to seventh rounds from the
-  same figures as the detail tables, and Tables 1b and 1c take the wallets' figures from
-  their transcriptions in `results/published/`.
+  same figures as the detail tables, and Tables 1b and 1c take the other devices' figures
+  from their transcriptions in `results/published/`.
 - [16] SHRINCS-L stateful signing grinds a WOTS+C counter until the digit sum reaches the
   target sum swn=140, a message-dependent number of attempts, so its figure is the
   expected time per message from a least-squares fit of time against attempts (counters
@@ -1739,7 +2027,7 @@ combination itself was not run.
 - [18] The Pi Zero's level-2 build runs at a speed that depends on the process: XMSS 2^10
   key generation took 5.417 to 5.615 s of CPU time in 6 processes of one binary (3.7%
   apart), and a 100-run job is one process, so its standard deviation leaves this
-  component out (Table 20a and the text after it).
+  component out (Table 31a and the text after it).
 - [19] The RP2350's SHA-256 accelerator cannot load a saved state: writes to its result
   registers are ignored, and the next block continues from the accelerator's own state
   (`docs/knowledge/rp2350-sha256-accelerator-no-resume.md`). At levels 2 and 3 the code
@@ -1750,7 +2038,7 @@ combination itself was not run.
   (`docs/knowledge/rp2350-sha256-accelerator-no-resume.md`).
 - [20] On the RP2350 at level 2, two cores took longer than one for SLH-DSA-SHA2-128s,
   SPHINCS+ 2^40, and SHRINCS-B signing and key generation (one-core time over two-core
-  time 0.61 to 0.75, Table 19b). A check build of the same configuration with the
+  time 0.61 to 0.75, Table 30b). A check build of the same configuration with the
   hash-based and SHA-256 code in SRAM signed messages 0 and 1 with SLH-DSA-SHA2-128s on
   two cores in a mean of 11.14 s, against 20.75 s for the same messages in the level-2
   build, whose code runs from flash through a 16 KB cache both cores share. The tables
@@ -1772,24 +2060,24 @@ combination itself was not run.
   at level 2, n=5 at level 1 on one core, and n=3 at level 1 on two cores, too few runs
   for the two-core fit, so those two cells read n/a
   (`scripts/r4_plans/rp2350-stateless.plan`).
-- [23] Among the signing results, SHRINCS-L at swn=96 appears only in Table 10, to match
-  Blockstream's table, and in the comparisons with the first round (Tables 20a to 20c): it
+- [23] Among the signing results, SHRINCS-L at swn=96 appears only in Table 20, to match
+  Blockstream's table, and in the comparisons with the first round (Tables 31a to 31c): it
   is a mean over the same inputs, and 140 is the scheme's specified target sum.
-- [24] Blockstream's key generation table gives one figure per wallet for
+- [24] Blockstream's key generation table gives one figure per device for
   SLH-DSA-SHA2-128s and SPHINCS+ 2^40 together (one table cell spans both rows), so both
   rows carry the same published figures.
 - [25] Jade's SHRINCS port leaves its mbedTLS SHA-256 contexts unstarted, which on ESP
   hardware hashes with SHA-1
   (`docs/knowledge/esp-idf-mbedtls-unstarted-sha256-context.md`). The benchmark builds
-  start every context as SHA-256, so Jade's firmware SHRINCS rows in Table 22 time
+  start every context as SHA-256, so Jade's firmware SHRINCS rows in Table 33 time
   different hash computations from ours; the material examined does not state which build
   produced Blockstream's published figures (`docs/knowledge/jade-hbs-benchmark-notes.md`).
 - [26] Blockstream labels its Trezor signing figures Trezor Safe 3/5/7 and its key
   generation figures Trezor Safe 3, and does not say which model or hardware revision ran
   each. The Safe 3 has an STM32F427 (revision A) or an STM32U585 (revision B), the Safe 5
   an STM32U585, and the Safe 7 an STM32U5G9 (`docs/other-devices-hash-hardware.md`).
-- [27] Table 11 in detail. Figures are rounded to two significant figures. Our boards'
-  figures are level 3 on one core, as in Table 2, with ML-DSA as the expected value per
+- [27] Table 21 in detail. Figures are rounded to two significant figures. Our boards'
+  figures are level 3 on one core, as in Table 12, with ML-DSA as the expected value per
   message. Other reports' figures are as published, converted to these units, from the
   transcriptions in `results/published/`; chips and clocks as in the table's Chip and
   clock column. Rows run fastest first by the geometric mean, over the schemes a row has,
@@ -1798,20 +2086,20 @@ combination itself was not run.
   medians of 5 runs; pqm4's, of 10 (SLH-DSA) and 100 (ML-DSA) executions; Ledger Donjon's
   are labeled averages, with no run count and called preliminary; the Trezor Model T gist
   gives one figure per cell, with no run count; ours are means or expected values over 10
-  or 100 messages (section 3). Timing: Blockstream timed each operation on the host over
-  the wallet's USB interface, which includes data transfer and any display work during the
+  or 100 messages (section 4). Timing: Blockstream timed each operation on the host over
+  the device's USB interface, which includes data transfer and any display work during the
   operation (Jade's SLH-DSA signing draws a progress bar); ours and Coinkite's time the
   scheme call on the device, as 21Fruits' does, and pqm4 counts cycles on the device.
-  Implementations: Blockstream ran the same reference C libraries on every wallet, glued
-  to each wallet's own hash functions; Coinkite ran Blockstream's scheme code over its own
+  Implementations: Blockstream ran the same reference C libraries on every device, glued
+  to each device's own hash functions; Coinkite ran Blockstream's scheme code over its own
   driver for the chip's HASH unit; 21Fruits ran their own implementation of the SHRINCS
   draft; Ledger Donjon used a plain C Falcon and a low-RAM ML-DSA; pqm4's rows are its
   portable C implementations; the Trezor Model T ran PQClean's reference code, with
   PQClean's own SHA-2 and SHA-3. Hash hardware: the COLDCARD, 21Fruits' ESP32-P4, and, at
   level 3, our ESP32 boards and the RP2350 hash with the chip's SHA-256 hardware, while
   Jade's SLH-DSA-SHA2-128s and SPHINCS+ 2^40 code on the Jade Plus hashes in portable C;
-  Table 22 times Jade's own firmware on our ESP32-S3 board ([section
-  3.6](#36-reproducibility-cost-of-safeguards-and-jade-firmware-calibration)).
+  Table 33 times Jade's own firmware on our ESP32-S3 board ([section
+  5.6](#56-reproducibility-cost-of-safeguards-and-jade-firmware-calibration)).
 - [28] Our boards' chips and clocks are our own records (section 2.1). The other devices'
   chips and clocks come from vendor and certification documents, the Jade Plus's from
   Jade's build configuration, and the COLDCARD's from its firmware source, not from the
@@ -1839,7 +2127,7 @@ combination itself was not run.
 - [33] The ESP32 two-core builds run the same verification code. In the second round, over
   the 32 verification operations of 3 ms or more measured in both, the two-core mean
   differs from the one-core mean by at most 0.8% (XMSS 2^10, ESP32-P4, level 3). The third
-  round reran the one-core builds only, so Table 12b gives one core.
+  round reran the one-core builds only, so Table 23b gives one core.
 - [34] ML-DSA signing repeats a rejection-sampling loop a message-dependent number of
   times. The expected values use mldsa-native's key-averaged expectations (4.361, 5.138,
   and 3.906 attempts for ML-DSA-44, -65, and -87) rather than the benchmark key's own
@@ -1849,11 +2137,11 @@ combination itself was not run.
   every board. Messages 0 to 99 need 4.45, 4.85, and 4.07 attempts on average (ML-DSA-44,
   -65, and -87; messages 0 to 9: 3.40, 9.00, and 2.80), against the expectations used,
   4.361, 5.138, and 3.906. With the benchmark key's own mean over 20,000 messages (4.332,
-  5.090, and 3.883) in place of those, every expected value in Tables 13a and 13b would be
+  5.090, and 3.883) in place of those, every expected value in Tables 24a and 24b would be
   0.3 to 0.9% lower. Fit coefficients, standard errors, residuals, and plain means:
   [`results/derived/mldsa_fit.csv`](derived/mldsa_fit.csv).
 - [35] FN-DSA signing time has a coefficient of variation of at most 2.92% over the
-  messages of each of the 20 jobs Tables 13a and 13b use, so its mean needs no model.
+  messages of each of the 20 jobs Tables 24a and 24b use, so its mean needs no model.
 - [36] On the RP2350, c-fn-dsa's Cortex-M4 assembly, which runs on the Cortex-M33 through
   its DSP extension, signs with FN-DSA-512 and -1024 in 0.46 of the integer emulation's
   time, verifies in 0.68 to 0.70, and generates keys in 0.94 (level 3, one core, n=100),
@@ -1864,7 +2152,7 @@ combination itself was not run.
   model. At level 3, the mean over seeds 0 to 9 alone is 5 to 14% below the 100-seed mean
   on every board measured, which is why the tables use 100 seeds.
 - [38] On the ESP32-S3, ML-DSA-65 signing (0.958) and ML-DSA-87 signing (0.975) run faster
-  at level 1 than at level 3 (Table 16, level-1 over level-3 time). Level 3 keeps the
+  at level 1 than at level 3 (Table 27, level-1 over level-3 time). Level 3 keeps the
   lattice code in flash, so the levels differ in -O3 and the cache sizes; the cause was
   not investigated.
 - [39] On the ESP32 boards and the RP2350 each figure is the largest over the n timing
@@ -1900,7 +2188,7 @@ combination itself was not run.
   per run (`docs/knowledge/benchmark-timing-resolution-and-untimed-work.md`).
 - [44] On the ESP32-P4 with two cores, SHRINCS-B signing, key generation, and self-test at
   levels 1 and 2 take 2.25 to 2.36% longer in the second round than in the first (Table
-  20b), against at most 0.23% at level 3 and 0.55% on one core; the hot SHRINCS functions
+  31b), against at most 0.23% at level 3 and 0.55% on one core; the hot SHRINCS functions
   sit at different flash addresses in the two rounds' binaries, consistent with a
   flash-cache placement effect that was not tested further. Either round's figure
   describes a valid build.
@@ -1909,7 +2197,7 @@ combination itself was not run.
 - [46] `CONFIG_COMPILER_STACK_CHECK_MODE_STRONG`, as in Jade's build configuration. Only
   native ESP-IDF projects can use it: it breaks MicroPython's setjmp/longjmp exception
   handling.
-- [47] The most negative value in Table 21b, -3.7% (SHRINCS-L sign, swn=140, ESP32-P4, one
+- [47] The most negative value in Table 32b, -3.7% (SHRINCS-L sign, swn=140, ESP32-P4, one
   core), holds run by run: on each of the 10 messages the stack-protected build took 2.7
   to 3.9% less time. The cause was not investigated.
 - [48] Every build of the fifth round is a row in `results/summary.csv` (round `r5`; the
@@ -1991,7 +2279,7 @@ combination itself was not run.
   1,707,229 on average (bitcoin/bips pull request #2407). Keeping the top tree's leaves
   removes 512 × 570 = 291,840 of them: per leaf, 35 secret values, 525 chain steps, and 10
   compressions of its WOTS+ public key.
-- [58] Table 1b and Table 34's optimized-code row show each board in the setup it would
+- [58] Table 1b and Table 11's optimized-code row show each board in the setup it would
   ship with. Pi Zero 2 W, Pi Zero, and ESP32-P4: all cores (the Pi Zero with its GPU),
   with SeedSigner's signing screen on the board's display and its progress bar redrawn
   about 10 times a second. On the Pi Zero 2 W, the benchmark harness signed on four
@@ -2013,21 +2301,21 @@ combination itself was not run.
   dominates. Each signature is timed in its fastest measured setup. SHRINCS stateless
   signing: optimized code, in the setup each board would ship with [58], from Table 1b.
   The others were not optimized: level 3, one core, stateful SHRINCS from Table 1d, P-521
-  (ECDSA) from Table 1e, and secp256k1 Schnorr signatures (BIP340) from Table 34.
+  (ECDSA) from Table 1e, and secp256k1 Schnorr signatures (BIP340) from Table 11.
 - [61] Tables 1f and 1g: for each signature, the geometric mean of our five boards' times,
-  as in Table 1a [60], at level 3 on one core, from Table 34. Stateful SHRINCS
+  as in Table 1a [60], at level 3 on one core, from Table 11. Stateful SHRINCS
   verification: the key's largest signature. Stateful SHRINCS key generation makes both
   parts of a key, the stateful tree and the stateless part; the stateless part alone is
   what a signer that only signs statelessly needs.
 
-## 5. Not measured
+## 7. Not measured
 
 - **The current SHRINCS draft's stateful path on two cores, or with part of the tree
   kept:** our implementation runs on one core and keeps either every node or none.
 - **Storing the stateful counter:** a signer has to save it before each stateful
   signature. That cost depends on the storage, and no figure here includes it.
 - **Schnorr signatures over P-521 in the benchmark harness, and the hybrid as one
-  operation:** no standard defines either. Section 3.9 has figures from the ESP32-P4
+  operation:** no standard defines either. Section 4.3 has figures from the ESP32-P4
   prototype for one definition, a test network's [53]. Most of the work of Schnorr signing
   would be the multiplication that the P-521 key generation rows time.
 - **ML-DSA with OpenSSL's Keccak assembly on the Pi Zero 2 W and Pi Zero:** it would add
@@ -2039,7 +2327,7 @@ combination itself was not run.
   the ARMv6 Pi Zero, and a native-precision figure would need a second implementation.
 - **The Pi Zero 2 W in 64-bit mode, or Blockstream's code on more than two of its cores:**
   SeedSigner OS runs it in 32-bit mode, and Blockstream's dual-core code assumes one
-  helper task. Optimized code runs on four threads (section 3.9).
+  helper task. Optimized code runs on four threads (section 4.3).
 - **Optimized code for the stateful path, and for P-521 on the Pi boards and the RP2350:**
   not attempted. At level 3, stateful SHRINCS signs in 0.357 to 1.23 ms with the key's
   tree in memory, and these boards sign with P-521 in 62.0 ms or less, against seconds for
@@ -2059,7 +2347,7 @@ combination itself was not run.
 - **NIST's additional-signature candidates** (for example SQIsign, HAWK, and MAYO): not
   standardized, and their parameters still change between rounds.
 
-## 6. Data and reproduction
+## 8. Data and reproduction
 
 - Summary table: `results/summary.csv`, one row per measured configuration. Our run logs
   are not published: checking a figure means rerunning it on the hardware.
@@ -2092,7 +2380,7 @@ combination itself was not run.
     `round7.py`, `numfmt.py`, and `draft_template.md`
   - `scripts/report/build_pages.py`: the HTML pages, from the generated Markdown
 
-## 7. Corrections
+## 9. Corrections
 
 No published figure has been corrected for an error. Additions and changes:
 
@@ -2113,8 +2401,9 @@ No published figure has been corrected for an error. Additions and changes:
 - 2026-12-11: Table 1, each device's speed relative to the Jade Plus with Blockstream's
   code on our boards, is now two charts of signing time in seconds: Table 1b, with
   hardware-accelerated hashing (our boards' optimized code in the setup each would ship
-  with, and the COLDCARD); Table 1c, Blockstream's wallet tests, hashing in software. Our
-  boards' figures with Blockstream's code are still in section 3.1 and Table 10.
+  with, and the COLDCARD); Table 1c, Blockstream's tests of signing devices, hashing in
+  software. Our boards' figures with Blockstream's code are still in section 3.1 and Table
+  10.
 - 2026-12-11: on the RP2350, level 3 for P-521 includes a build with wolfSSL's table of
   precomputed points in SRAM: signing goes from 144 to 62.0 ms and key generation from 110
   to 45.3 ms (Table 34, Table 2, and Tables 23 to 26b).
@@ -2130,6 +2419,23 @@ No published figure has been corrected for an error. Additions and changes:
 - 2026-12-11: the SHRINCS draft is also bitcoin/bips pull request #2407 (2026-12-10). Our
   SHRINCS code was checked against its reference code too, with the same result (section
   3.8, footnote [3], and methods).
+- 2026-12-12: the new section 3, Optimizations by board, takes each board step by step
+  from Blockstream's code with SHA-256 in portable C to the setup it would ship with, and
+  says what changed at each step. It replaces section 2.2, "Optimized code".
+- 2026-12-12: Tables 2a to 2e chart each board's fastest signing time for each of the
+  proposal's signatures, from figures already in the report.
+- 2026-12-12: section 4, Detailed results, now holds only the proposal's signatures, and
+  the new section 5, Other schemes and settings, holds the rest. The subsections published
+  as 3.7 to 3.10 are now 4.1 to 4.4, those published as 3.1 to 3.6 are now 5.1 to 5.6, and
+  secp256k1's own figures are in section 5.7. The sections published as 4 to 7 are now 6
+  to
+  9. Tables are numbered in page order, each keeping its letters: Tables 24, 26 to 28, and
+     30 to 34 are now 3, 4 to 6, and 7 to 11; Table 2 is now 12; Tables 3 to 11 are now 13
+     to 21; Table 29 is now 22; Tables 12 to 22 are now 23 to 33; and Tables 23 and 25 are
+     now 34 and 35. Table 34 (published as 23) now shows secp256k1 only, since Table 3
+     gives P-521's level-3 figures with their libraries, and Table 6 (published as 28)
+     leaves out the time to build each tree, which is within 2% of signing with the tree
+     rebuilt. Links to the old section addresses still work.
 
 ## Appendix: methods
 
@@ -2311,8 +2617,8 @@ The measurements were made in seven rounds. The tables name a round only where t
 compare rounds or come from the first.
 
 - **First round:** the hash-based schemes on the Pi Zero, the ESP32-P4, and the ESP32-S3
-  at every level, plus the builds for the cost of safeguards (Tables 21a and 21b) and
-  Jade's own firmware on our ESP32-S3 board (Table 22).
+  at every level, plus the builds for the cost of safeguards (Tables 32a and 32b) and
+  Jade's own firmware on our ESP32-S3 board (Table 33).
 - **Second round:** the hash-based schemes again on the same three boards, with builds
   that also carry the lattice schemes and embedded verification vectors [41]. These
   boards' hash-based signing, key generation, and memory figures come from it.
@@ -2334,7 +2640,7 @@ compare rounds or come from the first.
 - **Fifth round:** the elliptic curves, on all five boards, printing times to 1 µs.
 - **Sixth round:** the current SHRINCS draft on one core, printing times to 1 µs: n=100
   for signing with the tree in memory and for stateful verification, n=10 for the rest.
-- **Seventh round:** optimized code (section 3.9) on the Pi Zero 2 W, the Pi Zero, the
+- **Seventh round:** optimized code (section 4.3) on the Pi Zero 2 W, the Pi Zero, the
   ESP32-S3, and the RP2350, printing times to 1 µs, and the RP2350's elliptic-curve build
   with wolfSSL's table in SRAM, which counts as a fifth-round level-3 build. The
   ESP32-P4's optimized figures, and the Pi Zero's with the progress bar, come from a

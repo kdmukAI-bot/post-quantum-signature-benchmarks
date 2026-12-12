@@ -292,7 +292,7 @@ of the roughly 5,400 cycles per compression implied by the published time (table
 Each call also pays for the register writes, the ICM's own fetches of descriptor and data
 over the bus, polling, and the digest's byte order; none of this is documented as a cycle
 count or measured. This benchmark's measurements on other chips bracket the outcome
-without predicting it: on the RP2350 (one-core times in the report's Table 7 [report]),
+without predicting it: on the RP2350 (one-core times in the report's Table 17 [report]),
 SLH-DSA-SHA2-128s signing took 47.76 s in portable C, 12.90 s through the Pico SDK's SHA
 functions (3.70x), and 9.737 s through registers at `-O3` (4.9x); on the
 ESP32-S3 the SHA unit gave 3.80x [jade-notes]. In the other direction, Jade's mbedTLS
@@ -356,7 +356,7 @@ hardware; the AES and NESCRYPT engines do not compute hashes.
 
 ## Not covered
 
-External secure chips that some of these wallets carry were not examined. The Ledger Nano
+External secure chips that some of these devices carry were not examined. The Ledger Nano
 X (ST33J2M0) and the Trezor One were not in the reports. RM0456 (STM32U5 reference manual)
 and the ST33K1M5 data briefs could not be fetched (st.com timed out); ST's certification
 documents, its STM32U5 training slides, and ST's published device headers and HAL were

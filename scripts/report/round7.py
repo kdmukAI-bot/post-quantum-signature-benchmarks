@@ -1,9 +1,10 @@
 """Round 7 (optimized code) for the report: reads the round's captures, checks every
-signature, and builds Tables 1b and 1c, the optimized row of Table 34, Tables 31 to 33,
+signature, and builds Tables 1b and 1c, the optimized row of Table 11, Tables 8 to 10,
 the round's summary.csv rows, and the figures quoted in the text.
 
-Optimized code changes the signing code itself (section 2.2 of the report). Its figures
-are kept apart from the levels, which time Blockstream's scheme code as published.
+Optimized code changes the signing code itself (sections 3 and 4.3 of the report). Its
+figures are kept apart from the levels, which time Blockstream's scheme code as
+published.
 
 Captures (results/raw/r7/<device>/):
   pi02w, pi0w   the benchmark harness's CSVs (one row per run)
@@ -26,8 +27,13 @@ Conditions (the cond argument of the placeholders):
   appstill   Pi Zero: the prototype application with the GPU on a still screen
 
 Placeholders filled in draft_template.md (DEV a key of round5.DEVICES):
-  {{r7.table1b}}, {{r7.table1c}}, {{r7.table31}} ... {{r7.table33}}   the tables
-  {{r7.row}}                    Table 34's optimized row
+  {{r7.table1b}}, {{r7.table1c}}, {{r7.table8}} ... {{r7.table10}}   the tables
+  {{r7.row}}                    Table 11's optimized row
+  {{r7.overview}}, {{r7.path DEV}}   section 3's tables: each board's first and last
+                                step, and one board's steps from level 1 to its
+                                headline setup
+  {{r7.gain DEV}}, {{r7.gains}}    a board's last step over its first, and the smallest
+                                and largest of these over the boards
   {{r7.s DEV COND}}             a signing time in seconds, three significant figures
   {{r7.range COND}}             the smallest and largest of the boards' figures
   {{r7.speedups}}               level 3 over optimized code on one core, the smallest
@@ -200,11 +206,38 @@ def ranked(times):
     return "\n".join(out)
 
 
+# Section 3's steps: what each level does on each board, for the stateless signing that
+# the steps time, short enough for a chart's label; section 2.1's level table has the
+# rest.
+ESP_STEPS = ("SHA-256 in portable C", "the SHA unit, through ESP-IDF's driver",
+             "the SHA unit's registers directly; IRAM; larger caches; -O3")
+LEVEL_STEPS = {
+    "pi02w": ("SHA-256 in portable C", "OpenSSL's NEON SHA-256 code",
+              "a modified copy, called directly; -O3; LTO"),
+    "pi0w": ("SHA-256 in portable C", "OpenSSL's ARM assembly",
+             "a modified copy that loads whole words; -O3; LTO"),
+    "esp32p4": ESP_STEPS,
+    "esp32s3": ESP_STEPS,
+    "rp2350": ("SHA-256 in portable C", "the accelerator, through the SDK's driver",
+               "the accelerator's registers directly; code in SRAM; -O3"),
+}
+# The last step: each board's headline setup (Table 1b), as "top" picks it.
+TOP_STEPS = {
+    "pi02w": "Four threads, live progress bar [58]",
+    "pi0w": "With the GPU, live progress bar [56] [58]",
+    "esp32p4": "Two cores, live progress bar [58]",
+    "esp32s3": "Two cores, no display",
+    "rp2350": "Two cores, no display",
+}
+
+
 class Round7:
-    def __init__(self, shrincs):
+    def __init__(self, shrincs, levels):
         """shrincs: Round5.shrincs, the level-3 one-core stateless figures by (device,
+        op). levels: Round5.shrincs_levels, the same at levels 1 to 3 by (device, level,
         op)."""
         self.level3 = shrincs
+        self.levels = levels
         self.cells, self.checks = load()
         self.wallets = wallet_signing()
         print(f"round 7: {sum(t for _, t in self.checks.values())} outputs checked, all equal "
@@ -225,13 +258,13 @@ class Round7:
         return ranked(times)
 
     def table1c(self):
-        """Blockstream's tests of four hardware wallets."""
+        """Blockstream's tests of four signing devices."""
         return ranked(dict((name, self.wallets[w]) for w, name in BLOCKSTREAM.items()))
 
     def row(self):
         return " | ".join(seconds(self.get(d, "top").value) for d in DEVICES)
 
-    def table31(self):
+    def table8(self):
         out = ["| Board | Level 3, one core | Optimized, one core | Optimized, all cores | "
                "Optimized, with a live progress bar |", "|---" * 5 + "|"]
         cores = {"pi02w": "four threads", "pi0w": "", "esp32p4": "two cores",
@@ -248,7 +281,7 @@ class Round7:
                        f"{three(bar.value) if bar else 'n/a'} |")
         return "\n".join(out)
 
-    def table32(self):
+    def table9(self):
         out = ["| Board | Clock | Level 3 | Optimized code |", "|---" * 4 + "|"]
         for d, (name, _) in DEVICES.items():
             mhz = CLOCK_MHZ[d]
@@ -258,7 +291,7 @@ class Round7:
             out.append(f"| {name} | {clock} | {three(l3)} | {three(opt)} |")
         return "\n".join(out)
 
-    def table33(self):
+    def table10(self):
         def ms(dev, cond, op):
             c = self.get(dev, cond, op)
             if c.statistic == "median" and min(c.values) != max(c.values):
@@ -280,6 +313,58 @@ class Round7:
             out.append(f"| {label} | n/a | {ms('esp32p4', 'one', op)} | "
                        f"{ms('esp32p4', 'all', op)} |")
         return "\n".join(out)
+
+    def steps(self, dev):
+        """(label, seconds) for each step of a board's stateless signing: levels 1 to 3
+        on one core, then optimized code on one core and in its headline setup."""
+        out = [(f"Level {k}: {what}", self.levels[dev, k, "sign"])
+               for k, what in enumerate(LEVEL_STEPS[dev], 1)]
+        one = {"pi02w": "One thread", "pi0w": "The ARM core alone",
+               "esp32p4": "One core, still screen [52]"}.get(dev, "One core")
+        out.append((one, self.get(dev, "one").value))
+        out.append((TOP_STEPS[dev], self.get(dev, "top").value))
+        return out
+
+    def setup(self, dev):
+        """The setup of a board's headline stateless figure, for Tables 2a to 2e."""
+        top = TOP_STEPS[dev]
+        if dev == "esp32p4":
+            top = top.replace(" [58]", " [52] [58]")
+        return top[:1].lower() + top[1:]
+
+    def path(self, dev):
+        """Section 3: one board's steps, each with its time and its factor over the
+        step before."""
+        out = ["| Step | Signing time, s | Times as fast as the step before |",
+               "|---|---|---|",
+               "| **Blockstream's code as published** |  |  |"]
+        prev = None
+        for k, (label, secs) in enumerate(self.steps(dev)):
+            if k == 3:
+                out.append("| **Optimized code: the same signatures [54]** |  |  |")
+            factor = numfmt.rsig(f"{prev / secs:.6f}", sig=2) if prev else ""
+            out.append(f"| {label} | {three(secs)} | {factor} |")
+            prev = secs
+        return "\n".join(out)
+
+    def overview(self):
+        """Section 3: each board's first and last step, linked to its own part."""
+        out = ["| Board | Portable C to final, s [58] | Times as<br>fast |", "|---|---|---|"]
+        for d, (name, _) in DEVICES.items():
+            first, last = self.steps(d)[0][1], self.steps(d)[-1][1]
+            anchor = name.lower().replace(" ", "-")
+            out.append(f"| [{name}](#{anchor}) | {three(first)} to {three(last)} | "
+                       f"{numfmt.rsig(f'{first / last:.6f}', sig=2)} |")
+        return "\n".join(out)
+
+    def gain(self, dev):
+        """A board's last step over its first, two significant figures."""
+        st = self.steps(dev)
+        return numfmt.rsig(f"{st[0][1] / st[-1][1]:.6f}", sig=2)
+
+    def gains(self):
+        xs = [self.steps(d)[0][1] / self.steps(d)[-1][1] for d in DEVICES]
+        return " to ".join(numfmt.rsig(f"{x:.6f}", sig=2) for x in (min(xs), max(xs)))
 
     # Figures in the text
 
@@ -317,8 +402,10 @@ class Round7:
             name, *args = m.group(1).split()
             if name.startswith("table"):
                 return getattr(self, name)()
-            if name == "row":
-                return self.row()
+            if name in ("row", "overview", "gains"):
+                return getattr(self, name)()
+            if name in ("path", "gain"):
+                return getattr(self, name)(*args)
             if name == "s":
                 return self.s(*args)
             if name == "range":
@@ -341,7 +428,7 @@ class Round7:
                 ts = [self.wallets[w] for w in BLOCKSTREAM]
                 return f"{three(min(ts))} to {three(max(ts))}"
             raise ValueError(m.group(0))
-        # Table 33 carries round-5 placeholders, so round 7 fills before round 5.
+        # Table 10 carries round-5 placeholders, so round 7 fills before round 5.
         return re.sub(r"\{\{r7\.([^}]+)\}\}", one_, text)
 
     # summary.csv

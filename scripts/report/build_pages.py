@@ -36,7 +36,7 @@ SRC = ROOT / "results" / "combined_draft.md"
 OUT = ROOT / "index.html"
 # The masthead's Updated date: bump it with every substantive change to the published
 # pages, in the same edit as its entry in the corrections section.
-UPDATED = "2026-12-11"
+UPDATED = "2026-12-12"
 
 # The part break goes before the first second-level heading that matches this pattern:
 # everything above it is for a general reader, everything below it is detail to check.
@@ -61,6 +61,27 @@ EXTRA_CSS = """
 /* Page width: 55rem, close to GitHub's 980px content width at the laptop font size;
    phones are unaffected, since the column already fills the screen there. */
 :root{ --measure:55rem; }
+/* Section headings outrank every table and chart title. The number is set in the title's
+   own face, size, and weight, so it reads as part of the heading rather than as a note,
+   and a dark rule marks where each section starts. Phones get a smaller size, which keeps
+   the part title ("The measurements in full") above the section headings. */
+h2, .partbreak ~ h2{ font-size:1.62rem; font-weight:700; line-height:1.2;
+  padding-top:1.1rem; border-top:2px solid var(--ink); }
+h2 .num{ font-family:var(--sans); font-size:1em; font-weight:700; letter-spacing:0;
+  margin-right:.45em; font-variant-numeric:tabular-nums; }
+@media (max-width:639px){ h2, .partbreak ~ h2{ font-size:1.45rem; } }
+/* Tables of four or more columns run wider than the text column (the wide layout), and
+   section headings and part titles span the same width, so a table never sticks out past
+   the heading above it: the section number lines up with the table titles' left edge,
+   while paragraphs stay in the column. The wide layout is set here in rem, the same width
+   as the stylesheet's 104ch of body text, because ch would change with a heading's larger
+   type. On phones the two widths are equal and nothing moves. */
+:root{ --wide:min(60rem, calc(100vw - 2.2rem));
+  --col:calc(min(var(--measure), 100vw) - 2.2rem);
+  --out:calc((var(--wide) - var(--col)) / 2); }
+.wide{ width:var(--wide); }
+h2, .partbreak{ margin-left:calc(-1 * var(--out)); margin-right:calc(-1 * var(--out)); }
+.partbreak > p:not(.eyebrow){ margin-left:var(--out); margin-right:var(--out); }
 .tablewrap td.num, .tablewrap th.num{ text-align:right; }
 .tablewrap th{ white-space:normal; font-family:var(--sans); font-size:.86rem;
   letter-spacing:0; text-transform:none; color:var(--ink); font-weight:650;
@@ -75,9 +96,11 @@ EXTRA_CSS = """
 .tablewrap.summary td.num{ font-family:var(--sans); font-size:1.4rem; font-weight:700;
   color:var(--ink); font-variant-numeric:tabular-nums; }
 .cbars{ margin:1.6rem 0; }
-.cbar-title{ font-family:var(--sans); font-size:1.12rem; font-weight:700; line-height:1.35;
+/* Table and chart titles sit a step below the section headings, about the size of a
+   subsection heading. */
+.cbar-title{ font-family:var(--sans); font-size:.98rem; font-weight:650; line-height:1.35;
   color:var(--ink); padding:.7rem .75rem .65rem; background:var(--raised);
-  border-top:3px solid var(--accent); }
+  border-top:2px solid var(--accent); }
 .cbar-grid{ display:grid; grid-template-columns:max-content 1fr; }
 /* Tables 1b and 1c share one label width, so their zero lines align. */
 @media (min-width:561px){
@@ -117,6 +140,13 @@ EXTRA_CSS = """
   font-weight:650; color:var(--ink); border-bottom:1px solid var(--rule); }
 .cbar-gnote{ margin-left:.5rem; font-size:.84rem; font-weight:400; color:var(--muted); }
 .cbar-table summary{ cursor:pointer; font-size:.86rem; color:var(--muted); }
+/* Charts whose labels carry a second line (section 3's steps, with each step's factor;
+   Tables 2a to 2e, with each figure's setup): labels wrap. */
+.cbars.labeled{ margin:.6rem 0 1.2rem; }
+.cbars.labeled .cbar-name{ white-space:normal; font-size:.98rem; }
+.cbar-sub{ display:block; font-size:.84rem; color:var(--muted); }
+@media (min-width:561px){
+  .cbars.labeled .cbar-grid{ grid-template-columns:minmax(14rem, 21rem) 1fr; } }
 /* Our boards' color in the bar charts, light and dark. */
 :root{ --b1:#257de0; }
 @media (prefers-color-scheme:dark){ :root:not([data-theme="light"]){ --b1:#338ced; } }
@@ -125,11 +155,10 @@ EXTRA_CSS = """
 .tablewrap.summary td.num.up{ color:var(--pass); }
 .tablewrap.summary td.num.down{ color:var(--accent); }
 .tablewrap.summary th{ font-size:1rem; }
-.tablewrap.summary caption{ font-size:1.12rem; }
 .tablewrap caption{ caption-side:top; text-align:left; font-family:var(--sans);
-  font-size:1rem; font-weight:700; line-height:1.35; color:var(--ink);
+  font-size:.98rem; font-weight:650; line-height:1.35; color:var(--ink);
   padding:.7rem .75rem .65rem; background:var(--raised);
-  border-top:3px solid var(--accent); }
+  border-top:2px solid var(--accent); }
 .tablewrap tr.group td{ background:var(--raised); color:var(--ink); padding-top:.5rem;
   padding-bottom:.5rem; border-top:1px solid var(--rule-strong);
   border-bottom:1px solid var(--rule-strong); }
@@ -314,8 +343,10 @@ def render(md_text):
 
         out = ["<table>"]
         cap = re.search(r"<caption>(.*?)</caption>", t, re.S)
-        # Tables 1a to 1g are the summary rankings for casual readers: drawn as charts.
-        summary = bool(cap and re.match(r"\s*Table 1[a-g]\.", strip_tags(cap.group(1))))
+        # Tables 1a to 1g are the summary rankings for casual readers, and Tables 2a to
+        # 2e each board's fastest signing times: drawn as charts.
+        summary = bool(cap and re.match(r"\s*Table (1[a-g]|2[a-e])\.",
+                                        strip_tags(cap.group(1))))
         if cap:
             out.append(f"<caption>{cap.group(1)}</caption>")
         if head:
@@ -344,39 +375,53 @@ def render(md_text):
         table_html = f'<div class="{cls}">' + "\n".join(out) + "</div>"
         if summary:
             return summary_chart(cap.group(1), heads, rows, is_group, table_html)
+        # Section 3's step tables (a board's signing time, step by step): charts too,
+        # each under an unnumbered title that names the board, so a screenshot of one
+        # stands alone.
+        if (len(heads) == 3 and strip_tags(heads[0][1]) == "Step"
+                and strip_tags(heads[1][1]).startswith("Signing time")):
+            return summary_chart(cap.group(1) if cap else "", heads, rows, is_group,
+                                 table_html, steps=True)
         return table_html
 
-    # Table titles: a paragraph that is only a bold "Table X. ..."
-    # line, directly above a table, becomes the table's caption, so the title (processor,
-    # what, unit, configuration) sits inside the table's frame and a screenshot of the
-    # table carries it.
-    body = re.sub(r"<p><strong>(Table \w+\.(?:(?!</strong>).)*)</strong></p>\s*<table>",
+    # Table titles: a paragraph that is only a bold line ("Table X. ..." or, over section
+    # 3's step charts, an unnumbered title), directly above a table, becomes the table's
+    # caption, so the title (processor, what, unit, configuration) sits inside the table's
+    # frame and a screenshot of the table carries it.
+    body = re.sub(r"<p><strong>((?:(?!</strong>).)*)</strong></p>\s*<table>",
                   r"<table><caption>\1</caption>", body, flags=re.S)
     body = re.sub(r"<table>.*?</table>", table, body, flags=re.S)
     return title, standfirst, body, toc
 
 
-def summary_chart(title, heads, rows, is_group, table_html):
-    """Tables 1a to 1g as horizontal bar charts of time: one row per device or signature,
-    in the table's order (fastest first), each bar starting at zero on a linear scale, so
-    bar lengths match the printed times. A value carries its own unit ("24.3 ms",
-    "1.00 s") or takes the one the value column's heading names (", ms", otherwise
-    seconds). A group row of the table becomes a heading across the chart. A group whose
-    longest bar is under a tenth of the chart's longest gets its own scale, on which that
-    bar spans a quarter of the width, and its heading says so. Our results and the
-    hardware wallets' get one color each, named in a key above the bars when a chart has
-    both. No bar is cut short: a bar too short to see is a finding, and its value is
-    printed. Every value is printed at its bar's tip in text color; the table stays
-    available behind a disclosure for screen readers and copying. Table 1b also goes on
-    the share card.
+def summary_chart(title, heads, rows, is_group, table_html, steps=False):
+    """Tables 1a to 1g and 2a to 2e as horizontal bar charts of time: one row per device
+    or signature, in the table's order (fastest first), each bar starting at zero on a
+    linear scale, so bar lengths match the printed times. A value carries its own unit
+    ("24.3 ms", "1.00 s") or takes the one the value column's heading names (", ms",
+    otherwise seconds). A group row of the table becomes a heading across the chart. A
+    group whose longest bar is under a tenth of the chart's longest gets its own scale, on
+    which that bar spans a quarter of the width, and its heading says so. Our results and
+    the other signing devices' get one color each, named in a key above the bars when a
+    chart has both. No bar is cut short: a bar too short to see is a finding, and its
+    value is printed. Every value is printed at its bar's tip in text color; the table
+    stays available behind a disclosure for screen readers and copying. Table 1b also goes
+    on the share card. A third column headed "Setup" (Tables 2a to 2e) goes on a second
+    line under each label.
 
     Bar geometry is CSS calc, so the value labels keep fixed room at the right at any
-    width: --pr holds the labels, --u is the plot's width, --x0 is the zero line."""
+    width: --pr holds the labels, --u is the plot's width, --x0 is the zero line.
+
+    With steps, section 3's step tables: rows in the table's order (the order of the
+    steps), an unnumbered title naming the board, one scale for every group, so that the
+    bars show how far each step took the time down, and each label carries the table's
+    third column (its factor over the step before) on a second line."""
     wallet_names = set(WALLETS.values())
 
     def plain(name):
         return re.sub(r"\s*\[\d+\]$", "", strip_tags(name)).strip()
 
+    setups = len(heads) > 2 and strip_tags(heads[2][1]) == "Setup"
     unit = "ms" if len(heads) > 1 and re.search(r",\s*ms\b", strip_tags(heads[1][1])) else "s"
     items = []
     for r in rows:
@@ -386,6 +431,15 @@ def summary_chart(title, heads, rows, is_group, table_html):
         if len(r) < 2:
             continue
         name, val = r[0][1], strip_tags(r[1][1]).strip()
+        if steps:
+            name = re.sub(r"(?<![\w-])(-O\d)\b", r'<span class="whole">\1</span>', name)
+        if steps and len(r) > 2 and strip_tags(r[2][1]).strip():
+            name += (f' <span class="cbar-sub">{strip_tags(r[2][1]).strip()} times as fast '
+                     "as the step before</span>")
+        elif setups and len(r) > 2:
+            # A footnote mark stays on the line of the word before it.
+            sub = re.sub(r" (?=<a class=\"fnref\")", "&nbsp;", r[2][1])
+            name += f' <span class="cbar-sub">{sub}</span>'
         m = re.fullmatch(r"([\d.,]+)\s*(ms|s)?", val)
         if not m:
             items.append(dict(name=name, kind="pending", w=0.0, val=val))
@@ -406,7 +460,7 @@ def summary_chart(title, heads, rows, is_group, table_html):
         runs[-1].append(it)
     for run in runs:
         top = max([it["w"] for it in run if it["kind"] in ("ours", "other")] or [0.0])
-        own = 0 < top < span / 10
+        own = 0 < top < span / 10 and not steps
         for it in run:
             it["frac"] = it["w"] / top * 0.25 if own else it["w"] / span
             it["own"] = own
@@ -421,12 +475,13 @@ def summary_chart(title, heads, rows, is_group, table_html):
     key = ""
     if "ours" in kinds and "other" in kinds:
         others = sum(1 for it in items if it["kind"] == "other")
-        wallets = ("Hardware wallets, published figures" if others > 1 else
-                   "Hardware wallet, published figure")
+        wallets = ("Other signing devices, published figures" if others > 1 else
+                   "Other signing device, published figure")
         key = ('<p class="cbar-key"><span><i class="ours"></i>SeedSigner ecosystem boards, '
                f'optimized code</span><span><i class="other"></i>{wallets}</span></p>')
-    out = [f'<figure class="cbars" style="{geo}">',
-           f'<figcaption class="cbar-title">{title}{" " + marks if marks else ""}</figcaption>',
+    out = [f'<figure class="cbars{" labeled" if steps or setups else ""}" style="{geo}">',
+           (f'<figcaption class="cbar-title">{title}{" " + marks if marks else ""}'
+            "</figcaption>" if title else ""),
            key, '<div class="cbar-grid">']
     for it in items:
         who, kind, val, f = plain(it["name"]), it["kind"], it["val"], it["frac"]
@@ -662,22 +717,70 @@ def cross_link(body, own_ids, other_ids, other_page, aliases):
     return re.sub(r'href="#([^"]+)"', fix, body)
 
 
+# Every heading address the results page has had as published (the git history of
+# index.html to 2026-12-11), so that a link to any of them keeps working.
+PUBLISHED_IDS = (
+    "1-broad-findings", "2-benchmarking-the-shrincs-and-p-521-proposal",
+    "2-boards-and-levels", "21-processors-and-levels", "22-optimized-code",
+    "3-boards-and-levels", "3-detailed-results",
+    "31-hash-based-signing-and-key-generation", "31-processors-and-levels",
+    "310-the-proposals-signatures-every-operation", "32-optimized-code",
+    "32-verification", "33-lattice-schemes", "34-peak-stack-and-heap",
+    "35-two-cores-against-one",
+    "36-reproducibility-cost-of-safeguards-and-jade-firmware-calibration",
+    "37-elliptic-curves-p-521-and-secp256k1", "38-stateful-shrincs-the-current-draft",
+    "39-optimized-code-stateless-shrincs-and-p-521", "4-detailed-results", "4-footnotes",
+    "41-hash-based-signing-and-key-generation",
+    "410-the-proposals-signatures-every-operation", "42-verification",
+    "43-lattice-schemes", "44-peak-stack-and-heap", "45-two-cores-against-one",
+    "46-reproducibility-cost-of-safeguards-and-jade-firmware-calibration",
+    "47-elliptic-curves-p-521-and-secp256k1", "48-stateful-shrincs-the-current-draft",
+    "49-optimized-code-stateless-shrincs-and-p-521", "5-footnotes", "5-not-measured",
+    "6-data-and-reproduction", "6-not-measured", "7-corrections",
+    "7-data-and-reproduction", "8-corrections", "can-the-wallets-go-faster",
+    "how-the-signatures-compare",
+    "seedsigners-current-and-future-hardware-signs-in-seconds",
+    "shrincs-signing-compared-with-hardware-wallets", "signing-time-by-scheme-and-board",
+    "stateful-shrincs-and-p-521", "verification-and-key-generation", "what-was-tested",
+)
+# Headings whose title changed, by their address now: the addresses they take over.
+RENAMED = {
+    "shrincs-across-signing-devices":
+        ("seedsigners-current-and-future-hardware-signs-in-seconds",
+         "shrincs-signing-compared-with-hardware-wallets"),
+    "how-the-signatures-compare": ("2-benchmarking-the-shrincs-and-p-521-proposal",),
+    "3-optimizations-by-board": ("22-optimized-code", "32-optimized-code"),
+    "can-other-signing-devices-go-faster": ("can-the-wallets-go-faster",),
+}
+
+
 def keep_old_addresses(body):
-    """Links to earlier addresses keep working. From 2026-12-09 to 2026-12-11 the proposal
-    had its own section 2 and sections 2 to 7 were numbered 3 to 8; they are numbered as
-    first published again, and the proposal's results are in section 1, from "How the
-    signatures compare" on. The comparison with hardware wallets also had another title.
-    Applied after the report's own links are checked, so that a link to an old number is
-    still caught."""
-    renamed = {"shrincs-signing-compared-with-hardware-wallets":
-               "seedsigners-current-and-future-hardware-signs-in-seconds",
-               "how-the-signatures-compare": "2-benchmarking-the-shrincs-and-p-521-proposal"}
+    """Links to earlier addresses keep working: each published address the page no longer
+    has goes, as an empty anchor, before the heading that holds that content now. That is
+    the heading with the same title once its section number is set aside ("37-..." and
+    "47-..." are now "41-elliptic-curves-p-521-and-secp256k1", and "32-verification" is
+    "52-verification"), or the one RENAMED names. Applied after the
+    report's own links are checked, so that a link to an old number is still caught.
+    Returns the page and the published addresses it could not place."""
+    ids = re.findall(r'<h[234] id="([^"]+)"', body)
+    bare = dict()
+    for i in ids:
+        bare.setdefault(re.sub(r"^\d+-", "", i), []).append(i)
+    target = dict((old, new) for new, olds in RENAMED.items() for old in olds)
+    lost = []
+    for old in PUBLISHED_IDS:
+        if old in ids or old in target:
+            continue
+        same = bare.get(re.sub(r"^\d+-", "", old), [])
+        if len(same) == 1:
+            target[old] = same[0]
+        else:
+            lost.append(old)
 
     def add(m):
-        new = m.group(2)
-        old = renamed.get(new) or (f"{int(new[0]) + 1}{new[1:]}" if new[0] in "234567" else "")
-        return (f'<span id="{old}"></span>' if old else "") + m.group(0)
-    return re.sub(r'<(h[23]) id="([^"]+)"', add, body)
+        olds = sorted(o for o, n in target.items() if n == m.group(2))
+        return "".join(f'<span id="{o}"></span>' for o in olds) + m.group(0)
+    return re.sub(r'<(h[234]) id="([^"]+)"', add, body), lost
 
 
 def main():
@@ -702,10 +805,11 @@ def main():
     words = "one two three four five six seven eight nine ten".split()
     count = words[n - 1] if n and n <= len(words) else str(n)
     desc = (f"Post-quantum signature schemes timed on {count} boards in the SeedSigner "
-            "ecosystem and compared with published figures for hardware wallets.")
+            "ecosystem and compared with published figures for other signing devices.")
     m_desc = ("How the post-quantum signature benchmarks were built, run, timed, and "
               "checked.")
-    OUT.write_text(page(title, standfirst, keep_old_addresses(body), toc, meta, prov,
+    kept, lost = keep_old_addresses(body)
+    OUT.write_text(page(title, standfirst, kept, toc, meta, prov,
                         {1: "Summary", 2: "Detail"},
                         share_tags(title, desc, SITE_URL, alt)))
     m_meta = [("Updated", updated), ("Revision", rev), ("Pages", pages)]
@@ -719,7 +823,8 @@ def main():
         re.findall(r'href="#([^"]+)"', m_body)) - m_ids)
     print(f"wrote {OUT.relative_to(ROOT)} ({len(toc)} sections, {body.count('<table>')} "
           f"tables) and methods.html ({len(m_toc)} sections, {m_body.count('<table>')} "
-          f"tables); in-page links that resolve nowhere: {unresolved or 'none'}")
+          f"tables); in-page links that resolve nowhere: {unresolved or 'none'}; "
+          f"published addresses with no heading: {lost or 'none'}")
     return 0
 
 

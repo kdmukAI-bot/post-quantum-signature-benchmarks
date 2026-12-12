@@ -4,7 +4,7 @@ Timings of post-quantum signature schemes, and of the elliptic curves proposed o
 alongside them, on five boards. The report leads with the signatures of the [SHRINCS and
 P-521 proposal](https://delvingbitcoin.org/t/design-for-a-bitcoin-cryptography-upgrade/3338)
 for Bitcoin: how long each takes to sign on the five boards, then SHRINCS stateless signing
-beside published figures for hardware wallets.
+beside published figures for other signing devices.
 
 - Hash-based schemes: SLH-DSA-SHA2-128s, SPHINCS+ 2^40 (the parameters of the current
   SHRINCS draft's stateless path), an earlier SHRINCS design (B and L), and XMSS 2^10,
@@ -53,7 +53,7 @@ results have not been independently reviewed.
 | `results/published/`, `results/derived/` | Figures transcribed from other reports, and generated ones: fit coefficients and the RP2350's RAM use (`scripts/rp2350_ram.py`) |
 | `docs/environments/` | Each board's hardware, OS or SDK, clock, and build environment |
 | `docs/knowledge/` | Method notes and platform traps |
-| `docs/other-devices-hash-hardware.md` | Hash hardware on the wallets in other published reports, with sources |
+| `docs/other-devices-hash-hardware.md` | Hash hardware on the signing devices in other published reports, with sources |
 
 Devices in `summary.csv`: `pi0w` (the Pi Zero), `pi02w`, `esp32p4`, `esp32s3`, `rp2350`,
 and `jade-s3` (Blockstream's Jade firmware timed on the ESP32-S3 board); rounds `r1` to
