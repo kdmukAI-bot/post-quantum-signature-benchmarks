@@ -4,17 +4,17 @@
 #
 #   r4_rp2350_build.sh <name> [-DPQB_...=... ...]
 #
-# Output: harness/pico/build-<name>/ (pqb_rp.elf, pqb_rp.uf2, pqb_rp.elf.map). The
-# workspace is mounted at its own path, so the paths in CMake's cache and in the ELF are
-# the host's. The build runs as the calling user, at nice 10 with 4 jobs (other builds
-# share the host).
+# Output: harness/pico/build/<name>/ (pqb_rp.elf, pqb_rp.uf2, pqb_rp.elf.map), ignored by
+# git; other scripts call it build-<name>. The workspace is mounted at its own path, so
+# the paths in CMake's cache and in the ELF are the host's. The build runs as the calling
+# user, at nice 10 with 4 jobs (other builds share the host).
 set -euo pipefail
 HERE="$(cd "$(dirname "$0")" && pwd)"
 ROOT="$(cd "$HERE/.." && pwd)"
 IMAGE="${PQB_RP_IMAGE:-pqb-rp2350:sdk2.3.1-gcc14.2}"
 NAME="$1"
 shift
-B="$ROOT/harness/pico/build-$NAME"
+B="$ROOT/harness/pico/build/$NAME"
 mkdir -p "$B"
 docker run --rm --user "$(id -u):$(id -g)" -e HOME=/tmp -v "$ROOT:$ROOT" -w "$B" "$IMAGE" \
     bash -c "cmake -G Ninja -S '$ROOT/harness/pico' -B '$B' $* > '$B/configure.log' 2>&1 \

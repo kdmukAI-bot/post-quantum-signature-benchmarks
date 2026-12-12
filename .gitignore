@@ -9,8 +9,8 @@ __pycache__/
 # Build directories
 /build/
 harness/linux/build/
-harness/esp-idf/build-*/
-harness/pico/build-*/
+harness/esp-idf/build/
+harness/pico/build/
 # Generator intermediates (the outputs it publishes are under results/)
 scripts/report/out/
 # Run logs and check outputs: local only. The run scripts write here and the generator

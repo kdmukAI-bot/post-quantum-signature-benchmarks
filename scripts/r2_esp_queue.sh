@@ -35,7 +35,7 @@ while IFS= read -r line; do
         continue
     fi
     IFS='|' read -r build set n <<< "$line"
-    if [ ! -d "$ROOT/harness/esp-idf/$build" ]; then
+    if [ ! -d "$ROOT/harness/esp-idf/build/${build#build-}" ]; then
         echo "$(date '+%F %T') MISSING BUILD $build ($line)" | tee -a "$QLOG"
         echo "$line" >> "$FAILED"
         continue

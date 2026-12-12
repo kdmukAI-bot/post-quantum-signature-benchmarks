@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
 # Round 4: build the level builds for the Waveshare RP2350 Touch LCD 2 (harness/pico), one
 # per level, SHRINCS variant, and core count, into
-# harness/pico/build-r4-L<level>-<B|L>-dc<0|1>, plus the labeled lattice variation
-# build-r4-L3cm4-B-dc0 (c-fn-dsa's Cortex-M4 assembly).
+# harness/pico/build/r4-L<level>-<B|L>-dc<0|1>, plus the labeled lattice variation
+# r4-L3cm4-B-dc0 (c-fn-dsa's Cortex-M4 assembly).
 #
 #   r4_rp2350_build_all.sh [name ...]     (default: every build)
 #

@@ -38,7 +38,7 @@ mkdir -p "$OUT"
 
 if [ "${FLASH:-1}" != "0" ]; then
     echo "=== $(date +%T) flash $BUILD"
-    docker run --rm --device="$DEV" -v "$ROOT/harness/esp-idf/$BUILD:/workspace" -w /workspace \
+    docker run --rm --device="$DEV" -v "$ROOT/harness/esp-idf/build/${BUILD#build-}:/workspace" -w /workspace \
         "$IMAGE" bash -lc "source /opt/toolchains/esp-idf/export.sh >/dev/null 2>&1 && \
         esptool.py --chip auto -p $DEV -b 460800 --before default_reset --after $AFTER \
         write_flash @flash_args" | grep -E "Chip is|Hash of data verified" | tail -2

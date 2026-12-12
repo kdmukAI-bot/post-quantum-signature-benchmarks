@@ -15,14 +15,15 @@ IMAGE="ghcr.io/kdmukai-bot/seedsigner-micropython-builder-base:idf-v5.5.5"
 DEV="$(readlink -f "$PORT")"
 
 if [ "$CONSOLE" = "usj" ]; then
-    # A plain RTS reset does not leave download mode on the ESP32-S3 when download mode was
-    # entered with the BOOT strap (the strap is latched); a watchdog reset re-samples it.
+    # A plain RTS reset does not leave download mode on the ESP32-S3 when download mode
+    # was entered with the BOOT strap (the strap is latched); a watchdog reset re-samples
+    # it.
     AFTER=watchdog_reset
 else
     AFTER=no_reset
 fi
 
-docker run --rm --device="$DEV" -v "$ROOT/harness/esp-idf/$BUILD:/workspace" -w /workspace "$IMAGE" \
+docker run --rm --device="$DEV" -v "$ROOT/harness/esp-idf/build/${BUILD#build-}:/workspace" -w /workspace "$IMAGE" \
     bash -lc "source /opt/toolchains/esp-idf/export.sh >/dev/null 2>&1 && \
     esptool.py --chip auto -p $DEV -b 460800 --before default_reset --after $AFTER \
     write_flash @flash_args" | grep -E "Chip is|Hash of data verified" | tail -2

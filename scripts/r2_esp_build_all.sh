@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Round 2: configure and build every ESP32 build of the run matrix
 # with scripts/esp_opt_build.sh. Build directories:
-# harness/esp-idf/build-<s3|p4>-r2-L<level>-<B|L>-dc<0|1>. Re-running rebuilds
+# harness/esp-idf/build/<s3|p4>-r2-L<level>-<B|L>-dc<0|1>. Re-running rebuilds
 # incrementally in the same directories.
 #
 #   r2_esp_build_all.sh <s3|p4|both> [level ...]      (levels default to 1 2 3)

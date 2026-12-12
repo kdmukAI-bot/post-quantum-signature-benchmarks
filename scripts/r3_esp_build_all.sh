@@ -3,7 +3,7 @@
 # scripts/esp_opt_build.sh. A copy of scripts/r2_esp_build_all.sh with two changes: the
 # tag r2 becomes r3 (directory names and PQB_TAG, which keeps every string the same
 # length), and only one-core builds (PQB_DUAL_CORE=0) are made. Build directories:
-# harness/esp-idf/build-<s3|p4>-r3-L<level>-<B|L>-dc0. Re-running rebuilds incrementally
+# harness/esp-idf/build/<s3|p4>-r3-L<level>-<B|L>-dc0. Re-running rebuilds incrementally
 # in the same directories.
 #
 #   r3_esp_build_all.sh <s3|p4|both> [level ...]      (levels default to 1 2 3)

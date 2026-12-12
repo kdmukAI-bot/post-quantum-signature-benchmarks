@@ -2,7 +2,7 @@
 # Round 4: flash an harness/pico build onto the Waveshare RP2350 Touch LCD 2 without a
 # button press, and wait for its USB CDC console.
 #
-#   r4_rp2350_flash.sh <build dir under harness/pico/>
+#   r4_rp2350_flash.sh build-<name>     (the build in harness/pico/build/<name>/)
 #
 # The board is found by USB vendor ID 2e8a only. If the app is running (2e8a:0009), it is
 # sent to BOOTSEL through the SDK's USB reset interface (picotool reboot -f -u); then
@@ -16,7 +16,7 @@ set -euo pipefail
 HERE="$(cd "$(dirname "$0")" && pwd)"
 ROOT="$(cd "$HERE/.." && pwd)"
 IMAGE="${PQB_RP_IMAGE:-pqb-rp2350:sdk2.3.1-gcc14.2}"
-BUILD="$ROOT/harness/pico/$1/pqb_rp.uf2"
+BUILD="$ROOT/harness/pico/build/${1#build-}/pqb_rp.uf2"
 [ -f "$BUILD" ] || { echo "missing $BUILD" >&2; exit 1; }
 PT=(docker run --rm --user "$(id -u):$(id -g)" --group-add "$(getent group plugdev | cut -d: -f3)"
     -v /dev/bus/usb:/dev/bus/usb --device-cgroup-rule='c 189:* rmw'

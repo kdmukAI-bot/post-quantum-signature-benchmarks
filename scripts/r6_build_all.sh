@@ -14,8 +14,8 @@
 #   rp2350  L1 soft; L2 sdk; L3 reg, hot placement, -O3, and the leaner SHA-256 context
 #           code
 # The Pi boards also get a memory build of each level (MEM=1). Output:
-# harness/linux/build/r6-*-sbip, harness/esp-idf/build-<p4|s3>-r6-L<level>, and
-# harness/pico/build-r6-L<level>.
+# harness/linux/build/r6-*-sbip, harness/esp-idf/build/<p4|s3>-r6-L<level>, and
+# harness/pico/build/r6-L<level>.
 set -euo pipefail
 HERE="$(cd "$(dirname "$0")" && pwd)"
 ROOT="$(cd "$HERE/.." && pwd)"

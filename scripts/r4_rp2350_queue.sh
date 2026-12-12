@@ -34,7 +34,7 @@ while IFS= read -r line; do
         continue
     fi
     IFS='|' read -r build set n <<< "$line"
-    if [ ! -f "$ROOT/harness/pico/$build/pqb_rp.uf2" ]; then
+    if [ ! -f "$ROOT/harness/pico/build/${build#build-}/pqb_rp.uf2" ]; then
         echo "$(date '+%F %T') MISSING BUILD $build ($line)" | tee -a "$QLOG"
         echo "$line" >> "$FAILED"
         continue
