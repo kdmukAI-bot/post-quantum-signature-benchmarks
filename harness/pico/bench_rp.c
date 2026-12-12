@@ -8,8 +8,10 @@
  * next command.
  *
  * Job sets (n defaults to PQB_RUNS): r1, verify, stateless, lattice, smoke, (round 5,
- * PQB_ECC=1 builds) ecc, and (round 6, PQB_SBIP=1 builds) sbip, sbiptree, and sbipsl, as in
- * bench_esp.c; microbenchmark builds (PQB_MICROBENCH) add "microbench" and "mbops".
+ * PQB_ECC=1 builds) ecc, and (round 6, PQB_SBIP=1 builds) sbip, sbiptree, and sbipsl, as
+ * in bench_esp.c; microbenchmark builds (PQB_MICROBENCH) add "microbench" and "mbops".
+ * Speed exploration builds add "spx" and "spxk" (PQB_SPX_SET) and "xmb"
+ * (PQB_SLH_COMPRESS=xrp).
  *
  * Each run executes in a fresh FreeRTOS task pinned to core 0 (priority 5, as on the
  * ESP32 boards), so the task's stack high-water mark is that run's peak stack use;
@@ -49,6 +51,15 @@
 
 #ifdef PQB_MICROBENCH
 void pqb_microbench(const char* set);
+#endif
+#ifdef PQB_XRP
+void x_rp_microbench(void);
+#endif
+#ifdef PQB_XRP_PROF
+void x_rp_prof_report(void);
+#endif
+#ifdef PQB_XRP_DC
+void x_rp_dc_report(void);
 #endif
 
 #define STACK_HBS (48 * 1024)
@@ -170,10 +181,10 @@ static const job_t JOBS_ECC[] = {
 #endif
 
 #ifdef PQB_SBIP
-/* Round 6, the SHRINCS draft (op_shrincs_bip.c), in three sets by duration: "sbip" for the
- * operations under about 10 ms at level 3, "sbiptree" for those that build a stateful tree,
- * and "sbipsl" for the stateless path and op_slh.c's matching operations, as a control
- * against the rounds that published those. */
+/* Round 6, the SHRINCS draft (op_shrincs_bip.c), in three sets by duration: "sbip" for
+ * the operations under about 10 ms at level 3, "sbiptree" for those that build a stateful
+ * tree, and "sbipsl" for the stateless path and op_slh.c's matching operations, as a
+ * control against the rounds that published those. */
 static const job_t JOBS_SBIP[] = {
     { "sbip_signk_u31", 0, STACK_HBS },    { "sbip_signk_u255", 0, STACK_HBS },
     { "sbip_signk_b8", 0, STACK_HBS },     { "sbip_signk_b10", 0, STACK_HBS },
@@ -199,6 +210,19 @@ static const job_t JOBS_SBIPSL[] = {
 };
 #endif
 
+#ifdef PQB_SPX_SET
+/* Speed exploration (PQB_SPX_SET, off by default), as on the ESP32 boards: "spx" times
+ * SPHINCS+ 2^40 signing alone, and "spxk" adds its key generation and verification. */
+static const job_t JOBS_SPX[] = {
+    { "sphincs40_sign", 0, STACK_HBS },
+};
+static const job_t JOBS_SPXK[] = {
+    { "sphincs40_keygen", 0, STACK_HBS },
+    { "sphincs40_sign", 0, STACK_HBS },
+    { "sphincs40_verify", 0, STACK_HBS },
+};
+#endif
+
 typedef struct {
     const char* name;
     const job_t* jobs;
@@ -218,6 +242,10 @@ static const job_set_t SETS[] = {
     SET("sbip", JOBS_SBIP),
     SET("sbiptree", JOBS_SBIPTREE),
     SET("sbipsl", JOBS_SBIPSL),
+#endif
+#ifdef PQB_SPX_SET
+    SET("spx", JOBS_SPX),
+    SET("spxk", JOBS_SPXK),
 #endif
 };
 
@@ -283,6 +311,12 @@ static void run_job(const job_t* job, int runs, const char* board, SemaphoreHand
         printf("%s,%s,%s,%s,%d,%.6f,%.6f,%u,%s,%d,%u,%u,%u,%s\n", board, PQB_VARIANT, job->op,
                swn_col, x, c.r.wall_s, c.r.cpu_s, (unsigned)c.r.out_len, hex, c.r.verified,
                c.stack_peak, (unsigned)heap_peak, (unsigned)c.heap_min_free, c.r.grind);
+#ifdef PQB_XRP_PROF
+        x_rp_prof_report();
+#endif
+#ifdef PQB_XRP_DC
+        x_rp_dc_report();
+#endif
         fflush(stdout);
         free(c.r.out);
     }
@@ -382,6 +416,15 @@ static void main_task(void* arg)
                 runs = n;
             }
         }
+#ifdef PQB_XRP
+        if (!strcmp(set, "xmb")) {
+            print_env(set, 0);
+            x_rp_microbench();
+            printf("#done\n");
+            fflush(stdout);
+            continue;
+        }
+#endif
 #ifdef PQB_MICROBENCH
         if (!strncmp(set, "mb", 2) || !strcmp(set, "microbench")) {
             print_env(set, 0);

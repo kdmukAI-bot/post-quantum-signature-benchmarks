@@ -41,8 +41,11 @@ table larger than the 16 KB cache is read from flash every time: at least 90 ms 
 MB/s that four data lines at 50 MHz can deliver. Verification passes `ct=0` and reads one
 entry per lookup.
 
-`PQB_ECC_SRAM=code` moves code and libsecp256k1's table, not this one. Moving it would cost
-34 KiB more SRAM; the gain is estimated, not measured.
+`PQB_ECC_SRAM=code` moves code and libsecp256k1's table, not this one. Moving it as well
+(`PQB_ECC_WOLF_TABLE_SRAM=1`, 34,816 bytes more SRAM) took wolfSSL's P-521 signing from
+164 to 62 ms and key generation from 148 to 45 ms (100 runs each at -O3, outputs
+unchanged), which makes wolfSSL the faster P-521 signer here (mbedTLS: 144 ms).
+Verification does not change.
 
 `scripts/rp2350_ram.py` reports how much SRAM each library's code takes in the fastest build.
 

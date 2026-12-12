@@ -1,0 +1,356 @@
+Benchmark additions to SeedSigner's LVGL display module (seedsigner_lvgl_screens), for the
+Pi Zero 2 W's signing time with the progress bar on screen (the report's footnote [58];
+scripts/x_pi_display.sh). They add a frame counter, the time spent drawing, and the
+ESP32-P4 prototype's progress bar: an LVGL timer puts the latest percentage on the
+loading screen, and its period sets the frame rate.
+
+Base: github.com/kdmukAI-bot/seedsigner-raspi-lvgl at commit 1cb4565, with its submodule
+sources/seedsigner-lvgl-screens at 883b66d. From that repository's root, apply with
+"patch -p1 < seedsigner-raspi-lvgl-bench.patch", then build each board's module with its
+run_build.sh (TARGET_PROFILE=armv6 for the Pi Zero, pi02w for the Pi Zero 2 W).
+
+--- a/native/python_bindings/lvgl_runtime.cpp
++++ b/native/python_bindings/lvgl_runtime.cpp
+@@ -7,6 +7,7 @@
+ #include "gui_constants.h"    // set_display / active_profile
+ #include "input_profile.h"
+ #include "overlay_manager.h"  // native screensaver idle-watch dispatcher
++#include "seedsigner.h"       // loading_spinner_set_progress (benchmark additions)
+ 
+ #ifdef SS_CAMERA_ENGINE
+ #include "camera_config.h"    // sticky rotation shared by both camera engines
+@@ -45,6 +46,37 @@
+ static uint32_t s_ver_res = 240;
+ static PyObject *s_flush_cb_py = NULL;
+ 
++// --- Benchmark additions (scratch build for pq-sig-bench pi-display-on only) ---------
++// A frame counter in flush_cb, time spent in the flush and in lv_timer_handler, and the
++// ESP32-P4 display_manager's progress mechanism: loading_spinner_set_progress() only
++// posts the percentage, and an LVGL timer (period LV_DEF_REFR_PERIOD unless changed with
++// loading_spinner_set_period) puts the latest one on the screen. With autoadvance on, the
++// timer itself moves the bar one percent per tick, so no host thread wakes to post.
++static std::atomic<uint32_t> s_bench_flush_count{0};
++static std::atomic<uint64_t> s_bench_flush_ns{0};
++static std::atomic<uint64_t> s_bench_handler_ns{0};
++static std::atomic<int> s_spinner_progress{-1};
++static std::atomic<bool> s_spinner_auto{false};
++static int s_spinner_last = 0;
++static lv_timer_t *s_spinner_timer = NULL;
++
++static uint64_t bench_now_ns() {
++    auto now = std::chrono::steady_clock::now().time_since_epoch();
++    return static_cast<uint64_t>(std::chrono::duration_cast<std::chrono::nanoseconds>(now).count());
++}
++
++static void spinner_progress_timer_cb(lv_timer_t *timer) {
++    (void)timer;
++    int percent = s_spinner_progress.exchange(-1);
++    if (s_spinner_auto.load(std::memory_order_relaxed)) {
++        percent = (s_spinner_last + 1) % 101;
++    }
++    if (percent >= 0) {
++        s_spinner_last = percent;
++        loading_spinner_set_progress(percent);
++    }
++}
++
+ static uint64_t now_ms() {
+     auto now = std::chrono::steady_clock::now().time_since_epoch();
+     return static_cast<uint64_t>(std::chrono::duration_cast<std::chrono::milliseconds>(now).count());
+@@ -80,7 +112,10 @@
+     size_t nbytes = static_cast<size_t>(w) * static_cast<size_t>(h) * 2;  // RGB565: 2 bytes/pixel
+ 
+     if (native_flush_active()) {
++        uint64_t t0 = bench_now_ns();
+         native_flush_blit(area, px_map, nbytes);
++        s_bench_flush_ns.fetch_add(bench_now_ns() - t0, std::memory_order_relaxed);
++        s_bench_flush_count.fetch_add(1, std::memory_order_relaxed);
+     } else if (!s_pump_running.load(std::memory_order_acquire) && s_flush_cb_py != NULL) {
+         // Python flush path — legal ONLY while the host drives the pump (no background
+         // thread owns the panel). The pump thread runs GIL-free holding the LVGL lock;
+@@ -132,7 +167,9 @@
+     camera_engine_pump_consume();
+     camera_entropy_engine_pump_consume();
+ #endif
++    uint64_t t0 = bench_now_ns();
+     lv_timer_handler();
++    s_bench_handler_ns.fetch_add(bench_now_ns() - t0, std::memory_order_relaxed);
+ }
+ 
+ // Background pump thread (RASPI-5 Phase 2, the ESP taskLVGL model). It owns the panel and
+@@ -182,6 +219,9 @@
+     // configured later by the Python runtime via set_screensaver_timeout().
+     overlay_manager_init();
+ 
++    s_spinner_progress.store(-1);
++    s_spinner_timer = lv_timer_create(spinner_progress_timer_cb, LV_DEF_REFR_PERIOD, NULL);
++
+     s_last_tick_ms = now_ms();
+     s_lvgl_inited = true;
+ 
+@@ -233,6 +273,7 @@
+     lv_deinit();
+ #endif
+     s_disp = NULL;
++    s_spinner_timer = NULL;
+     s_buf1.clear();
+     s_last_tick_ms = 0;
+     s_lvgl_inited = false;
+@@ -618,3 +659,64 @@
+ #endif
+     Py_RETURN_NONE;
+ }
++
++
++// --- Benchmark additions: Python entry points -------------------------------------
++
++PyObject *py_loading_spinner_set_progress(PyObject *self, PyObject *args) {
++    (void)self;
++    int percent = 0;
++    if (!PyArg_ParseTuple(args, "i", &percent)) {
++        return NULL;
++    }
++    s_spinner_progress.store(percent < 0 ? 0 : percent);
++    Py_RETURN_NONE;
++}
++
++PyObject *py_loading_spinner_set_period(PyObject *self, PyObject *args) {
++    (void)self;
++    unsigned int period = 0;
++    if (!PyArg_ParseTuple(args, "I", &period)) {
++        return NULL;
++    }
++    if (!s_spinner_timer || period == 0) {
++        PyErr_SetString(PyExc_RuntimeError, "no progress timer (call lvgl_init first) or zero period");
++        return NULL;
++    }
++    LvglLockGuard _lvgl_guard;
++    lv_timer_set_period(s_spinner_timer, period);
++    Py_RETURN_NONE;
++}
++
++PyObject *py_loading_spinner_autoadvance(PyObject *self, PyObject *args) {
++    (void)self;
++    int on = 0;
++    if (!PyArg_ParseTuple(args, "p", &on)) {
++        return NULL;
++    }
++    s_spinner_auto.store(on != 0);
++    Py_RETURN_NONE;
++}
++
++PyObject *py_set_refr_period(PyObject *self, PyObject *args) {
++    (void)self;
++    unsigned int period = 0;
++    if (!PyArg_ParseTuple(args, "I", &period)) {
++        return NULL;
++    }
++    if (!s_disp || period == 0) {
++        PyErr_SetString(PyExc_RuntimeError, "no display (call lvgl_init first) or zero period");
++        return NULL;
++    }
++    LvglLockGuard _lvgl_guard;
++    lv_timer_set_period(lv_display_get_refr_timer(s_disp), period);
++    Py_RETURN_NONE;
++}
++
++PyObject *py_flush_stats(PyObject *self, PyObject *args) {
++    (void)self;
++    (void)args;
++    return Py_BuildValue("(kKK)", (unsigned long)s_bench_flush_count.load(),
++                         (unsigned long long)s_bench_flush_ns.load(),
++                         (unsigned long long)s_bench_handler_ns.load());
++}
+--- a/native/python_bindings/module.cpp
++++ b/native/python_bindings/module.cpp
+@@ -13,6 +13,11 @@
+     {"set_resolution", (PyCFunction)py_set_resolution, METH_VARARGS | METH_KEYWORDS, "Switch LVGL display resolution (e.g. 240x240 to 320x240)."},
+     {"display_size", py_display_size, METH_NOARGS, "display_size(): (width, height) of the active LVGL display profile."},
+     {"lvgl_pump", (PyCFunction)py_lvgl_pump, METH_VARARGS | METH_KEYWORDS, "Pump LVGL timers/input for duration_ms."},
++    {"loading_spinner_set_progress", py_loading_spinner_set_progress, METH_VARARGS, "Benchmark build: post a percentage for the progress timer to apply."},
++    {"loading_spinner_set_period", py_loading_spinner_set_period, METH_VARARGS, "Benchmark build: set the progress timer period (ms)."},
++    {"loading_spinner_autoadvance", py_loading_spinner_autoadvance, METH_VARARGS, "Benchmark build: the progress timer moves the bar one percent per tick."},
++    {"set_refr_period", py_set_refr_period, METH_VARARGS, "Benchmark build: set the display refresh timer period (ms)."},
++    {"flush_stats", py_flush_stats, METH_NOARGS, "Benchmark build: (flush count, ns in flush, ns in lv_timer_handler)."},
+     {"set_flush_callback", py_set_flush_callback, METH_VARARGS, "Set display flush callback(area, bytes)."},
+     {"save_screen", py_save_screen, METH_NOARGS, "Save active LVGL screen for later restore."},
+     {"restore_screen", py_restore_screen, METH_NOARGS, "Restore previously saved LVGL screen."},
+--- a/native/python_bindings/module_internal.h
++++ b/native/python_bindings/module_internal.h
+@@ -125,6 +125,12 @@
+ PyObject *py_set_resolution(PyObject *self, PyObject *args, PyObject *kwargs);
+ PyObject *py_display_size(PyObject *self, PyObject *args);
+ PyObject *py_lvgl_pump(PyObject *self, PyObject *args, PyObject *kwargs);
++// Benchmark additions (lvgl_runtime.cpp)
++PyObject *py_loading_spinner_set_progress(PyObject *self, PyObject *args);
++PyObject *py_loading_spinner_set_period(PyObject *self, PyObject *args);
++PyObject *py_loading_spinner_autoadvance(PyObject *self, PyObject *args);
++PyObject *py_set_refr_period(PyObject *self, PyObject *args);
++PyObject *py_flush_stats(PyObject *self, PyObject *args);
+ PyObject *py_set_flush_callback(PyObject *self, PyObject *args);
+ PyObject *py_save_screen(PyObject *self, PyObject *args);
+ PyObject *py_restore_screen(PyObject *self, PyObject *args);
+--- a/sources/seedsigner-lvgl-screens/components/seedsigner/screens/loading_spinner_screen.cpp
++++ b/sources/seedsigner-lvgl-screens/components/seedsigner/screens/loading_spinner_screen.cpp
+@@ -36,9 +36,17 @@
+ //   text  (string, optional)   localized short status line shown above the
+ //          spinner, supplied by the host view layer (e.g. "Loading...");
+ //          omitted or empty -> no label.
++//   progress  (int 0..100, optional)  shows a progress bar and a percentage below the logo
++//          instead of the comet around it, for a task that can tell how far along it is.
++//          The host advances them through loading_spinner_set_progress(). They look like
++//          the animated-QR scan's (camera_preview_overlay.cpp). The comet would only slow
++//          the task down: drawing it takes CPU time all along.
++//   animate  (bool, optional, default true)  false leaves the comet out without showing a
++//          progress bar: a still screen for a task too short to need either. Drawing the
++//          comet would slow it down by more than the comet could show.
+ 
+ #include "screen_scaffold.h"  // parse_optional_screen_json_ctx, load_screen_and_cleanup_previous
+-#include "seedsigner.h"       // loading_spinner_screen decl
++#include "seedsigner.h"       // loading_spinner_screen + loading_spinner_set_progress decls
+ #include "gui_constants.h"    // btc_logo_for_active_profile, COMPONENT_PADDING, TOP_NAV_TITLE_FONT, BACKGROUND_COLOR, BITCOIN_ORANGE, BODY_FONT_COLOR
+ 
+ #include "lvgl.h"             // lv_arc / lv_image / lv_label / lv_timer + per-object style setters
+@@ -67,6 +75,32 @@
+ 
+ namespace {
+ 
++// The filled part of the live screen's progress bar and the percentage beside it, or
++// nullptr: what loading_spinner_set_progress() changes. The widget tree owns them.
++lv_obj_t *g_loading_spinner_fill    = nullptr;
++lv_obj_t *g_loading_spinner_percent = nullptr;
++
++// LV_EVENT_DELETE on the fill: forget both, unless a newer loading screen has already
++// registered its own (the next screen is built before this one is torn down).
++void loading_spinner_fill_cleanup_cb(lv_event_t *e) {
++    if (g_loading_spinner_fill != lv_event_get_target_obj(e)) return;
++    g_loading_spinner_fill    = nullptr;
++    g_loading_spinner_percent = nullptr;
++}
++
++// One piece of the progress bar: the track, or the fill inside it.
++lv_obj_t *loading_spinner_make_pill(lv_obj_t *parent, int32_t width, int32_t height, uint32_t color) {
++    lv_obj_t *pill = lv_obj_create(parent);
++    lv_obj_set_size(pill, width, height);
++    lv_obj_remove_flag(pill, (lv_obj_flag_t)(LV_OBJ_FLAG_CLICKABLE | LV_OBJ_FLAG_SCROLLABLE));
++    lv_obj_set_style_pad_all(pill, 0, LV_PART_MAIN);
++    lv_obj_set_style_border_width(pill, 0, LV_PART_MAIN);
++    lv_obj_set_style_radius(pill, height / 2, LV_PART_MAIN);
++    lv_obj_set_style_bg_color(pill, lv_color_hex(color), LV_PART_MAIN);
++    lv_obj_set_style_bg_opa(pill, LV_OPA_COVER, LV_PART_MAIN);
++    return pill;
++}
++
+ // Spin-driver context — allocated with `new` in the entry point and released with
+ // `delete` in loading_spinner_cleanup_cb (the timer is deleted there too: an
+ // lv_timer is not auto-freed with its objects).
+@@ -138,6 +172,16 @@
+ }  // namespace
+ 
+ 
++// Not self-locking, like the rest of this library: the host calls it on the UI thread or
++// under its LVGL lock.
++extern "C" void loading_spinner_set_progress(int percent) {
++    if (!g_loading_spinner_fill) return;
++    percent = LV_CLAMP(0, percent, 100);
++    lv_obj_set_width(g_loading_spinner_fill, lv_pct(percent));
++    lv_label_set_text(g_loading_spinner_percent, (std::to_string(percent) + "%").c_str());
++}
++
++
+ void loading_spinner_screen(void *ctx_json) {
+     // --- Config ---
+ 
+@@ -159,6 +203,10 @@
+     lv_obj_remove_flag(screen_root, LV_OBJ_FLAG_SCROLLABLE);
+ 
+     const int32_t screen_height = lv_display_get_vertical_resolution(NULL);
++    const bool has_progress = cfg.contains("progress") && cfg["progress"].is_number_integer();
++    const bool still        = cfg.contains("animate") && cfg["animate"].is_boolean() &&
++                              !cfg["animate"].get<bool>();
++    const bool has_comet    = !has_progress && !still;
+ 
+     // 2. Centered Bitcoin logo (baked asset, one per profile — orange disc + white ₿).
+     const lv_image_dsc_t *logo = btc_logo_for_active_profile();
+@@ -180,10 +228,14 @@
+     //    Trailing (dim) arc first so the bright head draws on top, then the bright head.
+     //    The dim segment sits immediately BEHIND the bright one so the pair reads as a
+     //    single comet (bright head [0,45], dim tail [-45,0]); a shared rotation spins them.
+-    lv_obj_t *dim_arc    = loading_spinner_make_comet_arc(screen_root, orbit_diameter, arc_width,
+-                                                          360 - arc_sweep, 360, arc_dim);
+-    lv_obj_t *bright_arc = loading_spinner_make_comet_arc(screen_root, orbit_diameter, arc_width,
+-                                                          0, arc_sweep, arc_bright);
++    lv_obj_t *dim_arc    = nullptr;
++    lv_obj_t *bright_arc = nullptr;
++    if (has_comet) {
++        dim_arc    = loading_spinner_make_comet_arc(screen_root, orbit_diameter, arc_width,
++                                                    360 - arc_sweep, 360, arc_dim);
++        bright_arc = loading_spinner_make_comet_arc(screen_root, orbit_diameter, arc_width,
++                                                    0, arc_sweep, arc_bright);
++    }
+ 
+     // 4. Optional status text, centered above the spinner (Python positions it in the
+     //    band between the screen top and the top of the orbit).
+@@ -202,6 +254,35 @@
+         }
+     }
+ 
++    // 5. Optional progress bar and percentage, as far below the orbit as the text is above
++    //    it. The scan's layout: they share the display's short side, inset twice on each end,
++    //    and the bar leaves room for "100%".
++    if (has_progress) {
++        const int32_t short_side   = LV_MIN(lv_display_get_horizontal_resolution(NULL), screen_height);
++        const int32_t orbit_bottom = (screen_height + logo_size) / 2 + orbit_gap;
++        const int32_t text_middle  = (screen_height - orbit_bottom + lv_font_get_line_height(&TOP_NAV_TITLE_FONT)) / 2;
++        const int32_t thickness    = LIST_ITEM_PADDING;
++
++        const int32_t row_width    = short_side - 4 * EDGE_PADDING;
++        const int32_t row_left     = (lv_display_get_horizontal_resolution(NULL) - row_width) / 2;
++        const int32_t row_middle   = screen_height - text_middle;
++
++        lv_point_t percent_size = {0, 0};
++        lv_text_get_size(&percent_size, "100%", &BUTTON_FONT, 0, 0, LV_COORD_MAX, LV_TEXT_FLAG_NONE);
++
++        lv_obj_t *track = loading_spinner_make_pill(screen_root, row_width - percent_size.x - EDGE_PADDING / 2,
++                                                    thickness, (uint32_t)INACTIVE_COLOR);
++        lv_obj_set_pos(track, row_left, row_middle - thickness / 2);
++        g_loading_spinner_fill = loading_spinner_make_pill(track, 0, thickness, (uint32_t)GREEN_INDICATOR_COLOR);
++        lv_obj_add_event_cb(g_loading_spinner_fill, loading_spinner_fill_cleanup_cb, LV_EVENT_DELETE, nullptr);
++
++        g_loading_spinner_percent = lv_label_create(screen_root);
++        lv_obj_set_style_text_font(g_loading_spinner_percent, &BUTTON_FONT, LV_PART_MAIN);
++        lv_obj_set_style_text_color(g_loading_spinner_percent, lv_color_hex(BODY_FONT_COLOR), LV_PART_MAIN);
++        lv_obj_align(g_loading_spinner_percent, LV_ALIGN_TOP_RIGHT, -row_left, row_middle - percent_size.y / 2);
++        loading_spinner_set_progress(cfg["progress"].get<int>());
++    }
++
+     // --- Animation setup ---
+ 
+     // Self-driven spin (see loading_spinner_spin_timer_cb): a clamped wall-clock
+@@ -211,9 +292,11 @@
+     // dim tail); the GIF path advances 70 ms/frame, each unclamped (< 60° step), for a
+     // seamless 7-frame loop. The DELETE callback on the root tears the timer + ctx down
+     // when the host's next screen replaces this one.
+-    loading_spinner_spin_ctx_t *ctx = new loading_spinner_spin_ctx_t{ bright_arc, dim_arc, nullptr, lv_tick_get(), 0 };
+-    ctx->timer = lv_timer_create(loading_spinner_spin_timer_cb, LOADING_SPINNER_SPIN_TICK_MS, ctx);
+-    lv_obj_add_event_cb(screen_root, loading_spinner_cleanup_cb, LV_EVENT_DELETE, ctx);
++    if (has_comet) {
++        loading_spinner_spin_ctx_t *ctx = new loading_spinner_spin_ctx_t{ bright_arc, dim_arc, nullptr, lv_tick_get(), 0 };
++        ctx->timer = lv_timer_create(loading_spinner_spin_timer_cb, LOADING_SPINNER_SPIN_TICK_MS, ctx);
++        lv_obj_add_event_cb(screen_root, loading_spinner_cleanup_cb, LV_EVENT_DELETE, ctx);
++    }
+ 
+     // Screensaver policy: the spinner shows while a long host task runs with zero input, so
+     // the saver must never cover it — default_allow=false. The flag suppresses the saver
+--- a/sources/seedsigner-lvgl-screens/components/seedsigner/seedsigner.h
++++ b/sources/seedsigner-lvgl-screens/components/seedsigner/seedsigner.h
+@@ -91,6 +91,9 @@
+ void seed_review_passphrase_screen(void *ctx_json);
+ void seed_words_screen(void *ctx_json);
+ void loading_spinner_screen(void *ctx_json);
++// Advance the progress bar and percentage on a live loading_spinner_screen (0 to 100), in
++// place. Does nothing unless such a screen is active and was built with one.
++void loading_spinner_set_progress(int percent);
+ void qr_display_screen(void *ctx_json);
+ // Zoomed, pannable SeedQR transcription view (parity with Python
+ // SeedTranscribeSeedQRZoomedInScreen). Renders the QR oversized (fat round modules),

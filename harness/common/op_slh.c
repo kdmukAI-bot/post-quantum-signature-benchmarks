@@ -1,7 +1,8 @@
 /*
  * SLH-DSA-SHA2-128s and Blockstream's reduced "SPHINCS+ 2^40" set, mirroring
  * third_party/jade-hbs/main/process/sign_slh_dsa.c (same parameters, keys, and library
- * calls; no progress callback, no leaf cache, no NVS write).
+ * calls; no progress callback, no leaf cache, no NVS write). Built with PQB_TOP_LEAVES,
+ * the sign ops use a top-layer leaf cache (see top_leaves_for() below).
  *
  * Verify ops (slh_dsa_verify, sphincs40_verify) time slh_verify() on the signature of
  * message x % PQB_VEC_N made by the host with the same key (embedded vectors). The
@@ -30,6 +31,47 @@ static void noop_progress(uint16_t current, void* userdata)
     (void)userdata;
 }
 
+#ifdef PQB_TOP_LEAVES
+/*
+ * PQB_TOP_LEAVES (off by default): the sign ops pass slh_sign() the top layer's tree
+ * leaves, as a wallet would that kept them from key generation beside the secret key
+ * (slhdsa-c: slh_keygen_internal() writes them through top_leaves_out, and slh_sign()
+ * reads them through top_leaves). They are public values, (1 << hp) * n bytes (8 KB for
+ * both parameter sets here). This harness computes them once per process and key,
+ * untimed, before the first signature, and checks that the key generation's PK.root
+ * matches the key's. Signatures are the same bytes as without the leaves.
+ */
+static const uint8_t* top_leaves_for(int is_standard, const uint8_t* sk, const slh_param_t* prm)
+{
+    static uint8_t* cache[2];
+    uint8_t** slot = &cache[is_standard ? 1 : 0];
+    if (!*slot) {
+        const size_t n = prm->n;
+        uint8_t* leaves = malloc(n << prm->hp);
+        uint8_t sk_out[64];
+        uint8_t pk_out[32];
+        if (!leaves) {
+            return NULL;
+        }
+        slh_keygen_internal(sk_out, pk_out, sk, sk + n, sk + 2 * n, prm, leaves);
+        if (memcmp(pk_out + n, sk + 3 * n, n)) {
+            free(leaves);
+            return NULL;
+        }
+        *slot = leaves;
+    }
+    return *slot;
+}
+#endif
+
+#ifdef PQB_SLH_HOOK
+/* PQB_SLH_HOOK (off by default): the board's build replaces some of the parameter set's
+ * hash functions (prm->chain and the like) with its own, which must give the same bytes.
+ * The ESP32 builds define it with PQB_SLH_COMPRESS=hwchain
+ * (sha256_compress_hwchain.c). */
+void pqb_slh_hook(slh_param_t* prm);
+#endif
+
 static void get_params(int is_standard, slh_param_t* prm)
 {
     if (is_standard) {
@@ -44,6 +86,9 @@ static void get_params(int is_standard, slh_param_t* prm)
         prm->k = 10;
         prm->lg_w = 4;
     }
+#ifdef PQB_SLH_HOOK
+    pqb_slh_hook(prm);
+#endif
 }
 
 static int run_slh_verify(int is_standard, uint32_t x, op_result_t* r)
@@ -121,7 +166,8 @@ int run_slh_op(const char* op, uint32_t x, op_result_t* r)
         r->out_len = sizeof(sk);
         r->out = malloc(r->out_len);
         memcpy(r->out, sk, sizeof(sk));
-        /* FIPS 205 sk = SK.seed || SK.prf || PK.seed || PK.root, and pk = PK.seed || PK.root */
+        /* FIPS 205 sk = SK.seed || SK.prf || PK.seed || PK.root,
+         * and pk = PK.seed || PK.root */
         r->verified = !memcmp(sk + 2 * n, pk, 2 * n);
         return 1;
     }
@@ -129,12 +175,19 @@ int run_slh_op(const char* op, uint32_t x, op_result_t* r)
     uint8_t sk[64];
     hex_to_bytes(is_standard ? SK_STANDARD_HEX : SK_CUSTOM_HEX, sk, sizeof(sk));
     const size_t sig_len = slh_sig_sz(&prm);
+    const uint8_t* top_leaves = NULL;
+#ifdef PQB_TOP_LEAVES
+    top_leaves = top_leaves_for(is_standard, sk, &prm);
+    if (!top_leaves) {
+        return -1;
+    }
+#endif
     uint8_t* sig = malloc(sig_len);
 
     timer_start(&t);
     pqb_core_begin();
     const size_t written =
-        slh_sign(sig, in, 32, NULL, 0, sk, NULL, &prm, noop_progress, NULL, NULL);
+        slh_sign(sig, in, 32, NULL, 0, sk, NULL, &prm, noop_progress, NULL, top_leaves);
     pqb_core_end();
     timer_stop(&t, r);
 

@@ -87,10 +87,35 @@
 #                            combined object, which the SDK's linker script then places
 #                            in .data (copied to SRAM at boot), and both lower the default
 #                            FreeRTOS heap to 200 KiB to make room.
+#   PQB_ECC_WOLF_TABLE_SRAM=1  speed exploration, with PQB_ECC_WOLF=cortexm: wolfSSL's
+#                            P-521 base-point table (p521_table, 34 KiB, read whole at
+#                            every lookup with a secret scalar) in SRAM as well, renamed
+#                            the same way
 # Round 6 (the SHRINCS draft, job sets "sbip", "sbiptree", and "sbipsl"):
-#   PQB_SBIP=1               add harness/common/op_shrincs_bip.c and the draft's stateful path
-#                            (harness/common/shrincs_bip/shrincs_sf.c), which
+#   PQB_SBIP=1               add harness/common/op_shrincs_bip.c and the draft's stateful
+#                            path (harness/common/shrincs_bip/shrincs_sf.c), which
 #                            PQB_PLACEMENT=hot places in SRAM with the other scheme code
+# Speed exploration for SPHINCS+ 2^40 signing (the SHRINCS draft's stateless path). All
+# off by default; the builds above are unchanged by them:
+#   PQB_SPX_SET=1            add the job sets "spx" (SPHINCS+ 2^40 signing) and "spxk"
+#                            (its key generation, signing, and verification), as on the
+#                            ESP32 boards
+#   PQB_TOP_LEAVES=1         the SLH-DSA sign ops pass slh_sign() the top layer's leaves,
+#                            kept from key generation (harness/common/op_slh.c)
+#   PQB_SLH_COMPRESS=xrp     as reg, and the SLH-DSA ops' F, H, PRF, T_l, and WOTS+ chain
+#                            hashes drive the accelerator directly (sha256_compress_xrp.c,
+#                            through the PQB_SLH_HOOK of harness/common/op_slh.c;
+#                            PQB_XRP_HOOK=0 leaves the hook out). Adds the job set "xmb",
+#                            a microbenchmark of one chain step (x_rp_mb.c).
+#   PQB_XRP_DC=1             with xrp: core 1 computes hypertree leaves in software while
+#                            core 0 signs (sha256_compress_xrp.c); Blockstream's own
+#                            two-core paths stay off (PQB_DUAL_CORE=0)
+#   PQB_XRP_PROF=1           with xrp, for diagnosis: a "#xrpprof" line after each run
+#                            with the cycles of a signature's FORS part and hypertree part
+#   PQB_SBIP_SL_SPEED=1      with PQB_SBIP: the draft's stateless ops also get the options
+#                            above (PQB_TOP_LEAVES for sbip_sign_sl; the xrp hook, and
+#                            with it PQB_XRP_DC, for both)
+#                            (harness/common/op_shrincs_bip.c)
 cmake_minimum_required(VERSION 3.13)
 
 if(NOT DEFINED PICO_BOARD)
@@ -222,6 +247,13 @@ endif()
 if(PQB_SLH_COMPRESS STREQUAL "asm" OR PQB_SLH_COMPRESS STREQUAL "mb"
    OR PQB_FALLBACK STREQUAL "asm")
     list(APPEND COMPRESS_SRCS ${CMAKE_CURRENT_LIST_DIR}/sha256_armv4_thumb.S)
+    # Its #include "../harness/linux/..." resolves from a directory one level below the
+    # workspace root, which none of the target's include directories is
+    set_source_files_properties(${CMAKE_CURRENT_LIST_DIR}/sha256_armv4_thumb.S PROPERTIES
+        INCLUDE_DIRECTORIES ${PQB_ROOT}/harness)
+endif()
+if(PQB_SLH_COMPRESS STREQUAL "xrp")
+    list(APPEND COMPRESS_SRCS ${CMAKE_CURRENT_LIST_DIR}/x_rp_mb.c)
 endif()
 set(RP_SRCS bench_rp.c pqb_rp_alloc.c pqb_rp_fault.c sha512_slhdsa.c vectors_blob_rp.c)
 if(PQB_MICROBENCH)
@@ -304,6 +336,14 @@ if(PQB_ECC)
         if(PQB_ECC_SRAM STREQUAL "code")
             list(APPEND ECC_RENAME --rename-section .text=.time_critical.pqb_ecc)
         endif()
+    endif()
+    if(PQB_ECC_WOLF_TABLE_SRAM)
+        if(NOT PQB_ECC_WOLF STREQUAL "cortexm")
+            message(FATAL_ERROR "PQB_ECC_WOLF_TABLE_SRAM needs PQB_ECC_WOLF=cortexm")
+        endif()
+        set_source_files_properties(${WOLF_DIR}/wolfcrypt/src/sp_cortexm.c PROPERTIES
+            COMPILE_OPTIONS -fdata-sections)
+        list(APPEND ECC_RENAME --rename-section .rodata.p521_table=.data.pqb_wolf_p521)
     endif()
     target_compile_definitions(pqb_ecc_parts PRIVATE
         MBEDTLS_CONFIG_FILE="pqb_mbedtls_config.h"
@@ -401,6 +441,29 @@ if(PQB_ECC)
 endif()
 if(PQB_SBIP)
     target_compile_definitions(pqb_rp PRIVATE PQB_SBIP=1)
+endif()
+if(PQB_SPX_SET)
+    target_compile_definitions(pqb_rp PRIVATE PQB_SPX_SET=1)
+endif()
+if(PQB_TOP_LEAVES)
+    target_compile_definitions(pqb_rp PRIVATE PQB_TOP_LEAVES=1)
+endif()
+if(PQB_SBIP_SL_SPEED)
+    target_compile_definitions(pqb_rp PRIVATE PQB_SBIP_SL_SPEED=1)
+endif()
+if(PQB_SLH_COMPRESS STREQUAL "xrp")
+    target_compile_definitions(pqb_rp PRIVATE PQB_XRP=1)
+    if(NOT DEFINED PQB_XRP_HOOK OR PQB_XRP_HOOK)
+        target_compile_definitions(pqb_rp PRIVATE PQB_SLH_HOOK=1)
+    endif()
+    if(PQB_XRP_DC)
+        target_compile_definitions(pqb_rp PRIVATE PQB_XRP_DC=1)
+    endif()
+    if(PQB_XRP_PROF)
+        target_compile_definitions(pqb_rp PRIVATE PQB_XRP_PROF=1)
+    endif()
+elseif(PQB_XRP_DC)
+    message(FATAL_ERROR "PQB_XRP_DC needs PQB_SLH_COMPRESS=xrp")
 endif()
 if(PQB_FALLBACK STREQUAL "asm")
     target_compile_definitions(pqb_rp PRIVATE PQB_RPH_SOFT_FN=sha2_256_compress_asm)

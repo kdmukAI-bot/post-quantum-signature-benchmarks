@@ -4,7 +4,7 @@
 #   r5_build_all.sh <pi0w|pi02w|p4|s3|rp2350> ...
 #
 # Output: harness/linux/build/r5-<target>-shrincsB-openssl-ecc*, harness/esp-idf/
-# build-<board>-ecc-*, and harness/pico/build-r5-ecc-*. The build's name is the `variant`
+# build/<board>-ecc-*, and harness/pico/build/r5-ecc-*. The build's name is the `variant`
 # column of its rows in results/summary.csv (round r5); the Pi boards' level 1 and 2
 # figures both come from the build without a suffix. Options: the headers of
 # harness/linux/Makefile and harness/pico/CMakeLists.txt, and
@@ -98,6 +98,9 @@ for board in "$@"; do
         rp l3-sram-code-wolf "${RPL3[@]}" -DPQB_ECC_SRAM=code -DPQB_ECC_WOLF=cortexm
         rp l3-sram-code-wolf-o3 "${RPL3[@]}" -DPQB_ECC_SRAM=code -DPQB_ECC_WOLF=cortexm \
             -DPQB_OPT=O3
+        # The same with wolfSSL's table of precomputed points in SRAM as well.
+        rp l3-sram-code-wolf-o3-wtab "${RPL3[@]}" -DPQB_ECC_SRAM=code -DPQB_ECC_WOLF=cortexm \
+            -DPQB_OPT=O3 -DPQB_ECC_WOLF_TABLE_SRAM=1
         ;;
     *) echo "unknown board: $board (pi0w, pi02w, p4, s3, rp2350)" >&2; exit 2 ;;
     esac

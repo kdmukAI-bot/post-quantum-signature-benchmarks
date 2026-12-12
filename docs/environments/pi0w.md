@@ -1,6 +1,7 @@
 # Environment: Pi Zero (a Pi Zero W)
 
-All rounds ran on one board with the same OS image and toolchain.
+All rounds ran on one board with the same toolchain, and on the same OS image except the
+seventh round's GPU figures (below).
 
 - **Device:** Raspberry Pi Zero W Rev 1.1 (`/proc/cpuinfo`: BCM2835, ARMv6 processor rev
   7, CPU part 0xb76, ARM1176JZF-S), 475,896 KiB of RAM visible to Linux (`free`), no swap.
@@ -26,3 +27,10 @@ All rounds ran on one board with the same OS image and toolchain.
   options: `scripts/r5_build_all.sh`.
 - **The current SHRINCS draft (round 6):** the hash-based schemes' one-core build for each
   level, with the same toolchain. Build options: `scripts/r6_build_all.sh`.
+- **Optimized code (round 7):** the ARM-only build ran on the same image as the other
+  rounds. The GPU figures ran on a development kernel built with `CONFIG_BCM_VCIO` (the
+  firmware mailbox driver, `/dev/vcio`), with the same user space; SeedSigner OS's Pi Zero
+  kernel leaves that option out. The ARM-only build took 0.3% less time on that kernel than
+  on the image's own. The figure with the progress bar comes from a prototype signing
+  application ([seedsigner-p2mr-prototype](https://github.com/kdmukAI-bot/seedsigner-p2mr-prototype))
+  on the same development kernel, with the board's display attached.

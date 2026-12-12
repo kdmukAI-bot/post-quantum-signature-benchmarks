@@ -1,7 +1,7 @@
 # ESP-IDF build of the shared benchmark (harness/common) over Blockstream's Jade scheme
 # sources. The scheme sources are copied from third_party/jade-hbs at configure time
-# (unmodified apart from renaming slhdsa-c's sha2_256_compress so a replacement can stand in
-# for it).
+# (unmodified apart from renaming slhdsa-c's sha2_256_compress so a replacement can stand
+# in for it).
 #
 # Cache variables (pass with idf.py -D...):
 #   PQB_SHRINCS=B|L             SHRINCS variant (default B)
@@ -11,8 +11,8 @@
 #   PQB_RUNS=N                  runs per timed operation (default 10)
 #   PQB_DUAL_CORE=1             enable Blockstream's dual-core paths in slh_dsa.c and
 #                               wots_c.c (their "Comment to make it multithread" defines)
-#   PQB_SHA_API=mbedtls|direct  how SHRINCS and XMSS hash: ESP-IDF's mbedTLS (default), or a
-#                               direct SHA-256 API over slhdsa-c's code and the selected
+#   PQB_SHA_API=mbedtls|direct  how SHRINCS and XMSS hash: ESP-IDF's mbedTLS (default), or
+#                               a direct SHA-256 API over slhdsa-c's code and the selected
 #                               compression function (no mbedTLS locking per call)
 #
 # Optimization options (added later; all default off, and the builds above are unchanged):
@@ -20,16 +20,18 @@
 #                              hold, compression function in IRAM
 #                              (sha256_compress_hwreg.c)
 #   PQB_SLH_COMPRESS=hwshadow  as hwreg, writing only the message-register words that
-#                              changed since the previous block (sha256_compress_hwshadow.c)
+#                              changed since the previous block
+#                              (sha256_compress_hwshadow.c)
 #   PQB_SLH_COMPRESS=hwmin     as hwshadow, and no state-register writes for blocks that
 #                              start from the initial value or continue the previous block
 #                              (sha256_compress_hwmin.c)
 #   PQB_SLH_COMPRESS=hwshare   as hwshadow, and the second core uses the SHA peripheral
 #                              while the first core is not hashing
 #                              (sha256_compress_hwshare.c; dual-core builds)
-#   PQB_SLH_COMPRESS=hwshareslh  as hwshare for SLH-DSA operations, as hwshadow for SHRINCS
-#                              and XMSS (sha256_compress_hwshareslh.c)
-#   PQB_SLH_COMPRESS=mb        run-time selectable, counting backend for the microbenchmark
+#   PQB_SLH_COMPRESS=hwshareslh  as hwshare for SLH-DSA operations, as hwshadow for
+#                              SHRINCS and XMSS (sha256_compress_hwshareslh.c)
+#   PQB_SLH_COMPRESS=mb        run-time selectable, counting backend for the
+#                              microbenchmark
 #   PQB_DIRECT_FAST=1          with PQB_SHA_API=direct: the context API with fewer copies
 #                              (sha256_ctx_fast.c instead of sha256_ctx_direct.c)
 #   PQB_MICROBENCH=1           run the SHA-256 compression microbenchmark instead of the
@@ -37,7 +39,8 @@
 #                              PQB_SHA_API=direct)
 #   PQB_IRAM=1                 place the scheme code and the SHA-256 code in IRAM
 #                              (linker fragment pqb_iram.lf; no source changes)
-#   PQB_COPTS="-O3;..."        extra compile options for this component, after the defaults
+#   PQB_COPTS="-O3;..."        extra compile options for this component, after the
+#                              defaults
 #   PQB_SCREEN=1               signing operations only, without the self-tests (screening)
 #   PQB_TAG=text               appended to the variant string, to label optimized builds
 #
@@ -81,9 +84,68 @@
 # are sdkconfig options; sdkconfig.ecc-l1 turns the chip's cryptography hardware off.
 #
 # Round 6, the SHRINCS draft (off by default; the builds above are unchanged):
-#   PQB_SBIP=1             add the ops of harness/common/op_shrincs_bip.c (job sets "sbip",
-#                          "sbiptree", and "sbipsl"). With PQB_IRAM, the stateful path's
-#                          code goes to IRAM too (pqb_iram_sbip.lf).
+#   PQB_SBIP=1             add the ops of harness/common/op_shrincs_bip.c (job sets
+#                          "sbip", "sbiptree", and "sbipsl"). With PQB_IRAM, the stateful
+#                          path's code goes to IRAM too (pqb_iram_sbip.lf).
+#
+# Speed exploration for SPHINCS+ 2^40 signing (the SHRINCS draft's stateless path) on the
+# ESP32-S3 (all off by default; the builds above are unchanged):
+#   PQB_SPX_SET=1          add the job sets "spx" (SPHINCS+ 2^40 signing) and "spxk" (its
+#                          key generation, signing, and verification), and with PQB_ECC
+#                          "p521x" (P-521 signing and verification alone)
+#   PQB_TOP_LEAVES=1       the SLH-DSA sign ops pass slh_sign() the top layer's leaves,
+#                          kept from key generation (harness/common/op_slh.c)
+#   PQB_SLH_COMPRESS=hwchain  as hwshadow, and the WOTS+ chains of the SLH-DSA ops drive
+#                          the SHA unit directly (sha256_compress_hwchain.c, through the
+#                          PQB_SLH_HOOK of harness/common/op_slh.c)
+#   PQB_HWCHAIN=N          with hwchain: 1 (default) the WOTS+ chains only; 2 also the
+#                          FORS values and leaves, F, H, and T_l; 3 also two whole chains
+#                          in turn, each one's block written while the other's hashes; 4
+#                          also FORS leaves in pairs the same way, and blocks built as
+#                          words
+#   PQB_HWC_VREAD=1        with hwchain level 3 or more: read each result with one 128-bit
+#                          vector load (hwc_next())
+#   PQB_HWC_HSPLIT=1       with hwchain level 3 or more: write half the state words before
+#                          reading the result (a slower timing variant)
+#   PQB_HWC_DUAL=N         with hwchain level 3 or more: a task on the second core
+#                          computes the last N chains of each WOTS+ public key in plain C
+#                          while the first core computes the others with the SHA unit
+#   PQB_HWC_DUAL_FORS=M    with PQB_HWC_DUAL: the second core also computes the last M
+#                          leaves (a multiple of 8) of each FORS tree's largest subtree
+#   PQB_HWC_FB=B           with hwchain level 4: FORS leaves in batches of B (4 or 8)
+#                          instead of pairs
+#   PQB_HWC_TP=1           with hwchain level 3 or more: T_l writes each block while the
+#                          previous one hashes
+#   PQB_X_PROBE=1          add the job set "xprobe": the SHA unit access probe of
+#                          x_s3_probe.c (vector loads and stores, writes while hashing)
+#   PQB_P521_INV=1         with PQB_ECC: mbedTLS's modular inversions for moduli of up to
+#                          521 bits use constant-time safegcd (x_s3_p521.c, linked with
+#                          --wrap=mbedtls_mpi_gcd_modinv_odd)
+#   PQB_P521_MUL=1         with PQB_ECC: mbedTLS's multiplications of numbers of up to 17
+#                          limbs need no heap copy, and squares compute each cross product
+#                          once (x_s3_p521.c, linked with --wrap=mbedtls_mpi_mul_mpi)
+#   PQB_P521_HWMUL=1       with PQB_P521_MUL: those multiplications run on the RSA
+#                          accelerator, driven directly and kept on, on the core that runs
+#                          the benchmark task (the other core multiplies in software)
+#                          (PQB_COPTS=-DPQB_P521_HWWORDS=15: the unit multiplies the low
+#                          15 limbs, the processor the rest meanwhile; -DPQB_P521_HWNOZ=1:
+#                          no zeros written below Y, which the TRM does not cover;
+#                          -DPQB_P521_HWSHARE=1: either core uses the unit when it is
+#                          free, and multiplies in software otherwise)
+#   PQB_P521_CSEL=1        with PQB_ECC: mbedTLS's constant-time conditional assignment
+#                          does less work per limb (x_s3_p521.c, linked with
+#                          --wrap=mbedtls_mpi_safe_cond_assign)
+#   PQB_P521_MODP=1        with one of the other PQB_P521_ options: P-521 groups reduce
+#                          mod p in one pass (x_s3_p521.c, linked with
+#                          --wrap=mbedtls_ecp_group_load)
+#   PQB_P521_PROF=1        diagnostics, with PQB_P521_MUL, PQB_P521_CSEL, and
+#                          PQB_P521_MODP: time one k*G and print the cycles of each
+#                          big-number function that ecp.c calls (pass-through --wrap of
+#                          each)
+#   PQB_P521_DUAL=1        with PQB_ECC: ECDSA signing over P-521 computes its nonce point
+#                          on both cores, the scalar split in two (x_s3_p521.c, linked
+#                          with --wrap=mbedtls_ecp_mul_restartable;
+#                          PQB_COPTS=-DPQB_P521_SPLIT=H moves the split from bit 264)
 
 set(PQB_ROOT ${CMAKE_CURRENT_LIST_DIR}/../../..)
 set(JADE_MAIN ${PQB_ROOT}/third_party/jade-hbs/main)
@@ -128,6 +190,19 @@ if(PQB_ECC AND PQB_ECC_IRAM)
     if(PQB_ECC_IRAM EQUAL 2)
         list(APPEND PQB_LDFRAGMENTS pqb_ecc_iram_verify.lf)
     endif()
+endif()
+if(PQB_X_PROBE)
+    list(APPEND PQB_EXTRA_SRCS x_s3_probe.c)
+endif()
+if(PQB_P521_MODP AND NOT (PQB_P521_DUAL OR PQB_P521_INV OR PQB_P521_MUL OR PQB_P521_CSEL))
+    # op_ecc.c runs the self-checks only when one of the others is set
+    message(FATAL_ERROR "PQB_P521_MODP needs one of the other PQB_P521_ options")
+endif()
+if(PQB_P521_DUAL OR PQB_P521_INV OR PQB_P521_MUL OR PQB_P521_CSEL)
+    if(NOT PQB_ECC)
+        message(FATAL_ERROR "the PQB_P521_ options need PQB_ECC")
+    endif()
+    list(APPEND PQB_EXTRA_SRCS x_s3_p521.c)
 endif()
 if(PQB_SBIP)
     list(APPEND PQB_EXTRA_SRCS ${PQB_ROOT}/harness/common/op_shrincs_bip.c
@@ -287,6 +362,75 @@ if(PQB_SCREEN)
 endif()
 if(PQB_SBIP)
     target_compile_definitions(${COMPONENT_LIB} PRIVATE PQB_SBIP=1)
+endif()
+if(PQB_SPX_SET)
+    target_compile_definitions(${COMPONENT_LIB} PRIVATE PQB_SPX_SET=1)
+endif()
+if(PQB_TOP_LEAVES)
+    target_compile_definitions(${COMPONENT_LIB} PRIVATE PQB_TOP_LEAVES=1)
+endif()
+if(PQB_SLH_COMPRESS STREQUAL "hwchain")
+    target_compile_definitions(${COMPONENT_LIB} PRIVATE PQB_SLH_HOOK=1)
+    if(DEFINED PQB_HWCHAIN AND NOT PQB_HWCHAIN STREQUAL "")
+        target_compile_definitions(${COMPONENT_LIB} PRIVATE PQB_HWCHAIN=${PQB_HWCHAIN})
+    endif()
+    foreach(opt PQB_HWC_HSPLIT PQB_HWC_VREAD PQB_HWC_TP)
+        if(${opt})
+            target_compile_definitions(${COMPONENT_LIB} PRIVATE ${opt}=1)
+        endif()
+    endforeach()
+    if(PQB_HWC_DUAL)
+        target_compile_definitions(${COMPONENT_LIB} PRIVATE PQB_HWC_DUAL=${PQB_HWC_DUAL})
+    endif()
+    if(PQB_HWC_DUAL_FORS)
+        target_compile_definitions(${COMPONENT_LIB} PRIVATE
+            PQB_HWC_DUAL_FORS=${PQB_HWC_DUAL_FORS})
+    endif()
+    if(PQB_HWC_FB)
+        target_compile_definitions(${COMPONENT_LIB} PRIVATE PQB_HWC_FB=${PQB_HWC_FB})
+    endif()
+endif()
+if(PQB_X_PROBE)
+    target_compile_definitions(${COMPONENT_LIB} PRIVATE PQB_X_PROBE=1)
+endif()
+if(PQB_P521_DUAL)
+    target_compile_definitions(${COMPONENT_LIB} PRIVATE PQB_P521_DUAL=1)
+    target_link_libraries(${COMPONENT_LIB} INTERFACE
+        "-Wl,--wrap=mbedtls_ecp_mul_restartable")
+endif()
+if(PQB_P521_INV)
+    target_compile_definitions(${COMPONENT_LIB} PRIVATE PQB_P521_INV=1)
+    target_link_libraries(${COMPONENT_LIB} INTERFACE
+        "-Wl,--wrap=mbedtls_mpi_gcd_modinv_odd")
+endif()
+if(PQB_P521_MUL)
+    target_compile_definitions(${COMPONENT_LIB} PRIVATE PQB_P521_MUL=1)
+    target_link_libraries(${COMPONENT_LIB} INTERFACE "-Wl,--wrap=mbedtls_mpi_mul_mpi")
+endif()
+if(PQB_P521_PROF)
+    # diagnostics only (x_s3_p521.c): pass-through wraps that time ecp.c's big-number
+    # calls
+    target_compile_definitions(${COMPONENT_LIB} PRIVATE PQB_P521_PROF=1)
+    foreach(f mbedtls_mpi_copy mbedtls_mpi_cmp_int mbedtls_mpi_cmp_mpi mbedtls_mpi_lset
+            mbedtls_mpi_sub_mpi mbedtls_mpi_sub_abs mbedtls_mpi_add_mpi mbedtls_mpi_shift_l
+            mbedtls_mpi_get_bit mbedtls_mpi_mul_int mbedtls_mpi_free mbedtls_mpi_init)
+        target_link_libraries(${COMPONENT_LIB} INTERFACE "-Wl,--wrap=${f}")
+    endforeach()
+endif()
+if(PQB_P521_MODP)
+    target_compile_definitions(${COMPONENT_LIB} PRIVATE PQB_P521_MODP=1)
+    target_link_libraries(${COMPONENT_LIB} INTERFACE "-Wl,--wrap=mbedtls_ecp_group_load")
+endif()
+if(PQB_P521_HWMUL)
+    if(NOT PQB_P521_MUL)
+        message(FATAL_ERROR "PQB_P521_HWMUL needs PQB_P521_MUL")
+    endif()
+    target_compile_definitions(${COMPONENT_LIB} PRIVATE PQB_P521_HWMUL=1)
+endif()
+if(PQB_P521_CSEL)
+    target_compile_definitions(${COMPONENT_LIB} PRIVATE PQB_P521_CSEL=1)
+    target_link_libraries(${COMPONENT_LIB} INTERFACE
+        "-Wl,--wrap=mbedtls_mpi_safe_cond_assign")
 endif()
 if(PQB_ECC)
     target_compile_definitions(${COMPONENT_LIB} PRIVATE PQB_ECC=1)

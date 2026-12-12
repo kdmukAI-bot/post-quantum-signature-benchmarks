@@ -89,6 +89,13 @@ static void noop_progress(uint16_t current, void* userdata)
     (void)userdata;
 }
 
+#if defined(PQB_SBIP_SL_SPEED) && defined(PQB_SLH_HOOK)
+/* PQB_SBIP_SL_SPEED (off by default; harness/pico's speed exploration): the stateless
+ * path gets op_slh.c's speed options. With PQB_SLH_HOOK, the board's hash functions
+ * replace slhdsa-c's in the parameter set; with PQB_TOP_LEAVES, see sl_top_leaves(). */
+void pqb_slh_hook(slh_param_t* prm);
+#endif
+
 static void get_params(slh_param_t* prm)
 {
     memcpy(prm, &slh_dsa_sha2_128s, sizeof(*prm));
@@ -100,6 +107,9 @@ static void get_params(slh_param_t* prm)
     prm->k = 10;
     prm->lg_w = 4;
     prm->m = 24; /* ceil(130 / 8) + ceil(36 / 8) + ceil(9 / 8) */
+#if defined(PQB_SBIP_SL_SPEED) && defined(PQB_SLH_HOOK)
+    pqb_slh_hook(prm);
+#endif
 }
 
 /* Makes s_key the signing key with this tree, with the nodes in memory only if asked. The
@@ -264,6 +274,31 @@ static int run_verify(const tree_type_t* type, long ctr, uint32_t x, op_result_t
     return 1;
 }
 
+#if defined(PQB_SBIP_SL_SPEED) && defined(PQB_TOP_LEAVES)
+/* The top layer's leaves of the signing key's stateless part, as op_slh.c's
+ * top_leaves_for(): (1 << hp) * n bytes (8 KB), computed once, untimed, with a check that
+ * key generation gives the key's PK.root. Signatures are the same bytes as without. */
+static const uint8_t* sl_top_leaves(const slh_param_t* prm)
+{
+    static uint8_t* leaves;
+    if (!leaves) {
+        uint8_t sk_out[4 * N], pk_out[2 * N];
+        const uint8_t* k = s_key.sl_key;
+        uint8_t* l = malloc(N << prm->hp);
+        if (!l) {
+            return NULL;
+        }
+        slh_keygen_internal(sk_out, pk_out, k, k + N, k + 2 * N, prm, l);
+        if (memcmp(pk_out + N, k + 3 * N, N)) {
+            free(l);
+            return NULL;
+        }
+        leaves = l;
+    }
+    return leaves;
+}
+#endif
+
 static int run_stateless(int is_sign, uint32_t x, op_result_t* r)
 {
     slh_param_t prm;
@@ -272,6 +307,13 @@ static int run_stateless(int is_sign, uint32_t x, op_result_t* r)
         return -1;
     }
     get_params(&prm);
+    const uint8_t* top_leaves = NULL;
+#if defined(PQB_SBIP_SL_SPEED) && defined(PQB_TOP_LEAVES)
+    top_leaves = sl_top_leaves(&prm);
+    if (!top_leaves) {
+        return -1;
+    }
+#endif
     const uint8_t* pk = s_key.sl_key + 2 * N;
     const size_t slh_len = slh_sig_sz(&prm);
     r->out_len = 1 + slh_len;
@@ -288,7 +330,7 @@ static int run_stateless(int is_sign, uint32_t x, op_result_t* r)
     pqb_core_begin();
     r->out[0] = STATELESS_INDICATOR;
     const size_t written = slh_sign(r->out + 1, bound, sizeof(bound), NULL, 0, s_key.sl_key,
-                                    NULL, &prm, noop_progress, NULL, NULL);
+                                    NULL, &prm, noop_progress, NULL, top_leaves);
     pqb_core_end();
     timer_stop(&t, is_sign ? r : &ignored);
 

@@ -90,6 +90,11 @@
 #include "secp256k1_extrakeys.h"
 #include "secp256k1_schnorrsig.h"
 
+#if defined(PQB_P521_DUAL) || defined(PQB_P521_INV) || defined(PQB_P521_MUL) \
+    || defined(PQB_P521_CSEL)
+void pqb_p521_prepare(void); /* harness/esp-idf/main/x_s3_p521.c */
+#endif
+
 /* libsecp256k1 table settings, passed to op_ecc.c as well so they can be reported */
 #ifndef PQB_SECP_WINDOW
 #define PQB_SECP_WINDOW 15
@@ -235,6 +240,13 @@ static int run_mbedtls_op(const mb_curve_t* c, const char* kind, uint32_t x, op_
     const size_t dlen = mb_digest(c, msg, dig);
 
     if (!strcmp(kind, "sign")) {
+#if defined(PQB_P521_DUAL) || defined(PQB_P521_INV) || defined(PQB_P521_MUL) \
+    || defined(PQB_P521_CSEL)
+        /* speed exploration, off by default: harness/esp-idf/main/x_s3_p521.c */
+        if (c->gid == MBEDTLS_ECP_DP_SECP521R1) {
+            pqb_p521_prepare();
+        }
+#endif
         timer_start(&t);
         const int e = mbedtls_ecdsa_sign_det_ext(&grp, &sr, &ss, &d, dig, dlen, c->md,
                                                  mbedtls_hmac_drbg_random, &rng);

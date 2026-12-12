@@ -25,6 +25,8 @@
  *              in memory, and verification; sbiptree has building the stateful tree,
  *              signing without its nodes, and key generation; sbipsl has the stateless
  *              path, and SPHINCS+ 2^40 as a control.
+ *   spx, spxk  speed exploration, builds with PQB_SPX_SET only: SPHINCS+ 2^40 signing
+ *              (spx), and its key generation, signing, and verification (spxk)
  *
  * Each run executes in a fresh task, so the task's stack high-water mark is that run's
  * peak stack use, and the printing (which uses stack of its own) happens in app_main.
@@ -66,6 +68,9 @@
 #include "common.h"
 #ifdef PQB_MICROBENCH
 #include "sha256_mb.h"
+#endif
+#ifdef PQB_X_PROBE
+void pqb_x_probe(void);
 #endif
 
 /* Task stack per run. 48 KiB for the hash-based ops, as in round 1. The lattice ops get
@@ -203,10 +208,10 @@ static const job_t JOBS_ECC[] = {
 #endif
 
 #ifdef PQB_SBIP
-/* Round 6, the SHRINCS draft (op_shrincs_bip.c), in three sets by duration: "sbip" for the
- * operations under about 10 ms at level 3, "sbiptree" for those that build a stateful tree,
- * and "sbipsl" for the stateless path and op_slh.c's matching operations, as a control
- * against the rounds that published those. */
+/* Round 6, the SHRINCS draft (op_shrincs_bip.c), in three sets by duration: "sbip" for
+ * the operations under about 10 ms at level 3, "sbiptree" for those that build a stateful
+ * tree, and "sbipsl" for the stateless path and op_slh.c's matching operations, as a
+ * control against the rounds that published those. */
 static const job_t JOBS_SBIP[] = {
     { "sbip_signk_u31", 0, STACK_HBS },    { "sbip_signk_u255", 0, STACK_HBS },
     { "sbip_signk_b8", 0, STACK_HBS },     { "sbip_signk_b10", 0, STACK_HBS },
@@ -232,6 +237,26 @@ static const job_t JOBS_SBIPSL[] = {
 };
 #endif
 
+#ifdef PQB_SPX_SET
+/* Speed exploration (PQB_SPX_SET, off by default): "spx" times SPHINCS+ 2^40 signing
+ * alone, and "spxk" adds its key generation and verification. */
+static const job_t JOBS_SPX[] = {
+    { "sphincs40_sign", 0, STACK_HBS },
+};
+static const job_t JOBS_SPXK[] = {
+    { "sphincs40_keygen", 0, STACK_HBS },
+    { "sphincs40_sign", 0, STACK_HBS },
+    { "sphincs40_verify", 0, STACK_HBS },
+};
+#ifdef PQB_ECC
+/* "p521x": mbedTLS's P-521 signing and verification alone */
+static const job_t JOBS_P521X[] = {
+    { "mbedtls_p521_sign", 0, PQB_STACK_ECC },
+    { "mbedtls_p521_verify", 0, PQB_STACK_ECC },
+};
+#endif
+#endif
+
 typedef struct {
     const char* name;
     const job_t* jobs;
@@ -251,6 +276,13 @@ static const job_set_t SETS[] = {
     SET("sbip", JOBS_SBIP),
     SET("sbiptree", JOBS_SBIPTREE),
     SET("sbipsl", JOBS_SBIPSL),
+#endif
+#ifdef PQB_SPX_SET
+    SET("spx", JOBS_SPX),
+    SET("spxk", JOBS_SPXK),
+#ifdef PQB_ECC
+    SET("p521x", JOBS_P521X),
+#endif
 #endif
 };
 
@@ -473,6 +505,15 @@ void app_main(void)
                 runs = n;
             }
         }
+#ifdef PQB_X_PROBE
+        if (!strcmp(set, "xprobe")) {
+            print_env(set, 0);
+            pqb_x_probe(); /* x_s3_probe.c: SHA unit access probe, no benchmark jobs */
+            printf("#done\n");
+            fflush(stdout);
+            continue;
+        }
+#endif
         const int smoke = !strcmp(set, "smoke");
         int found = smoke;
         print_env(set, smoke ? 1 : runs);
