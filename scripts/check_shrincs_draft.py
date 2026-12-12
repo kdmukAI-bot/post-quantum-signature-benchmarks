@@ -3,7 +3,7 @@
 Compare this benchmark's SHRINCS code with the SHRINCS draft's reference implementation,
 byte for byte, on the host.
 
-    git clone https://github.com/SHRINCS/shrincs-bip DIR && git -C DIR checkout e03720b
+    git clone https://github.com/SHRINCS/shrincs-bip DIR && git -C DIR checkout 4a01ad5
     make -C harness/linux ROUND=r6 SBIP=1
     python3 -I scripts/check_shrincs_draft.py --draft DIR \\
         --bench harness/linux/build/r6-host-shrincsB-openssl-sbip/pq_bench [-n 10]
@@ -36,8 +36,9 @@ Stateful path, and whole SHRINCS keys and signatures (op_shrincs_bip.c, SBIP=1 b
   * sbip_sign_sl: the same for a stateless signature
   * shrincs_verify() accepts each signature, and rejects it for another message
 
-For signatures from the larger trees, the reference's fxmss_node() is given a memory of the
-nodes it has computed. Its result is the same, and one tree then serves every signature.
+For signatures from the larger trees, the reference's fxmss_node() is given a memory of
+the nodes it has computed. Its result is the same, and one tree then serves every
+signature.
 
 --write-reference FILE saves the host build's rows for every sbip operation, which
 scripts/check_sbip.py compares the boards' outputs with.
@@ -70,7 +71,8 @@ def load_reference(draft):
     REF = importlib.util.module_from_spec(spec)
     sys.modules[spec.name] = REF  # dataclasses look their module up by name
     spec.loader.exec_module(REF)
-    REF.fxmss_node = functools.cache(REF.fxmss_node)  # its recursion goes through the cache
+    # Its recursion goes through the cache.
+    REF.fxmss_node = functools.cache(REF.fxmss_node)
 
 
 def fields(key):
@@ -100,10 +102,19 @@ def check_stateless_signature(job):
 
 
 def vector_fingerprints(draft):
-    """The draft's test vector files, regenerated as its gen_test_vectors.py writes them."""
+    """The draft's test vector files, regenerated as its gen_test_vectors.py writes them.
+
+    Since December 2026 the draft keeps the generator in tools/ and the files in vectors/;
+    earlier commits keep them at the top level and in test_vectors/.
+    """
     sys.path.insert(0, draft)
     import impl.shrincs
-    import gen_test_vectors as gen
+    if os.path.exists(os.path.join(draft, "tools", "gen_test_vectors.py")):
+        import tools.gen_test_vectors as gen
+        folder = "vectors"
+    else:
+        import gen_test_vectors as gen
+        folder = "test_vectors"
 
     impl.shrincs.fxmss_node = functools.cache(impl.shrincs.fxmss_node)
     here = os.getcwd()
@@ -115,8 +126,8 @@ def vector_fingerprints(draft):
         finally:
             os.chdir(here)
         for name in ("keygen.csv.fp", "signatures_valid.csv.fp"):
-            with open(os.path.join(out, "test_vectors", name)) as ours:
-                with open(os.path.join(draft, "test_vectors", name)) as published:
+            with open(os.path.join(out, folder, name)) as ours:
+                with open(os.path.join(draft, folder, name)) as published:
                     results.append(ours.read() == published.read())
     return results
 
@@ -156,7 +167,8 @@ def check_nodes(job):
 
 
 def check_signatures(job):
-    """All the signatures of one tree, or the stateless ones: one worker's cache serves them."""
+    """All the signatures of one tree, or the stateless ones: one worker's cache serves
+    them."""
     (name, shape, depth), outputs = job
     seckey = shrincs_key(shape, depth)
     pubkey = REF.shrincs_pubkey_from_seckey(seckey)
