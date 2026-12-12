@@ -211,8 +211,9 @@ ESP32-S3 and the ESP32-P4.
   1,920 for OpenSSL's general compression. The ARM1176 runs about one instruction per cycle,
   so only fewer instructions can make the step faster.
 - **The GPU:** the ARM core hands the WOTS+ chains of every hypertree leaf below the top tree,
-  and all FORS leaves, to the VideoCore IV GPU, whose 12 processors run at 300 MHz. The ARM
-  builds the trees and does the rest. With no display, signing is
+  and all FORS leaves, to the VideoCore IV GPU, whose 12 processors run at 300 MHz, each
+  working on 16 chains at once. The ARM builds the trees and does the rest. With no display,
+  signing is
   {{r7.ratio pi0w one / pi0w gpu}} times as fast as on the ARM alone: {{r7.s pi0w gpu}} s.
 - **What the GPU needs:** a kernel driver that SeedSigner OS's Pi Zero kernel leaves out
   [56]. Secret values pass through GPU memory [55].
@@ -599,8 +600,9 @@ schedule are computed once per chain, and each step runs rounds 5 to 63 only.
   thread's, and signing is {{r7.ratio pi02w one / pi02w all}} times as fast as on one
   thread.
 - **Pi Zero:** its one ARM core hands the WOTS+ chains of every hypertree leaf below the top
-  tree, and all FORS leaves, to the VideoCore IV GPU, whose 12 processors run at 300 MHz. The
-  ARM builds the trees, compresses the WOTS+ public keys, and does the rest. Signing is
+  tree, and all FORS leaves, to the VideoCore IV GPU, whose 12 processors run at 300 MHz, each
+  working on 16 chains at once. The ARM builds the trees, compresses the WOTS+ public keys,
+  and does the rest. Signing is
   {{r7.ratio pi0w one / pi0w gpu}} times as fast as on the ARM alone [56].
 - **ESP32-P4:** the second core has no SHA unit of its own, but it has a 128-bit vector unit
   (the PIE). Four SHA-256 compressions at once in its 32-bit lanes take 1,280 cycles each,
