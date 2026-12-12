@@ -1,0 +1,34 @@
+# Source: 21Fruits, Delving Bitcoin topic 3338 ("Design for a Bitcoin cryptography
+# upgrade"), posts 180 to 182, 2026-12-10,
+# https://delvingbitcoin.org/t/design-for-a-bitcoin-cryptography-upgrade/3338/180
+# Retrieved 2026-12-11 as the thread's raw text, read only.
+# The posts give figures for 21Fruits' own C implementation of the SHRINCS draft,
+# https://github.com/21Fruits/shrincs-c, which they call unreviewed research code, on a
+# Waveshare ESP32-P4-Pico (chip revision v3.2, 400 MHz): the SHA peripheral, SHRINCS draft
+# commit f6ec72b, -O2. "Times are medians of five runs with random messages; the ranges are
+# in the repository." They state that the code reproduces the authors' test vectors byte
+# for byte. The posts do not say how many cores signed.
+# The P-521 and secp256k1 rows come from "an internal test build (mbedTLS at -O2 with
+# precomputed base-point tables) that is not yet part of shrincs-c", as single
+# measurements; P-521 is SHRINCSnet's Schnorr over P-521, secp256k1 is BIP 340.
+# The stateless signature (5,777 bytes) is a whole SHRINCS stateless signature, the
+# SPHINCS+ 2^40 parameters plus the draft's few extra hash calls.
+# variant: what the post says about that figure's build or path; as_published is the text.
+post,op,variant,value,unit,as_published
+180,shrincs_stateful_sign,"UXMSS 31, path recomputed",41.3,ms,41.3 ms
+180,shrincs_stateful_sign,"UXMSS 31, with node cache",0.93,ms,0.93 ms
+180,shrincs_stateful_sign,"BXMSS 10, with node cache",0.85,ms,0.85 ms
+180,shrincs_stateless_sign,,4.37,s,"4.37 s, with top tree cache 3.66 s"
+180,shrincs_stateless_sign,with top tree cache,3.66,s,"4.37 s, with top tree cache 3.66 s"
+180,shrincs_stateful_verify,,0.67,ms,0.67 ms / 4.3 ms
+180,shrincs_stateless_verify,,4.3,ms,0.67 ms / 4.3 ms
+180,shrincs_keygen,UXMSS 31,0.77,s,0.77 s
+180,shrincs_stateless_sign,software SHA-256,16.0,s,With software SHA-256 the stateless signature took 16.0 s
+180,shrincs_stateful_sign,"software SHA-256, with node cache",3.7,ms,the stateful signature with node cache 3.7 ms
+180,shrincs_stateless_sign,-Og,4.44,s,With -Og the stateless signature took 4.44 s on the SHA peripheral
+180,shrincs_stateless_sign,the general SHA interface,9.52,s,"the time dropped from 9.52 s to 4.37 s"
+180,p521_schnorr_sign,,63,ms,SHRINCSnet's Schnorr over P-521 took 63 ms to sign
+180,p521_schnorr_keyprep,one-time key preparation,62,ms,62 ms for the one-time key preparation
+180,p521_schnorr_verify,,294,ms,294 ms to verify
+180,bip340_sign,,8.3,ms,BIP 340 over secp256k1 took 8.3 ms to sign
+180,bip340_verify,,4.8,ms,4.8 ms to verify

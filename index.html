@@ -12,10 +12,12 @@
 <meta property="og:image" content="https://kdmukai-bot.github.io/post-quantum-signature-benchmarks/assets/social-card.jpg">
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
-<meta property="og:image:alt" content="Bar chart: sHRINCS stateless signing speed relative to the Jade Plus (approximate). Pi Zero 2 W +22x; Pi Zero +11x; COLDCARD Mk4/Mk5/Q +9.5x; ESP32-P4 +8.9x; ESP32-S3 +7.5x; RP2350 +5.6x; Jade Plus 1.0x; Trezor Safe 3/5/7 −1.2x; BitBox02 Nova −1.8x; Ledger Nano gen5/S+ −2.2x.">
+<meta property="og:image:alt" content="Bar chart: sHRINCS stateless signing time with hardware-accelerated hashing, seconds
+(shorter is faster). Pi Zero 2 W 0.225 s; Pi Zero 0.380 s; ESP32-P4 1.55 s; ESP32-S3 2.09 s; RP2350 2.61 s; COLDCARD Mk4/Mk5/Q 4.55 s.">
 <meta name="twitter:card" content="summary_large_image">
 <meta name="twitter:image" content="https://kdmukai-bot.github.io/post-quantum-signature-benchmarks/assets/social-card.jpg">
-<meta name="twitter:image:alt" content="Bar chart: sHRINCS stateless signing speed relative to the Jade Plus (approximate). Pi Zero 2 W +22x; Pi Zero +11x; COLDCARD Mk4/Mk5/Q +9.5x; ESP32-P4 +8.9x; ESP32-S3 +7.5x; RP2350 +5.6x; Jade Plus 1.0x; Trezor Safe 3/5/7 −1.2x; BitBox02 Nova −1.8x; Ledger Nano gen5/S+ −2.2x.">
+<meta name="twitter:image:alt" content="Bar chart: sHRINCS stateless signing time with hardware-accelerated hashing, seconds
+(shorter is faster). Pi Zero 2 W 0.225 s; Pi Zero 0.380 s; ESP32-P4 1.55 s; ESP32-S3 2.09 s; RP2350 2.61 s; COLDCARD Mk4/Mk5/Q 4.55 s.">
 <link rel="stylesheet" href="assets/fonts.css">
 <link rel="stylesheet" href="assets/series.css">
 <style>
@@ -35,15 +37,14 @@
 .tablewrap.summary td.child{ padding-left:2rem; }
 .tablewrap.summary td.num{ font-family:var(--sans); font-size:1.4rem; font-weight:700;
   color:var(--ink); font-variant-numeric:tabular-nums; }
-:root{ --gain:#00875a; --loss:#d64545; }
-@media (prefers-color-scheme:dark){ :root:not([data-theme="light"]){ --gain:#1fa37f;
-  --loss:#e35d5d; } }
-:root[data-theme="dark"]{ --gain:#1fa37f; --loss:#e35d5d; }
 .cbars{ margin:1.6rem 0; }
 .cbar-title{ font-family:var(--sans); font-size:1.12rem; font-weight:700; line-height:1.35;
   color:var(--ink); padding:.7rem .75rem .65rem; background:var(--raised);
   border-top:3px solid var(--accent); }
 .cbar-grid{ display:grid; grid-template-columns:max-content 1fr; }
+/* Tables 1b and 1c share one label width, so their zero lines align. */
+@media (min-width:561px){
+  .cbars .cbar-grid{ grid-template-columns:minmax(16rem, max-content) 1fr; } }
 .cbar-row{ display:contents; }
 .cbar-name, .cbar-plot{ border-bottom:1px solid var(--rule); }
 .cbar-name{ padding:.55rem .75rem; font-size:1.04rem; line-height:1.3; white-space:nowrap;
@@ -60,75 +61,30 @@
   .cbar-plot{ min-height:2.3rem; }
 }
 .cbar{ position:absolute; top:50%; height:20px; margin-top:-10px; }
-.cbar.up{ background:var(--gain); border-radius:0 4px 4px 0; }
-.cbar.down{ background:var(--loss); border-radius:4px 0 0 4px; }
-.cbar-break{ position:absolute; top:-4px; bottom:-4px; width:6px; margin-left:-3px;
-  background:var(--ground); transform:skewX(-24deg); }
-.cbar-val, .cbar-dir{ position:absolute; top:50%; transform:translateY(-50%);
+.cbar.ours, .cbar.other{ border-radius:0 4px 4px 0; min-width:2px; }
+.cbar.ours{ background:var(--b1); }
+.cbar.other{ background:var(--faint); }
+.cbar-key{ display:flex; flex-wrap:wrap; gap:.2rem 1.4rem; font-size:.88rem;
+  color:var(--ink); margin:.1rem 0 .7rem; }
+.cbar-key span{ white-space:nowrap; }
+.cbar-key i{ display:inline-block; width:.75rem; height:.75rem; border-radius:2px;
+  margin-right:.4rem; vertical-align:-.06rem; }
+.cbar-key i.ours{ background:var(--b1); }
+.cbar-key i.other{ background:var(--faint); }
+.cbar-val{ position:absolute; top:50%; transform:translateY(-50%);
   white-space:nowrap; }
 .cbar-val{ font-weight:700; font-size:1.12rem; color:var(--ink);
   font-variant-numeric:tabular-nums; }
 .cbar-val.muted{ font-weight:400; color:var(--muted); font-size:1rem; }
-.cbar-dir{ font-size:.82rem; color:var(--muted); }
-.cbar-note{ font-size:.82rem; color:var(--muted); margin:.6rem 0 .3rem; }
+.cbar-ghead{ grid-column:1 / -1; padding:.9rem .75rem .35rem; font-size:.94rem;
+  font-weight:650; color:var(--ink); border-bottom:1px solid var(--rule); }
+.cbar-gnote{ margin-left:.5rem; font-size:.84rem; font-weight:400; color:var(--muted); }
 .cbar-table summary{ cursor:pointer; font-size:.86rem; color:var(--muted); }
-/* Table A's column charts. Board colors: checked for color-blind separation between
-   neighbors on both grounds; position, labels, and the table carry identity too. */
-:root{ --b1:#257de0; --b2:#f47230; --b3:#00b894; --b4:#f2a600; --b5:#ee7fac; }
-@media (prefers-color-scheme:dark){ :root:not([data-theme="light"]){ --b1:#338ced;
-  --b2:#e76624; --b3:#00a888; --b4:#d28e05; --b5:#e24d8b; } }
-:root[data-theme="dark"]{ --b1:#338ced; --b2:#e76624; --b3:#00a888; --b4:#d28e05;
-  --b5:#e24d8b; }
+/* Our boards' color in the bar charts, light and dark. */
+:root{ --b1:#257de0; }
+@media (prefers-color-scheme:dark){ :root:not([data-theme="light"]){ --b1:#338ced; } }
+:root[data-theme="dark"]{ --b1:#338ced; }
 .whole{ white-space:nowrap; }
-.gcols{ margin:1.6rem 0; }
-.gcol-how{ font-size:.92rem; color:var(--muted); margin:.8rem 0 0; }
-.gcol-head{ display:flex; flex-wrap:wrap; align-items:baseline; gap:.3rem 1.6rem;
-  margin:1.7rem 0 1.5rem; }
-.gcol-name{ font-size:1.12rem; font-weight:700; color:var(--ink); }
-.gcol-key{ display:flex; flex-wrap:wrap; gap:.2rem 1rem; font-size:.88rem;
-  color:var(--ink); }
-.gcol-key span{ white-space:nowrap; }
-.gcol-key i{ display:inline-block; width:.75rem; height:.75rem; border-radius:2px;
-  margin-right:.4rem; vertical-align:-.06rem; }
-.gcol-panels{ display:flex; gap:1.2rem; }
-.gcol-panel{ flex:var(--n) 1 3.4rem; min-width:0; }
-.gcol-unit{ font-size:.92rem; font-weight:650; color:var(--ink); margin:0 0 1.4rem; }
-.gcol-grid{ display:grid; grid-template-columns:repeat(var(--n),1fr); padding-left:3.4rem; }
-.gcol-plot{ position:relative; height:17rem; display:flex; justify-content:center; gap:2px;
-  padding:0 .3rem; }
-.gcol-line{ position:absolute; left:0; right:0; border-top:1px solid var(--rule); }
-.gcol-line.base{ border-top-color:var(--ink); }
-.gcol-line b{ display:none; position:absolute; right:calc(100% + .5rem); top:0;
-  transform:translateY(-50%); white-space:nowrap; font-weight:400; font-size:.8rem;
-  color:var(--muted); font-variant-numeric:tabular-nums; }
-.gcol-group:first-child .gcol-line b{ display:block; }
-.gcol-slot{ position:relative; flex:0 1 17px; min-width:0; }
-.gcol-bar{ position:absolute; left:0; right:0; bottom:0; min-height:2px;
-  border-radius:4px 4px 0 0; }
-.gcol-val{ position:absolute; left:50%; transform:translateX(-50%); padding-bottom:.15rem;
-  white-space:nowrap; font-size:.8rem; font-weight:650; line-height:1.1; color:var(--ink); }
-/* A group's first column: its label reaches left, clear of the next column. */
-.gcol-val.first{ left:auto; right:0; transform:none; }
-.gcol-slot::after{ content:attr(data-tip); display:none; position:absolute; z-index:2;
-  left:50%; bottom:calc(var(--h) + 1.3rem); transform:translateX(-50%); padding:.3rem .55rem;
-  white-space:nowrap; font-size:.84rem; line-height:1.3; color:var(--ground);
-  background:var(--ink); border-radius:4px; pointer-events:none; }
-.gcol-slot:hover::after{ display:block; }
-.gcol-slot:hover .gcol-bar{ filter:brightness(1.12); }
-.gcol-label{ padding:.5rem .4rem 0; font-size:.88rem; line-height:1.3; text-align:center;
-  text-wrap:balance; color:var(--ink); }
-.gcols .cbar-table{ margin-top:1.6rem; }
-@media (max-width:1080px){
-  .gcol-panels{ flex-direction:column; gap:2.2rem; }
-  .gcol-panel{ flex:none; }
-}
-@media (max-width:700px){
-  .gcol-grid{ grid-template-columns:repeat(2,1fr); row-gap:2.2rem; padding-left:3.2rem; }
-  .gcol-plot{ height:12rem; padding:0 .2rem; }
-  .gcol-group:nth-child(2n+1) .gcol-line b{ display:block; }
-  .gcol-val{ font-size:.7rem; }
-  .gcol-label{ font-size:.8rem; padding:.4rem .2rem 0; }
-}
 .tablewrap.summary td.num.up{ color:var(--pass); }
 .tablewrap.summary td.num.down{ color:var(--accent); }
 .tablewrap.summary th{ font-size:1rem; }
@@ -155,7 +111,7 @@ hr.footnotes-sep{ border:0; border-top:1px solid var(--rule); margin:3rem 0 1rem
   <p class="eyebrow">Benchmark &middot; Post-quantum signatures on signing-device hardware</p>
   <h1>Post-quantum signature benchmarks on SeedSigner-class hardware</h1>
   <dl class="meta">
-    <div><dt>Updated</dt><dd>2026-12-10</dd></div>
+    <div><dt>Updated</dt><dd>2026-12-11</dd></div>
     <div><dt>Revision</dt><dd><span data-deploy-rev>working copy</span></dd></div>
     <div><dt>Boards</dt><dd>5</dd></div>
     <div><dt>Pages</dt><dd><a href="index.html">Results</a> &middot; <a href="methods.html">Methods</a></dd></div>
@@ -169,16 +125,15 @@ hr.footnotes-sep{ border:0; border-top:1px solid var(--rule); margin:3rem 0 1rem
   <p class="tocpart">Summary</p>
   <ol start="1">
     <li><a href="#1-broad-findings">Broad findings</a></li>
-    <li><a href="#2-benchmarking-the-shrincs-and-p-521-proposal">Benchmarking the SHRINCS and <span class="whole">P-521</span> proposal</a></li>
-    <li><a href="#3-boards-and-levels">Boards and levels</a></li>
+    <li><a href="#2-boards-and-levels">Boards and levels</a></li>
   </ol>
   <p class="tocpart">Detail</p>
-  <ol start="4">
-    <li><a href="#4-detailed-results">Detailed results</a></li>
-    <li><a href="#5-footnotes">Footnotes</a></li>
-    <li><a href="#6-not-measured">Not measured</a></li>
-    <li><a href="#7-data-and-reproduction">Data and reproduction</a></li>
-    <li><a href="#8-corrections">Corrections</a></li>
+  <ol start="3">
+    <li><a href="#3-detailed-results">Detailed results</a></li>
+    <li><a href="#4-footnotes">Footnotes</a></li>
+    <li><a href="#5-not-measured">Not measured</a></li>
+    <li><a href="#6-data-and-reproduction">Data and reproduction</a></li>
+    <li><a href="#7-corrections">Corrections</a></li>
   </ol>
 </nav>
 
@@ -191,297 +146,380 @@ alongside them, on five boards:</p>
 <li><strong>ESP32-S3 and RP2350:</strong> smaller chips for a possible stripped-down, ultra-low-cost
 SeedSigner.</li>
 </ul>
-<span id="seedsigners-current-and-future-hardware-signs-in-seconds"></span><h3 id="shrincs-signing-compared-with-hardware-wallets"><a class="anchor" href="#shrincs-signing-compared-with-hardware-wallets">SHRINCS signing compared with hardware wallets</a></h3>
-<p>SHRINCS is the hash-based signature in a <a href="https://delvingbitcoin.org/t/design-for-a-bitcoin-cryptography-upgrade/3338">proposed Bitcoin
+<span id="2-benchmarking-the-shrincs-and-p-521-proposal"></span><h3 id="how-the-signatures-compare"><a class="anchor" href="#how-the-signatures-compare">How the signatures compare</a></h3>
+<p>The <a href="https://delvingbitcoin.org/t/design-for-a-bitcoin-cryptography-upgrade/3338">proposed Bitcoin
 upgrade</a>,
-posted to Delving Bitcoin on 2026-12-07. The chart compares its stateless signing, which
-needs nothing saved between signatures.</p>
-<figure class="cbars" style="--pl:4.3rem; --pr:3.8rem; --u:calc((100% - var(--pl) - var(--pr)) / 13.7000); --x0:calc(var(--pl) + var(--u) * 1.2000)">
-<figcaption class="cbar-title">Table 1. SHRINCS stateless signing speed relative to the Jade Plus (approximate) <a class="fnref" href="#fn-1">[1]</a></figcaption>
+posted to Delving Bitcoin on 2026-12-07, is a new output type with two kinds of signature:
+SHRINCS, which is hash-based, and P-521, a larger elliptic curve than today's secp256k1. A
+hybrid option combines the two, and secp256k1 can be added to the hybrid or to P-521. A
+SHRINCS key can sign statelessly, with nothing saved between signatures, or statefully,
+with a counter the signer must never lose or reuse.</p>
+<p>Table 1a sets each signature's signing time side by side, on one scale: a typical time on
+our five boards.</p>
+<figure class="cbars" style="--pl:0rem; --pr:4.6rem; --u:calc(100% - var(--pl) - var(--pr)); --x0:var(--pl)">
+<figcaption class="cbar-title">Table 1a. Typical signing time on our five boards, by signature, ms (shorter is
+faster) <a class="fnref" href="#fn-60">[60]</a></figcaption>
+
 <div class="cbar-grid">
-<div class="cbar-row cbar-axis" aria-hidden="true"><div class="cbar-name"></div><div class="cbar-plot"><span class="cbar-dir" style="right:calc(100% - var(--x0) + .5rem)">&larr; slower</span><span class="cbar-dir" style="left:calc(var(--x0) + .5rem)">faster &rarr;</span></div></div>
-<div class="cbar-row"><div class="cbar-name"><span>Pi Zero 2 W</span></div><div class="cbar-plot"><span class="cbar up" style="left:var(--x0);width:calc(var(--u) * 12.5000)" title="Pi Zero 2 W: 22x as fast as the Jade Plus (bar cut short to fit)"><span class="cbar-break" style="left:90.00%"></span></span><span class="cbar-val" style="left:calc(var(--x0) + var(--u) * 12.5000 + .45rem)">+22x</span></div></div>
-<div class="cbar-row"><div class="cbar-name"><span>Pi Zero</span></div><div class="cbar-plot"><span class="cbar up" style="left:var(--x0);width:calc(var(--u) * 10.0000)" title="Pi Zero: 11x as fast as the Jade Plus"></span><span class="cbar-val" style="left:calc(var(--x0) + var(--u) * 10.0000 + .45rem)">+11x</span></div></div>
-<div class="cbar-row"><div class="cbar-name"><span>COLDCARD Mk4/Mk5/Q</span></div><div class="cbar-plot"><span class="cbar up" style="left:var(--x0);width:calc(var(--u) * 8.5000)" title="COLDCARD Mk4/Mk5/Q: 9.5x as fast as the Jade Plus"></span><span class="cbar-val" style="left:calc(var(--x0) + var(--u) * 8.5000 + .45rem)">+9.5x</span></div></div>
-<div class="cbar-row"><div class="cbar-name"><span>ESP32-P4</span></div><div class="cbar-plot"><span class="cbar up" style="left:var(--x0);width:calc(var(--u) * 7.9000)" title="ESP32-P4: 8.9x as fast as the Jade Plus"></span><span class="cbar-val" style="left:calc(var(--x0) + var(--u) * 7.9000 + .45rem)">+8.9x</span></div></div>
-<div class="cbar-row"><div class="cbar-name"><span>ESP32-S3</span></div><div class="cbar-plot"><span class="cbar up" style="left:var(--x0);width:calc(var(--u) * 6.5000)" title="ESP32-S3: 7.5x as fast as the Jade Plus"></span><span class="cbar-val" style="left:calc(var(--x0) + var(--u) * 6.5000 + .45rem)">+7.5x</span></div></div>
-<div class="cbar-row"><div class="cbar-name"><span>RP2350</span></div><div class="cbar-plot"><span class="cbar up" style="left:var(--x0);width:calc(var(--u) * 4.6000)" title="RP2350: 5.6x as fast as the Jade Plus"></span><span class="cbar-val" style="left:calc(var(--x0) + var(--u) * 4.6000 + .45rem)">+5.6x</span></div></div>
-<div class="cbar-row"><div class="cbar-name"><span>Jade Plus (baseline)</span></div><div class="cbar-plot"><span class="cbar-val" style="left:calc(var(--x0) + .45rem)">1.0x</span></div></div>
-<div class="cbar-row"><div class="cbar-name"><span>Trezor Safe 3/5/7</span></div><div class="cbar-plot"><span class="cbar down" style="right:calc(100% - var(--x0));width:calc(var(--u) * 0.2000)" title="Trezor Safe 3/5/7: takes 1.2x as long as the Jade Plus"></span><span class="cbar-val" style="right:calc(calc(100% - var(--x0)) + var(--u) * 0.2000 + .45rem)">−1.2x</span></div></div>
-<div class="cbar-row"><div class="cbar-name"><span>BitBox02 Nova</span></div><div class="cbar-plot"><span class="cbar down" style="right:calc(100% - var(--x0));width:calc(var(--u) * 0.8000)" title="BitBox02 Nova: takes 1.8x as long as the Jade Plus"></span><span class="cbar-val" style="right:calc(calc(100% - var(--x0)) + var(--u) * 0.8000 + .45rem)">−1.8x</span></div></div>
-<div class="cbar-row"><div class="cbar-name"><span>Ledger Nano gen5/S+</span></div><div class="cbar-plot"><span class="cbar down" style="right:calc(100% - var(--x0));width:calc(var(--u) * 1.2000)" title="Ledger Nano gen5/S+: takes 2.2x as long as the Jade Plus"></span><span class="cbar-val" style="right:calc(calc(100% - var(--x0)) + var(--u) * 1.2000 + .45rem)">−2.2x</span></div></div>
+<div class="cbar-row"><div class="cbar-name"><span>SHRINCS, stateful, tree in memory</span></div><div class="cbar-plot"><span class="cbar ours" style="left:var(--x0);width:calc(var(--u) * 0.0008)" title="SHRINCS, stateful, tree in memory: 0.767 ms"></span><span class="cbar-val" style="left:calc(var(--x0) + var(--u) * 0.0008 + .45rem)">0.767 ms</span></div></div>
+<div class="cbar-row"><div class="cbar-name"><span>secp256k1, for comparison</span></div><div class="cbar-plot"><span class="cbar ours" style="left:var(--x0);width:calc(var(--u) * 0.0019)" title="secp256k1, for comparison: 1.77 ms"></span><span class="cbar-val" style="left:calc(var(--x0) + var(--u) * 0.0019 + .45rem)">1.77 ms</span></div></div>
+<div class="cbar-row"><div class="cbar-name"><span>P-521</span></div><div class="cbar-plot"><span class="cbar ours" style="left:var(--x0);width:calc(var(--u) * 0.0368)" title="P-521: 34.5 ms"></span><span class="cbar-val" style="left:calc(var(--x0) + var(--u) * 0.0368 + .45rem)">34.5 ms</span></div></div>
+<div class="cbar-row"><div class="cbar-name"><span>SHRINCS, stateful, tree rebuilt</span></div><div class="cbar-plot"><span class="cbar ours" style="left:var(--x0);width:calc(var(--u) * 0.2967)" title="SHRINCS, stateful, tree rebuilt: 278 ms"></span><span class="cbar-val" style="left:calc(var(--x0) + var(--u) * 0.2967 + .45rem)">278 ms</span></div></div>
+<div class="cbar-row"><div class="cbar-name"><span>SHRINCS, stateless, optimized code</span></div><div class="cbar-plot"><span class="cbar ours" style="left:var(--x0);width:calc(var(--u) * 1.0000)" title="SHRINCS, stateless, optimized code: 937 ms"></span><span class="cbar-val" style="left:calc(var(--x0) + var(--u) * 1.0000 + .45rem)">937 ms</span></div></div>
 </div>
-<p class="cbar-note">The Pi Zero 2 W bar is cut short to fit.</p>
 <details class="cbar-table"><summary>Show as a table</summary><div class="tablewrap summary"><table>
-<caption>Table 1. SHRINCS stateless signing speed relative to the Jade Plus (approximate)</caption>
+<caption>Table 1a. Typical signing time on our five boards, by signature, ms (shorter is
+faster)</caption>
+<thead>
+<tr>
+<th><span class="nw">Signature</span></th>
+<th class="num"><span class="nw">Typical signing time,</span> <span class="nw">ms</span><span class="fnwrap"> <a class="fnref" href="#fn-60">[60]</a></span></th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><span class="nw">SHRINCS,</span> <span class="nw">stateful,</span> <span class="nw">tree in memory</span></td>
+<td class="num">0.767</td>
+</tr>
+<tr>
+<td><span class="nw">secp256k1,</span> <span class="nw">for comparison</span></td>
+<td class="num">1.77</td>
+</tr>
+<tr>
+<td><span class="nw">P-521</span></td>
+<td class="num">34.5</td>
+</tr>
+<tr>
+<td><span class="nw">SHRINCS,</span> <span class="nw">stateful,</span> <span class="nw">tree rebuilt</span></td>
+<td class="num">278</td>
+</tr>
+<tr>
+<td><span class="nw">SHRINCS,</span> <span class="nw">stateless,</span> <span class="nw">optimized code</span></td>
+<td class="num">937</td>
+</tr>
+</tbody>
+</table></div></details>
+</figure>
+<span id="seedsigners-current-and-future-hardware-signs-in-seconds"></span><h3 id="shrincs-signing-compared-with-hardware-wallets"><a class="anchor" href="#shrincs-signing-compared-with-hardware-wallets">SHRINCS signing compared with hardware wallets</a></h3>
+<p>Stateless signing takes by far the longest, so Tables 1b and 1c give its time board by
+board, beside hardware wallets. The times differ so much that they take two charts, each
+on its own scale: our boards and the COLDCARD sign in seconds, Blockstream's wallets in
+tens of seconds.</p>
+<figure class="cbars" style="--pl:0rem; --pr:4.6rem; --u:calc(100% - var(--pl) - var(--pr)); --x0:var(--pl)">
+<figcaption class="cbar-title">Table 1b. SHRINCS stateless signing time with hardware-accelerated hashing, seconds
+(shorter is faster) <a class="fnref" href="#fn-1">[1]</a></figcaption>
+<p class="cbar-key"><span><i class="ours"></i>SeedSigner ecosystem boards, optimized code</span><span><i class="other"></i>Hardware wallet, published figure</span></p>
+<div class="cbar-grid">
+<div class="cbar-row"><div class="cbar-name"><span>Pi Zero 2 W</span></div><div class="cbar-plot"><span class="cbar ours" style="left:var(--x0);width:calc(var(--u) * 0.0495)" title="Pi Zero 2 W: 0.225 s"></span><span class="cbar-val" style="left:calc(var(--x0) + var(--u) * 0.0495 + .45rem)">0.225 s</span></div></div>
+<div class="cbar-row"><div class="cbar-name"><span>Pi Zero</span></div><div class="cbar-plot"><span class="cbar ours" style="left:var(--x0);width:calc(var(--u) * 0.0835)" title="Pi Zero: 0.380 s"></span><span class="cbar-val" style="left:calc(var(--x0) + var(--u) * 0.0835 + .45rem)">0.380 s</span></div></div>
+<div class="cbar-row"><div class="cbar-name"><span>ESP32-P4</span></div><div class="cbar-plot"><span class="cbar ours" style="left:var(--x0);width:calc(var(--u) * 0.3407)" title="ESP32-P4: 1.55 s"></span><span class="cbar-val" style="left:calc(var(--x0) + var(--u) * 0.3407 + .45rem)">1.55 s</span></div></div>
+<div class="cbar-row"><div class="cbar-name"><span>ESP32-S3</span></div><div class="cbar-plot"><span class="cbar ours" style="left:var(--x0);width:calc(var(--u) * 0.4593)" title="ESP32-S3: 2.09 s"></span><span class="cbar-val" style="left:calc(var(--x0) + var(--u) * 0.4593 + .45rem)">2.09 s</span></div></div>
+<div class="cbar-row"><div class="cbar-name"><span>RP2350</span></div><div class="cbar-plot"><span class="cbar ours" style="left:var(--x0);width:calc(var(--u) * 0.5736)" title="RP2350: 2.61 s"></span><span class="cbar-val" style="left:calc(var(--x0) + var(--u) * 0.5736 + .45rem)">2.61 s</span></div></div>
+<div class="cbar-row"><div class="cbar-name"><span>COLDCARD Mk4/Mk5/Q</span></div><div class="cbar-plot"><span class="cbar other" style="left:var(--x0);width:calc(var(--u) * 1.0000)" title="COLDCARD Mk4/Mk5/Q: 4.55 s"></span><span class="cbar-val" style="left:calc(var(--x0) + var(--u) * 1.0000 + .45rem)">4.55 s</span></div></div>
+</div>
+<details class="cbar-table"><summary>Show as a table</summary><div class="tablewrap summary"><table>
+<caption>Table 1b. SHRINCS stateless signing time with hardware-accelerated hashing, seconds
+(shorter is faster)</caption>
 <thead>
 <tr>
 <th><span class="nw">Device</span></th>
-<th class="num"><span class="nw">Relative to the Jade Plus</span><span class="fnwrap"> <a class="fnref" href="#fn-1">[1]</a></span></th>
+<th class="num"><span class="nw">Signing time,</span> <span class="nw">s</span><span class="fnwrap"> <a class="fnref" href="#fn-1">[1]</a></span></th>
 </tr>
 </thead>
 <tbody>
 <tr>
 <td><span class="nw">Pi Zero 2 W</span></td>
-<td class="num up">+22x</td>
+<td class="num">0.225</td>
 </tr>
 <tr>
 <td><span class="nw">Pi Zero</span></td>
-<td class="num up">+11x</td>
-</tr>
-<tr>
-<td><span class="nw">COLDCARD Mk4/Mk5/Q</span></td>
-<td class="num up">+9.5x</td>
+<td class="num">0.380</td>
 </tr>
 <tr>
 <td><span class="nw">ESP32-P4</span></td>
-<td class="num up">+8.9x</td>
+<td class="num">1.55</td>
 </tr>
 <tr>
 <td><span class="nw">ESP32-S3</span></td>
-<td class="num up">+7.5x</td>
+<td class="num">2.09</td>
 </tr>
 <tr>
 <td><span class="nw">RP2350</span></td>
-<td class="num up">+5.6x</td>
+<td class="num">2.61</td>
 </tr>
 <tr>
-<td><span class="nw">Jade Plus</span> <span class="nw">(baseline)</span></td>
-<td class="num">1.0x</td>
-</tr>
-<tr>
-<td><span class="nw">Trezor Safe 3/5/7</span></td>
-<td class="num down">−1.2x</td>
-</tr>
-<tr>
-<td><span class="nw">BitBox02 Nova</span></td>
-<td class="num down">−1.8x</td>
-</tr>
-<tr>
-<td><span class="nw">Ledger Nano gen5/S+</span></td>
-<td class="num down">−2.2x</td>
+<td><span class="nw">COLDCARD Mk4/Mk5/Q</span></td>
+<td class="num">4.55</td>
 </tr>
 </tbody>
 </table></div></details>
 </figure>
-<ul>
-<li><strong>SeedSigner ecosystem boards:</strong> 1.9 to 7.7 seconds per signature.</li>
-<li><strong>COLDCARD in Coinkite's tests:</strong> 4.6 seconds.</li>
-<li><strong>Hardware wallets in Blockstream's tests:</strong> 43 to 95 seconds.</li>
-</ul>
+<figure class="cbars" style="--pl:0rem; --pr:4.6rem; --u:calc(100% - var(--pl) - var(--pr)); --x0:var(--pl)">
+<figcaption class="cbar-title">Table 1c. SHRINCS stateless signing time in Blockstream's tests of hardware wallets,
+hashing in software, seconds (shorter is faster) <a class="fnref" href="#fn-1">[1]</a></figcaption>
+
+<div class="cbar-grid">
+<div class="cbar-row"><div class="cbar-name"><span>Jade Plus</span></div><div class="cbar-plot"><span class="cbar other" style="left:var(--x0);width:calc(var(--u) * 0.4558)" title="Jade Plus: 43.3 s"></span><span class="cbar-val" style="left:calc(var(--x0) + var(--u) * 0.4558 + .45rem)">43.3 s</span></div></div>
+<div class="cbar-row"><div class="cbar-name"><span>Trezor Safe 3/5/7</span></div><div class="cbar-plot"><span class="cbar other" style="left:var(--x0);width:calc(var(--u) * 0.5632)" title="Trezor Safe 3/5/7: 53.5 s"></span><span class="cbar-val" style="left:calc(var(--x0) + var(--u) * 0.5632 + .45rem)">53.5 s</span></div></div>
+<div class="cbar-row"><div class="cbar-name"><span>BitBox02 Nova</span></div><div class="cbar-plot"><span class="cbar other" style="left:var(--x0);width:calc(var(--u) * 0.8253)" title="BitBox02 Nova: 78.4 s"></span><span class="cbar-val" style="left:calc(var(--x0) + var(--u) * 0.8253 + .45rem)">78.4 s</span></div></div>
+<div class="cbar-row"><div class="cbar-name"><span>Ledger Nano gen5/S+</span></div><div class="cbar-plot"><span class="cbar other" style="left:var(--x0);width:calc(var(--u) * 1.0000)" title="Ledger Nano gen5/S+: 95.0 s"></span><span class="cbar-val" style="left:calc(var(--x0) + var(--u) * 1.0000 + .45rem)">95.0 s</span></div></div>
+</div>
+<details class="cbar-table"><summary>Show as a table</summary><div class="tablewrap summary"><table>
+<caption>Table 1c. SHRINCS stateless signing time in Blockstream's tests of hardware wallets,
+hashing in software, seconds (shorter is faster)</caption>
+<thead>
+<tr>
+<th><span class="nw">Device</span></th>
+<th class="num"><span class="nw">Signing time,</span> <span class="nw">s</span><span class="fnwrap"> <a class="fnref" href="#fn-1">[1]</a></span></th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><span class="nw">Jade Plus</span></td>
+<td class="num">43.3</td>
+</tr>
+<tr>
+<td><span class="nw">Trezor Safe 3/5/7</span></td>
+<td class="num">53.5</td>
+</tr>
+<tr>
+<td><span class="nw">BitBox02 Nova</span></td>
+<td class="num">78.4</td>
+</tr>
+<tr>
+<td><span class="nw">Ledger Nano gen5/S+</span></td>
+<td class="num">95.0</td>
+</tr>
+</tbody>
+</table></div></details>
+</figure>
 <p>The COLDCARD figure is Coinkite's <a class="fnref" href="#fn-50">[50]</a>, and the other wallets' are Blockstream's. Both
 time the same signature parameters, under the name SPHINCS+ 2^40 <a class="fnref" href="#fn-3">[3]</a>, and Blockstream's
-were timed differently from ours <a class="fnref" href="#fn-1">[1]</a>. The Pi Zero 2 W ran at 1 GHz <a class="fnref" href="#fn-4">[4]</a>.</p>
+were timed differently from ours <a class="fnref" href="#fn-1">[1]</a>. The Pi Zero 2 W ran at 1 GHz <a class="fnref" href="#fn-4">[4]</a>, and the Pi Zero
+signed with its GPU <a class="fnref" href="#fn-56">[56]</a>.</p>
 <h3 id="can-the-wallets-go-faster"><a class="anchor" href="#can-the-wallets-go-faster">Can the wallets go faster?</a></h3>
 <ul>
 <li><strong>Same chip, different result:</strong> the Jade Plus uses the same chip as our ESP32-S3 board,
-yet our build signs 7.5 times as fast, largely by making better use of the chip's
-SHA-256 hardware.</li>
+yet our build of Blockstream's code signs 7.5 times as fast, largely by making better
+use of the chip's SHA-256 hardware. With optimized code, it signs 21 times as fast.</li>
+<li><strong>Three kinds of change make the boards fast:</strong> fewer hashes, cheaper hashes, and more
+hashes at the same time (section 3.9). The signatures stay the same: each equals the
+output of Blockstream's code, byte for byte.</li>
 <li><strong>Trezor too:</strong> a Trezor developer's test firmware signed about 3 times as fast as
 Blockstream's Trezor figure, using a hash unit that production Trezor firmware does not
 let applications use <a class="fnref" href="#fn-2">[2]</a>. That test ran SLH-DSA-SHA2-128s, a standardized scheme with
 the same algorithm as SHRINCS stateless signing and different parameters.</li>
 <li><strong>Open question:</strong> how much faster the other wallets in Blockstream's tests could sign.</li>
 </ul>
-<p><a href="#2-benchmarking-the-shrincs-and-p-521-proposal">Section 2</a> has the benchmarks for the
-rest of the proposed upgrade: stateful SHRINCS and the P-521 elliptic curve. The full
-results, with run counts and every measured figure, are in <a href="#4-detailed-results">section
-4</a>.</p>
-<h2 id="2-benchmarking-the-shrincs-and-p-521-proposal"><a class="anchor" href="#2-benchmarking-the-shrincs-and-p-521-proposal"><span class="num">2</span>Benchmarking the SHRINCS and <span class="whole">P-521</span> proposal</a></h2>
-<p>The <a href="https://delvingbitcoin.org/t/design-for-a-bitcoin-cryptography-upgrade/3338">proposed Bitcoin
-upgrade</a> is a
-new output type with two kinds of signature: SHRINCS, which is hash-based, and P-521, a
-larger elliptic curve than today's secp256k1. A hybrid option combines the two, and
-secp256k1 can be added to the hybrid or to P-521.</p>
-<figure class="gcols">
-<figcaption class="cbar-title">Table A. The proposal's signatures on five boards: level 3, one core</figcaption>
-<p class="gcol-how">Shorter columns are faster. Results that reach a second are in a chart of their own, with its own scale.</p>
-<div class="gcol-head"><span class="gcol-name">Signing</span><span class="gcol-key"><span><i style="background:var(--b1)"></i>Pi Zero 2 W</span><span><i style="background:var(--b2)"></i>Pi Zero</span><span><i style="background:var(--b3)"></i>ESP32-P4</span><span><i style="background:var(--b4)"></i>ESP32-S3</span><span><i style="background:var(--b5)"></i>RP2350</span></span></div>
-<div class="gcol-panels">
-<div class="gcol-panel" style="--n:4"><p class="gcol-unit">In milliseconds</p><div class="gcol-grid">
-<div class="gcol-group"><div class="gcol-plot" aria-hidden="true"><span class="gcol-line base" style="bottom:0.000%"><b>0 ms</b></span><span class="gcol-line" style="bottom:20.000%"><b>100 ms</b></span><span class="gcol-line" style="bottom:40.000%"><b>200 ms</b></span><span class="gcol-line" style="bottom:60.000%"><b>300 ms</b></span><span class="gcol-line" style="bottom:80.000%"><b>400 ms</b></span><span class="gcol-line" style="bottom:100.000%"><b>500 ms</b></span><span class="gcol-slot" style="--h:0.071%" data-tip="Pi Zero 2 W: 0.357 ms"><span class="gcol-bar" style="height:0.071%;background:var(--b1)"></span></span><span class="gcol-slot" style="--h:0.150%" data-tip="Pi Zero: 0.751 ms"><span class="gcol-bar" style="height:0.150%;background:var(--b2)"></span></span><span class="gcol-slot" style="--h:0.174%" data-tip="ESP32-P4: 0.868 ms"><span class="gcol-bar" style="height:0.174%;background:var(--b3)"></span></span><span class="gcol-slot" style="--h:0.186%" data-tip="ESP32-S3: 0.928 ms"><span class="gcol-bar" style="height:0.186%;background:var(--b4)"></span></span><span class="gcol-slot" style="--h:0.246%" data-tip="RP2350: 1.23 ms"><span class="gcol-bar" style="height:0.246%;background:var(--b5)"></span></span><span class="gcol-val" style="bottom:calc(0.246% + 2px)">0.357 to 1.23 ms</span></div><div class="gcol-label">SHRINCS, stateful, tree in memory</div></div>
-<div class="gcol-group"><div class="gcol-plot" aria-hidden="true"><span class="gcol-line base" style="bottom:0.000%"><b>0 ms</b></span><span class="gcol-line" style="bottom:20.000%"><b>100 ms</b></span><span class="gcol-line" style="bottom:40.000%"><b>200 ms</b></span><span class="gcol-line" style="bottom:60.000%"><b>300 ms</b></span><span class="gcol-line" style="bottom:80.000%"><b>400 ms</b></span><span class="gcol-line" style="bottom:100.000%"><b>500 ms</b></span><span class="gcol-slot" style="--h:27.000%" data-tip="Pi Zero 2 W: 135 ms"><span class="gcol-bar" style="height:27.000%;background:var(--b1)"></span><span class="gcol-val first" style="bottom:27.000%">135 ms</span></span><span class="gcol-slot" style="--h:54.000%" data-tip="Pi Zero: 270 ms"><span class="gcol-bar" style="height:54.000%;background:var(--b2)"></span></span><span class="gcol-slot" style="--h:63.200%" data-tip="ESP32-P4: 316 ms"><span class="gcol-bar" style="height:63.200%;background:var(--b3)"></span></span><span class="gcol-slot" style="--h:65.800%" data-tip="ESP32-S3: 329 ms"><span class="gcol-bar" style="height:65.800%;background:var(--b4)"></span></span><span class="gcol-slot" style="--h:88.200%" data-tip="RP2350: 441 ms"><span class="gcol-bar" style="height:88.200%;background:var(--b5)"></span><span class="gcol-val" style="bottom:88.200%">441 ms</span></span></div><div class="gcol-label">SHRINCS, stateful, tree rebuilt</div></div>
-<div class="gcol-group"><div class="gcol-plot" aria-hidden="true"><span class="gcol-line base" style="bottom:0.000%"><b>0 ms</b></span><span class="gcol-line" style="bottom:20.000%"><b>100 ms</b></span><span class="gcol-line" style="bottom:40.000%"><b>200 ms</b></span><span class="gcol-line" style="bottom:60.000%"><b>300 ms</b></span><span class="gcol-line" style="bottom:80.000%"><b>400 ms</b></span><span class="gcol-line" style="bottom:100.000%"><b>500 ms</b></span><span class="gcol-slot" style="--h:1.558%" data-tip="Pi Zero 2 W: 7.79 ms"><span class="gcol-bar" style="height:1.558%;background:var(--b1)"></span><span class="gcol-val first" style="bottom:1.558%">7.79 ms</span></span><span class="gcol-slot" style="--h:3.240%" data-tip="Pi Zero: 16.2 ms"><span class="gcol-bar" style="height:3.240%;background:var(--b2)"></span></span><span class="gcol-slot" style="--h:11.740%" data-tip="ESP32-P4: 58.7 ms"><span class="gcol-bar" style="height:11.740%;background:var(--b3)"></span></span><span class="gcol-slot" style="--h:21.400%" data-tip="ESP32-S3: 107 ms"><span class="gcol-bar" style="height:21.400%;background:var(--b4)"></span></span><span class="gcol-slot" style="--h:28.800%" data-tip="RP2350: 144 ms"><span class="gcol-bar" style="height:28.800%;background:var(--b5)"></span><span class="gcol-val" style="bottom:28.800%">144 ms</span></span></div><div class="gcol-label">P-521</div></div>
-<div class="gcol-group"><div class="gcol-plot" aria-hidden="true"><span class="gcol-line base" style="bottom:0.000%"><b>0 ms</b></span><span class="gcol-line" style="bottom:20.000%"><b>100 ms</b></span><span class="gcol-line" style="bottom:40.000%"><b>200 ms</b></span><span class="gcol-line" style="bottom:60.000%"><b>300 ms</b></span><span class="gcol-line" style="bottom:80.000%"><b>400 ms</b></span><span class="gcol-line" style="bottom:100.000%"><b>500 ms</b></span><span class="gcol-slot" style="--h:0.070%" data-tip="Pi Zero 2 W: 0.351 ms"><span class="gcol-bar" style="height:0.070%;background:var(--b1)"></span></span><span class="gcol-slot" style="--h:0.212%" data-tip="Pi Zero: 1.06 ms"><span class="gcol-bar" style="height:0.212%;background:var(--b2)"></span></span><span class="gcol-slot" style="--h:0.398%" data-tip="ESP32-P4: 1.99 ms"><span class="gcol-bar" style="height:0.398%;background:var(--b3)"></span></span><span class="gcol-slot" style="--h:1.124%" data-tip="ESP32-S3: 5.62 ms"><span class="gcol-bar" style="height:1.124%;background:var(--b4)"></span></span><span class="gcol-slot" style="--h:0.836%" data-tip="RP2350: 4.18 ms"><span class="gcol-bar" style="height:0.836%;background:var(--b5)"></span></span><span class="gcol-val" style="bottom:calc(1.124% + 2px)">0.351 to 5.62 ms</span></div><div class="gcol-label">secp256k1, for comparison</div></div></div></div>
-<div class="gcol-panel" style="--n:2"><p class="gcol-unit">In seconds</p><div class="gcol-grid">
-<div class="gcol-group"><div class="gcol-plot" aria-hidden="true"><span class="gcol-line base" style="bottom:0.000%"><b>0 s</b></span><span class="gcol-line" style="bottom:25.000%"><b>2 s</b></span><span class="gcol-line" style="bottom:50.000%"><b>4 s</b></span><span class="gcol-line" style="bottom:75.000%"><b>6 s</b></span><span class="gcol-line" style="bottom:100.000%"><b>8 s</b></span><span class="gcol-slot" style="--h:24.125%" data-tip="Pi Zero 2 W: 1.93 s"><span class="gcol-bar" style="height:24.125%;background:var(--b1)"></span><span class="gcol-val first" style="bottom:24.125%">1.93 s</span></span><span class="gcol-slot" style="--h:48.875%" data-tip="Pi Zero: 3.91 s"><span class="gcol-bar" style="height:48.875%;background:var(--b2)"></span></span><span class="gcol-slot" style="--h:61.125%" data-tip="ESP32-P4: 4.89 s"><span class="gcol-bar" style="height:61.125%;background:var(--b3)"></span></span><span class="gcol-slot" style="--h:72.375%" data-tip="ESP32-S3: 5.79 s"><span class="gcol-bar" style="height:72.375%;background:var(--b4)"></span></span><span class="gcol-slot" style="--h:96.375%" data-tip="RP2350: 7.71 s"><span class="gcol-bar" style="height:96.375%;background:var(--b5)"></span><span class="gcol-val" style="bottom:96.375%">7.71 s</span></span></div><div class="gcol-label">SHRINCS, stateless <a class="fnref" href="#fn-3">[3]</a></div></div>
-<div class="gcol-group"><div class="gcol-plot" aria-hidden="true"><span class="gcol-line base" style="bottom:0.000%"><b>0 s</b></span><span class="gcol-line" style="bottom:25.000%"><b>2 s</b></span><span class="gcol-line" style="bottom:50.000%"><b>4 s</b></span><span class="gcol-line" style="bottom:75.000%"><b>6 s</b></span><span class="gcol-line" style="bottom:100.000%"><b>8 s</b></span><span class="gcol-slot" style="--h:24.250%" data-tip="Pi Zero 2 W: 1.94 s"><span class="gcol-bar" style="height:24.250%;background:var(--b1)"></span><span class="gcol-val first" style="bottom:24.250%">1.94 s</span></span><span class="gcol-slot" style="--h:49.125%" data-tip="Pi Zero: 3.93 s"><span class="gcol-bar" style="height:49.125%;background:var(--b2)"></span></span><span class="gcol-slot" style="--h:61.750%" data-tip="ESP32-P4: 4.94 s"><span class="gcol-bar" style="height:61.750%;background:var(--b3)"></span></span><span class="gcol-slot" style="--h:73.750%" data-tip="ESP32-S3: 5.90 s"><span class="gcol-bar" style="height:73.750%;background:var(--b4)"></span></span><span class="gcol-slot" style="--h:98.125%" data-tip="RP2350: 7.85 s"><span class="gcol-bar" style="height:98.125%;background:var(--b5)"></span><span class="gcol-val" style="bottom:98.125%">7.85 s</span></span></div><div class="gcol-label">SHRINCS, stateless, + P-521 (sum)</div></div></div></div>
+<h3 id="stateful-shrincs-and-p-521"><a class="anchor" href="#stateful-shrincs-and-p-521">Stateful SHRINCS and P-521</a></h3>
+<figure class="cbars" style="--pl:0rem; --pr:4.6rem; --u:calc(100% - var(--pl) - var(--pr)); --x0:var(--pl)">
+<figcaption class="cbar-title">Table 1d. SHRINCS stateful signing time: level 3, one core, ms (shorter is faster)</figcaption>
+
+<div class="cbar-grid">
+<div class="cbar-ghead"><strong>Tree in memory</strong> <span class="cbar-gnote">own scale</span></div>
+<div class="cbar-row"><div class="cbar-name"><span>Pi Zero 2 W</span></div><div class="cbar-plot"><span class="cbar ours" style="left:var(--x0);width:calc(var(--u) * 0.0726)" title="Pi Zero 2 W: 0.357 ms"></span><span class="cbar-val" style="left:calc(var(--x0) + var(--u) * 0.0726 + .45rem)">0.357 ms</span></div></div>
+<div class="cbar-row"><div class="cbar-name"><span>Pi Zero</span></div><div class="cbar-plot"><span class="cbar ours" style="left:var(--x0);width:calc(var(--u) * 0.1526)" title="Pi Zero: 0.751 ms"></span><span class="cbar-val" style="left:calc(var(--x0) + var(--u) * 0.1526 + .45rem)">0.751 ms</span></div></div>
+<div class="cbar-row"><div class="cbar-name"><span>ESP32-P4</span></div><div class="cbar-plot"><span class="cbar ours" style="left:var(--x0);width:calc(var(--u) * 0.1764)" title="ESP32-P4: 0.868 ms"></span><span class="cbar-val" style="left:calc(var(--x0) + var(--u) * 0.1764 + .45rem)">0.868 ms</span></div></div>
+<div class="cbar-row"><div class="cbar-name"><span>ESP32-S3</span></div><div class="cbar-plot"><span class="cbar ours" style="left:var(--x0);width:calc(var(--u) * 0.1886)" title="ESP32-S3: 0.928 ms"></span><span class="cbar-val" style="left:calc(var(--x0) + var(--u) * 0.1886 + .45rem)">0.928 ms</span></div></div>
+<div class="cbar-row"><div class="cbar-name"><span>RP2350</span></div><div class="cbar-plot"><span class="cbar ours" style="left:var(--x0);width:calc(var(--u) * 0.2500)" title="RP2350: 1.23 ms"></span><span class="cbar-val" style="left:calc(var(--x0) + var(--u) * 0.2500 + .45rem)">1.23 ms</span></div></div>
+<div class="cbar-ghead"><strong>Tree rebuilt</strong></div>
+<div class="cbar-row"><div class="cbar-name"><span>Pi Zero 2 W</span></div><div class="cbar-plot"><span class="cbar ours" style="left:var(--x0);width:calc(var(--u) * 0.3061)" title="Pi Zero 2 W: 135 ms"></span><span class="cbar-val" style="left:calc(var(--x0) + var(--u) * 0.3061 + .45rem)">135 ms</span></div></div>
+<div class="cbar-row"><div class="cbar-name"><span>Pi Zero</span></div><div class="cbar-plot"><span class="cbar ours" style="left:var(--x0);width:calc(var(--u) * 0.6122)" title="Pi Zero: 270 ms"></span><span class="cbar-val" style="left:calc(var(--x0) + var(--u) * 0.6122 + .45rem)">270 ms</span></div></div>
+<div class="cbar-row"><div class="cbar-name"><span>ESP32-P4</span></div><div class="cbar-plot"><span class="cbar ours" style="left:var(--x0);width:calc(var(--u) * 0.7166)" title="ESP32-P4: 316 ms"></span><span class="cbar-val" style="left:calc(var(--x0) + var(--u) * 0.7166 + .45rem)">316 ms</span></div></div>
+<div class="cbar-row"><div class="cbar-name"><span>ESP32-S3</span></div><div class="cbar-plot"><span class="cbar ours" style="left:var(--x0);width:calc(var(--u) * 0.7460)" title="ESP32-S3: 329 ms"></span><span class="cbar-val" style="left:calc(var(--x0) + var(--u) * 0.7460 + .45rem)">329 ms</span></div></div>
+<div class="cbar-row"><div class="cbar-name"><span>RP2350</span></div><div class="cbar-plot"><span class="cbar ours" style="left:var(--x0);width:calc(var(--u) * 1.0000)" title="RP2350: 441 ms"></span><span class="cbar-val" style="left:calc(var(--x0) + var(--u) * 1.0000 + .45rem)">441 ms</span></div></div>
 </div>
-<div class="gcol-head"><span class="gcol-name">Verification</span><span class="gcol-key"><span><i style="background:var(--b1)"></i>Pi Zero 2 W</span><span><i style="background:var(--b2)"></i>Pi Zero</span><span><i style="background:var(--b3)"></i>ESP32-P4</span><span><i style="background:var(--b4)"></i>ESP32-S3</span><span><i style="background:var(--b5)"></i>RP2350</span></span></div>
-<div class="gcol-panels">
-<div class="gcol-panel" style="--n:4"><p class="gcol-unit">In milliseconds</p><div class="gcol-grid">
-<div class="gcol-group"><div class="gcol-plot" aria-hidden="true"><span class="gcol-line base" style="bottom:0.000%"><b>0 ms</b></span><span class="gcol-line" style="bottom:20.000%"><b>50 ms</b></span><span class="gcol-line" style="bottom:40.000%"><b>100 ms</b></span><span class="gcol-line" style="bottom:60.000%"><b>150 ms</b></span><span class="gcol-line" style="bottom:80.000%"><b>200 ms</b></span><span class="gcol-line" style="bottom:100.000%"><b>250 ms</b></span><span class="gcol-slot" style="--h:0.212%" data-tip="Pi Zero 2 W: 0.531 ms"><span class="gcol-bar" style="height:0.212%;background:var(--b1)"></span></span><span class="gcol-slot" style="--h:0.432%" data-tip="Pi Zero: 1.08 ms"><span class="gcol-bar" style="height:0.432%;background:var(--b2)"></span></span><span class="gcol-slot" style="--h:0.548%" data-tip="ESP32-P4: 1.37 ms"><span class="gcol-bar" style="height:0.548%;background:var(--b3)"></span></span><span class="gcol-slot" style="--h:0.624%" data-tip="ESP32-S3: 1.56 ms"><span class="gcol-bar" style="height:0.624%;background:var(--b4)"></span></span><span class="gcol-slot" style="--h:0.740%" data-tip="RP2350: 1.85 ms"><span class="gcol-bar" style="height:0.740%;background:var(--b5)"></span></span><span class="gcol-val" style="bottom:calc(0.740% + 2px)">0.531 to 1.85 ms</span></div><div class="gcol-label">SHRINCS, stateful, largest signature</div></div>
-<div class="gcol-group"><div class="gcol-plot" aria-hidden="true"><span class="gcol-line base" style="bottom:0.000%"><b>0 ms</b></span><span class="gcol-line" style="bottom:20.000%"><b>50 ms</b></span><span class="gcol-line" style="bottom:40.000%"><b>100 ms</b></span><span class="gcol-line" style="bottom:60.000%"><b>150 ms</b></span><span class="gcol-line" style="bottom:80.000%"><b>200 ms</b></span><span class="gcol-line" style="bottom:100.000%"><b>250 ms</b></span><span class="gcol-slot" style="--h:0.716%" data-tip="Pi Zero 2 W: 1.79 ms"><span class="gcol-bar" style="height:0.716%;background:var(--b1)"></span></span><span class="gcol-slot" style="--h:1.500%" data-tip="Pi Zero: 3.75 ms"><span class="gcol-bar" style="height:1.500%;background:var(--b2)"></span></span><span class="gcol-slot" style="--h:1.828%" data-tip="ESP32-P4: 4.57 ms"><span class="gcol-bar" style="height:1.828%;background:var(--b3)"></span></span><span class="gcol-slot" style="--h:2.180%" data-tip="ESP32-S3: 5.45 ms"><span class="gcol-bar" style="height:2.180%;background:var(--b4)"></span></span><span class="gcol-slot" style="--h:2.892%" data-tip="RP2350: 7.23 ms"><span class="gcol-bar" style="height:2.892%;background:var(--b5)"></span></span><span class="gcol-val" style="bottom:calc(2.892% + 2px)">1.79 to 7.23 ms</span></div><div class="gcol-label">SHRINCS, stateless <a class="fnref" href="#fn-3">[3]</a></div></div>
-<div class="gcol-group"><div class="gcol-plot" aria-hidden="true"><span class="gcol-line base" style="bottom:0.000%"><b>0 ms</b></span><span class="gcol-line" style="bottom:20.000%"><b>50 ms</b></span><span class="gcol-line" style="bottom:40.000%"><b>100 ms</b></span><span class="gcol-line" style="bottom:60.000%"><b>150 ms</b></span><span class="gcol-line" style="bottom:80.000%"><b>200 ms</b></span><span class="gcol-line" style="bottom:100.000%"><b>250 ms</b></span><span class="gcol-slot" style="--h:6.720%" data-tip="Pi Zero 2 W: 16.8 ms"><span class="gcol-bar" style="height:6.720%;background:var(--b1)"></span><span class="gcol-val first" style="bottom:6.720%">16.8 ms</span></span><span class="gcol-slot" style="--h:10.120%" data-tip="Pi Zero: 25.3 ms"><span class="gcol-bar" style="height:10.120%;background:var(--b2)"></span></span><span class="gcol-slot" style="--h:52.800%" data-tip="ESP32-P4: 132 ms"><span class="gcol-bar" style="height:52.800%;background:var(--b3)"></span></span><span class="gcol-slot" style="--h:91.600%" data-tip="ESP32-S3: 229 ms"><span class="gcol-bar" style="height:91.600%;background:var(--b4)"></span><span class="gcol-val" style="bottom:91.600%">229 ms</span></span><span class="gcol-slot" style="--h:49.200%" data-tip="RP2350: 123 ms"><span class="gcol-bar" style="height:49.200%;background:var(--b5)"></span></span></div><div class="gcol-label">P-521</div></div>
-<div class="gcol-group"><div class="gcol-plot" aria-hidden="true"><span class="gcol-line base" style="bottom:0.000%"><b>0 ms</b></span><span class="gcol-line" style="bottom:20.000%"><b>50 ms</b></span><span class="gcol-line" style="bottom:40.000%"><b>100 ms</b></span><span class="gcol-line" style="bottom:60.000%"><b>150 ms</b></span><span class="gcol-line" style="bottom:80.000%"><b>200 ms</b></span><span class="gcol-line" style="bottom:100.000%"><b>250 ms</b></span><span class="gcol-slot" style="--h:0.284%" data-tip="Pi Zero 2 W: 0.709 ms"><span class="gcol-bar" style="height:0.284%;background:var(--b1)"></span></span><span class="gcol-slot" style="--h:0.768%" data-tip="Pi Zero: 1.92 ms"><span class="gcol-bar" style="height:0.768%;background:var(--b2)"></span></span><span class="gcol-slot" style="--h:1.764%" data-tip="ESP32-P4: 4.41 ms"><span class="gcol-bar" style="height:1.764%;background:var(--b3)"></span></span><span class="gcol-slot" style="--h:5.040%" data-tip="ESP32-S3: 12.6 ms"><span class="gcol-bar" style="height:5.040%;background:var(--b4)"></span></span><span class="gcol-slot" style="--h:2.800%" data-tip="RP2350: 7.00 ms"><span class="gcol-bar" style="height:2.800%;background:var(--b5)"></span></span><span class="gcol-val" style="bottom:calc(5.040% + 2px)">0.709 to 12.6 ms</span></div><div class="gcol-label">secp256k1, for comparison</div></div></div></div>
-</div>
-<div class="gcol-head"><span class="gcol-name">Key generation</span><span class="gcol-key"><span><i style="background:var(--b1)"></i>Pi Zero 2 W</span><span><i style="background:var(--b2)"></i>Pi Zero</span><span><i style="background:var(--b3)"></i>ESP32-P4</span><span><i style="background:var(--b4)"></i>ESP32-S3</span><span><i style="background:var(--b5)"></i>RP2350</span></span></div>
-<div class="gcol-panels">
-<div class="gcol-panel" style="--n:2"><p class="gcol-unit">In milliseconds</p><div class="gcol-grid">
-<div class="gcol-group"><div class="gcol-plot" aria-hidden="true"><span class="gcol-line base" style="bottom:0.000%"><b>0 ms</b></span><span class="gcol-line" style="bottom:16.667%"><b>20 ms</b></span><span class="gcol-line" style="bottom:33.333%"><b>40 ms</b></span><span class="gcol-line" style="bottom:50.000%"><b>60 ms</b></span><span class="gcol-line" style="bottom:66.667%"><b>80 ms</b></span><span class="gcol-line" style="bottom:83.333%"><b>100 ms</b></span><span class="gcol-line" style="bottom:100.000%"><b>120 ms</b></span><span class="gcol-slot" style="--h:4.258%" data-tip="Pi Zero 2 W: 5.11 ms"><span class="gcol-bar" style="height:4.258%;background:var(--b1)"></span><span class="gcol-val first" style="bottom:4.258%">5.11 ms</span></span><span class="gcol-slot" style="--h:9.833%" data-tip="Pi Zero: 11.8 ms"><span class="gcol-bar" style="height:9.833%;background:var(--b2)"></span></span><span class="gcol-slot" style="--h:32.500%" data-tip="ESP32-P4: 39.0 ms"><span class="gcol-bar" style="height:32.500%;background:var(--b3)"></span></span><span class="gcol-slot" style="--h:66.667%" data-tip="ESP32-S3: 80.0 ms"><span class="gcol-bar" style="height:66.667%;background:var(--b4)"></span></span><span class="gcol-slot" style="--h:91.667%" data-tip="RP2350: 110 ms"><span class="gcol-bar" style="height:91.667%;background:var(--b5)"></span><span class="gcol-val" style="bottom:91.667%">110 ms</span></span></div><div class="gcol-label">P-521</div></div>
-<div class="gcol-group"><div class="gcol-plot" aria-hidden="true"><span class="gcol-line base" style="bottom:0.000%"><b>0 ms</b></span><span class="gcol-line" style="bottom:16.667%"><b>20 ms</b></span><span class="gcol-line" style="bottom:33.333%"><b>40 ms</b></span><span class="gcol-line" style="bottom:50.000%"><b>60 ms</b></span><span class="gcol-line" style="bottom:66.667%"><b>80 ms</b></span><span class="gcol-line" style="bottom:83.333%"><b>100 ms</b></span><span class="gcol-line" style="bottom:100.000%"><b>120 ms</b></span><span class="gcol-slot" style="--h:0.282%" data-tip="Pi Zero 2 W: 0.338 ms"><span class="gcol-bar" style="height:0.282%;background:var(--b1)"></span></span><span class="gcol-slot" style="--h:0.814%" data-tip="Pi Zero: 0.977 ms"><span class="gcol-bar" style="height:0.814%;background:var(--b2)"></span></span><span class="gcol-slot" style="--h:1.600%" data-tip="ESP32-P4: 1.92 ms"><span class="gcol-bar" style="height:1.600%;background:var(--b3)"></span></span><span class="gcol-slot" style="--h:4.600%" data-tip="ESP32-S3: 5.52 ms"><span class="gcol-bar" style="height:4.600%;background:var(--b4)"></span></span><span class="gcol-slot" style="--h:3.383%" data-tip="RP2350: 4.06 ms"><span class="gcol-bar" style="height:3.383%;background:var(--b5)"></span></span><span class="gcol-val" style="bottom:calc(4.600% + 2px)">0.338 to 5.52 ms</span></div><div class="gcol-label">secp256k1, for comparison</div></div></div></div>
-<div class="gcol-panel" style="--n:2"><p class="gcol-unit">In seconds</p><div class="gcol-grid">
-<div class="gcol-group"><div class="gcol-plot" aria-hidden="true"><span class="gcol-line base" style="bottom:0.000%"><b>0 s</b></span><span class="gcol-line" style="bottom:25.000%"><b>0.5 s</b></span><span class="gcol-line" style="bottom:50.000%"><b>1 s</b></span><span class="gcol-line" style="bottom:75.000%"><b>1.5 s</b></span><span class="gcol-line" style="bottom:100.000%"><b>2 s</b></span><span class="gcol-slot" style="--h:22.900%" data-tip="Pi Zero 2 W: 0.458 s"><span class="gcol-bar" style="height:22.900%;background:var(--b1)"></span><span class="gcol-val first" style="bottom:22.900%">0.458 s</span></span><span class="gcol-slot" style="--h:46.550%" data-tip="Pi Zero: 0.931 s"><span class="gcol-bar" style="height:46.550%;background:var(--b2)"></span></span><span class="gcol-slot" style="--h:55.500%" data-tip="ESP32-P4: 1.11 s"><span class="gcol-bar" style="height:55.500%;background:var(--b3)"></span></span><span class="gcol-slot" style="--h:63.500%" data-tip="ESP32-S3: 1.27 s"><span class="gcol-bar" style="height:63.500%;background:var(--b4)"></span></span><span class="gcol-slot" style="--h:84.000%" data-tip="RP2350: 1.68 s"><span class="gcol-bar" style="height:84.000%;background:var(--b5)"></span><span class="gcol-val" style="bottom:84.000%">1.68 s</span></span></div><div class="gcol-label">SHRINCS, stateful and stateless parts</div></div>
-<div class="gcol-group"><div class="gcol-plot" aria-hidden="true"><span class="gcol-line base" style="bottom:0.000%"><b>0 s</b></span><span class="gcol-line" style="bottom:25.000%"><b>0.5 s</b></span><span class="gcol-line" style="bottom:50.000%"><b>1 s</b></span><span class="gcol-line" style="bottom:75.000%"><b>1.5 s</b></span><span class="gcol-line" style="bottom:100.000%"><b>2 s</b></span><span class="gcol-slot" style="--h:16.150%" data-tip="Pi Zero 2 W: 0.323 s"><span class="gcol-bar" style="height:16.150%;background:var(--b1)"></span><span class="gcol-val first" style="bottom:16.150%">0.323 s</span></span><span class="gcol-slot" style="--h:32.800%" data-tip="Pi Zero: 0.656 s"><span class="gcol-bar" style="height:32.800%;background:var(--b2)"></span></span><span class="gcol-slot" style="--h:39.700%" data-tip="ESP32-P4: 0.794 s"><span class="gcol-bar" style="height:39.700%;background:var(--b3)"></span></span><span class="gcol-slot" style="--h:46.900%" data-tip="ESP32-S3: 0.938 s"><span class="gcol-bar" style="height:46.900%;background:var(--b4)"></span></span><span class="gcol-slot" style="--h:62.000%" data-tip="RP2350: 1.24 s"><span class="gcol-bar" style="height:62.000%;background:var(--b5)"></span><span class="gcol-val" style="bottom:62.000%">1.24 s</span></span></div><div class="gcol-label">SHRINCS, stateless part alone <a class="fnref" href="#fn-3">[3]</a></div></div></div></div>
-</div>
-<details class="cbar-table"><summary>Show as a table</summary><div class="tablewrap wide"><table>
-<caption>Table A. The proposal's signatures on five boards: level 3, one core</caption>
+<details class="cbar-table"><summary>Show as a table</summary><div class="tablewrap summary"><table>
+<caption>Table 1d. SHRINCS stateful signing time: level 3, one core, ms (shorter is faster)</caption>
 <thead>
 <tr>
-<th><span class="nw">Signature</span></th>
-<th class="num"><span class="nw">Pi Zero 2</span> <span class="nw">W</span></th>
-<th class="num"><span class="nw">Pi Zero</span></th>
-<th class="num"><span class="nw">ESP32-P4</span></th>
-<th class="num"><span class="nw">ESP32-S3</span></th>
-<th class="num"><span class="nw">RP2350</span></th>
+<th><span class="nw">Device</span></th>
+<th class="num"><span class="nw">Signing time,</span> <span class="nw">ms</span></th>
 </tr>
 </thead>
 <tbody>
-<tr class="group"><td colspan="6"><strong>Signing</strong></td></tr>
+<tr class="group"><td colspan="2"><strong>Tree in memory</strong></td></tr>
 <tr>
-<td class="child"><span class="nw">SHRINCS,</span> <span class="nw">stateful,</span> <span class="nw">tree in memory</span></td>
-<td class="num">0.357 ms</td>
-<td class="num">0.751 ms</td>
-<td class="num">0.868 ms</td>
-<td class="num">0.928 ms</td>
-<td class="num">1.23 ms</td>
+<td class="child"><span class="nw">Pi Zero 2 W</span></td>
+<td class="num">0.357</td>
 </tr>
 <tr>
-<td class="child"><span class="nw">SHRINCS,</span> <span class="nw">stateful,</span> <span class="nw">tree rebuilt</span></td>
-<td class="num">135 ms</td>
-<td class="num">270 ms</td>
-<td class="num">316 ms</td>
-<td class="num">329 ms</td>
-<td class="num">441 ms</td>
+<td class="child"><span class="nw">Pi Zero</span></td>
+<td class="num">0.751</td>
 </tr>
 <tr>
-<td class="child"><span class="nw">SHRINCS,</span> <span class="nw">stateless</span><span class="fnwrap"> <a class="fnref" href="#fn-3">[3]</a></span></td>
-<td class="num">1.93 s</td>
-<td class="num">3.91 s</td>
-<td class="num">4.89 s</td>
-<td class="num">5.79 s</td>
-<td class="num">7.71 s</td>
+<td class="child"><span class="nw">ESP32-P4</span></td>
+<td class="num">0.868</td>
 </tr>
 <tr>
-<td class="child"><span class="nw">P-521</span></td>
-<td class="num">7.79 ms</td>
-<td class="num">16.2 ms</td>
-<td class="num">58.7 ms</td>
-<td class="num">107 ms</td>
-<td class="num">144 ms</td>
+<td class="child"><span class="nw">ESP32-S3</span></td>
+<td class="num">0.928</td>
 </tr>
 <tr>
-<td class="child"><span class="nw">SHRINCS,</span> <span class="nw">stateless,</span> <span class="nw">+ P-521</span> <span class="nw">(sum)</span></td>
-<td class="num">1.94 s</td>
-<td class="num">3.93 s</td>
-<td class="num">4.94 s</td>
-<td class="num">5.90 s</td>
-<td class="num">7.85 s</td>
+<td class="child"><span class="nw">RP2350</span></td>
+<td class="num">1.23</td>
+</tr>
+<tr class="gap" aria-hidden="true"><td colspan="2"></td></tr>
+<tr class="group"><td colspan="2"><strong>Tree rebuilt</strong></td></tr>
+<tr>
+<td class="child"><span class="nw">Pi Zero 2 W</span></td>
+<td class="num">135</td>
 </tr>
 <tr>
-<td class="child"><span class="nw">secp256k1,</span> <span class="nw">for comparison</span></td>
-<td class="num">0.351 ms</td>
-<td class="num">1.06 ms</td>
-<td class="num">1.99 ms</td>
-<td class="num">5.62 ms</td>
-<td class="num">4.18 ms</td>
-</tr>
-<tr class="gap" aria-hidden="true"><td colspan="6"></td></tr>
-<tr class="group"><td colspan="6"><strong>Verification</strong></td></tr>
-<tr>
-<td class="child"><span class="nw">SHRINCS,</span> <span class="nw">stateful,</span> <span class="nw">largest signature</span></td>
-<td class="num">0.531 ms</td>
-<td class="num">1.08 ms</td>
-<td class="num">1.37 ms</td>
-<td class="num">1.56 ms</td>
-<td class="num">1.85 ms</td>
+<td class="child"><span class="nw">Pi Zero</span></td>
+<td class="num">270</td>
 </tr>
 <tr>
-<td class="child"><span class="nw">SHRINCS,</span> <span class="nw">stateless</span><span class="fnwrap"> <a class="fnref" href="#fn-3">[3]</a></span></td>
-<td class="num">1.79 ms</td>
-<td class="num">3.75 ms</td>
-<td class="num">4.57 ms</td>
-<td class="num">5.45 ms</td>
-<td class="num">7.23 ms</td>
+<td class="child"><span class="nw">ESP32-P4</span></td>
+<td class="num">316</td>
 </tr>
 <tr>
-<td class="child"><span class="nw">P-521</span></td>
-<td class="num">16.8 ms</td>
-<td class="num">25.3 ms</td>
-<td class="num">132 ms</td>
-<td class="num">229 ms</td>
-<td class="num">123 ms</td>
+<td class="child"><span class="nw">ESP32-S3</span></td>
+<td class="num">329</td>
 </tr>
 <tr>
-<td class="child"><span class="nw">secp256k1,</span> <span class="nw">for comparison</span></td>
-<td class="num">0.709 ms</td>
-<td class="num">1.92 ms</td>
-<td class="num">4.41 ms</td>
-<td class="num">12.6 ms</td>
-<td class="num">7.00 ms</td>
-</tr>
-<tr class="gap" aria-hidden="true"><td colspan="6"></td></tr>
-<tr class="group"><td colspan="6"><strong>Key generation</strong></td></tr>
-<tr>
-<td class="child"><span class="nw">SHRINCS,</span> <span class="nw">stateful and stateless parts</span></td>
-<td class="num">458 ms</td>
-<td class="num">931 ms</td>
-<td class="num">1.11 s</td>
-<td class="num">1.27 s</td>
-<td class="num">1.68 s</td>
-</tr>
-<tr>
-<td class="child"><span class="nw">SHRINCS,</span> <span class="nw">stateless part alone</span><span class="fnwrap"> <a class="fnref" href="#fn-3">[3]</a></span></td>
-<td class="num">323 ms</td>
-<td class="num">656 ms</td>
-<td class="num">794 ms</td>
-<td class="num">938 ms</td>
-<td class="num">1.24 s</td>
-</tr>
-<tr>
-<td class="child"><span class="nw">P-521</span></td>
-<td class="num">5.11 ms</td>
-<td class="num">11.8 ms</td>
-<td class="num">39.0 ms</td>
-<td class="num">80.0 ms</td>
-<td class="num">110 ms</td>
-</tr>
-<tr>
-<td class="child"><span class="nw">secp256k1,</span> <span class="nw">for comparison</span></td>
-<td class="num">0.338 ms</td>
-<td class="num">0.977 ms</td>
-<td class="num">1.92 ms</td>
-<td class="num">5.52 ms</td>
-<td class="num">4.06 ms</td>
+<td class="child"><span class="nw">RP2350</span></td>
+<td class="num">441</td>
 </tr>
 </tbody>
 </table></div></details>
 </figure>
-<ul>
-<li><strong>Stateful SHRINCS is the quickest of the proposal's signatures to make:</strong> 0.357 to 1.23
-ms, while the key's tree is in memory.</li>
-<li><strong>Without the tree in memory, it takes longer:</strong> 135 to 441 ms, because the signer first
-computes the tree again. That is still far less than stateless signing.</li>
-<li><strong>Stateless SHRINCS sets the hybrid's signing time:</strong> P-521 accounts for at most 1.9% of
-it on any board.</li>
-<li><strong>P-521 alone is quick to sign:</strong> 7.79 to 144 ms, though that is 15 to 34 times as long
-as secp256k1.</li>
-<li><strong>Verification is the other way round:</strong> on every board, checking a P-521 signature
-takes longer than checking either kind of SHRINCS signature.</li>
-</ul>
-<p>A SHRINCS key can sign both ways:</p>
-<ul>
-<li><strong>Stateful:</strong> 548 to 4,619 bytes per signature. The signer must never lose or reuse its
-counter. The stateful figures are for a key that signs up to 256 times this way, the
-size the draft recommends for most uses.</li>
-<li><strong>Stateless:</strong> 5,777 bytes per signature, with nothing saved between signatures.</li>
-</ul>
-<p>The P-521 figures time ECDSA: as of 2026-12-09 the design does not say which signature
-algorithm it would use. The secp256k1 figures time Schnorr signatures (BIP340). The
-hybrid's figures add two measured times; the combination itself was not run. In full:
-<a href="#47-elliptic-curves-p-521-and-secp256k1">section 4.7</a> for the elliptic curves and
-<a href="#48-stateful-shrincs-the-current-draft">section 4.8</a> for stateful SHRINCS.</p>
-<span id="2-boards-and-levels"></span><h2 id="3-boards-and-levels"><a class="anchor" href="#3-boards-and-levels"><span class="num">3</span>Boards and levels</a></h2>
+<figure class="cbars" style="--pl:0rem; --pr:4.6rem; --u:calc(100% - var(--pl) - var(--pr)); --x0:var(--pl)">
+<figcaption class="cbar-title">Table 1e. P-521 signing time: level 3, one core, ms (shorter is faster)</figcaption>
+
+<div class="cbar-grid">
+<div class="cbar-row"><div class="cbar-name"><span>Pi Zero 2 W</span></div><div class="cbar-plot"><span class="cbar ours" style="left:var(--x0);width:calc(var(--u) * 0.0728)" title="Pi Zero 2 W: 7.79 ms"></span><span class="cbar-val" style="left:calc(var(--x0) + var(--u) * 0.0728 + .45rem)">7.79 ms</span></div></div>
+<div class="cbar-row"><div class="cbar-name"><span>Pi Zero</span></div><div class="cbar-plot"><span class="cbar ours" style="left:var(--x0);width:calc(var(--u) * 0.1514)" title="Pi Zero: 16.2 ms"></span><span class="cbar-val" style="left:calc(var(--x0) + var(--u) * 0.1514 + .45rem)">16.2 ms</span></div></div>
+<div class="cbar-row"><div class="cbar-name"><span>ESP32-P4</span></div><div class="cbar-plot"><span class="cbar ours" style="left:var(--x0);width:calc(var(--u) * 0.5486)" title="ESP32-P4: 58.7 ms"></span><span class="cbar-val" style="left:calc(var(--x0) + var(--u) * 0.5486 + .45rem)">58.7 ms</span></div></div>
+<div class="cbar-row"><div class="cbar-name"><span>RP2350</span></div><div class="cbar-plot"><span class="cbar ours" style="left:var(--x0);width:calc(var(--u) * 0.5794)" title="RP2350: 62.0 ms"></span><span class="cbar-val" style="left:calc(var(--x0) + var(--u) * 0.5794 + .45rem)">62.0 ms</span></div></div>
+<div class="cbar-row"><div class="cbar-name"><span>ESP32-S3</span></div><div class="cbar-plot"><span class="cbar ours" style="left:var(--x0);width:calc(var(--u) * 1.0000)" title="ESP32-S3: 107 ms"></span><span class="cbar-val" style="left:calc(var(--x0) + var(--u) * 1.0000 + .45rem)">107 ms</span></div></div>
+</div>
+<details class="cbar-table"><summary>Show as a table</summary><div class="tablewrap summary"><table>
+<caption>Table 1e. P-521 signing time: level 3, one core, ms (shorter is faster)</caption>
+<thead>
+<tr>
+<th><span class="nw">Device</span></th>
+<th class="num"><span class="nw">Signing time,</span> <span class="nw">ms</span></th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><span class="nw">Pi Zero 2 W</span></td>
+<td class="num">7.79</td>
+</tr>
+<tr>
+<td><span class="nw">Pi Zero</span></td>
+<td class="num">16.2</td>
+</tr>
+<tr>
+<td><span class="nw">ESP32-P4</span></td>
+<td class="num">58.7</td>
+</tr>
+<tr>
+<td><span class="nw">RP2350</span></td>
+<td class="num">62.0</td>
+</tr>
+<tr>
+<td><span class="nw">ESP32-S3</span></td>
+<td class="num">107</td>
+</tr>
+</tbody>
+</table></div></details>
+</figure>
+<p>The stateful figures are for a key that signs up to 256 times this way, the size the draft
+recommends for most uses. With the tree rebuilt, the signer first computes the key's tree
+again, because it was not kept in memory. The P-521 figures time ECDSA: as of 2026-12-09
+the design does not say which signature algorithm it would use. Optimized code signs P-521
+in 46.1 ms on one ESP32-S3 core (section 3.9). In the hybrid, P-521 takes at most 1.9% of
+the signing time at level 3.</p>
+<h3 id="verification-and-key-generation"><a class="anchor" href="#verification-and-key-generation">Verification and key generation</a></h3>
+<p>Tables 1f and 1g compare the signatures' verification and key generation the same way, at
+level 3 on one core.</p>
+<figure class="cbars" style="--pl:0rem; --pr:4.6rem; --u:calc(100% - var(--pl) - var(--pr)); --x0:var(--pl)">
+<figcaption class="cbar-title">Table 1f. Typical verification time on our five boards, by signature (shorter is
+faster) <a class="fnref" href="#fn-61">[61]</a></figcaption>
+
+<div class="cbar-grid">
+<div class="cbar-row"><div class="cbar-name"><span>SHRINCS, stateful, largest signature</span></div><div class="cbar-plot"><span class="cbar ours" style="left:var(--x0);width:calc(var(--u) * 0.0171)" title="SHRINCS, stateful, largest signature: 1.18 ms"></span><span class="cbar-val" style="left:calc(var(--x0) + var(--u) * 0.0171 + .45rem)">1.18 ms</span></div></div>
+<div class="cbar-row"><div class="cbar-name"><span>secp256k1, for comparison</span></div><div class="cbar-plot"><span class="cbar ours" style="left:var(--x0);width:calc(var(--u) * 0.0507)" title="secp256k1, for comparison: 3.50 ms"></span><span class="cbar-val" style="left:calc(var(--x0) + var(--u) * 0.0507 + .45rem)">3.50 ms</span></div></div>
+<div class="cbar-row"><div class="cbar-name"><span>SHRINCS, stateless</span></div><div class="cbar-plot"><span class="cbar ours" style="left:var(--x0);width:calc(var(--u) * 0.0598)" title="SHRINCS, stateless: 4.13 ms"></span><span class="cbar-val" style="left:calc(var(--x0) + var(--u) * 0.0598 + .45rem)">4.13 ms</span></div></div>
+<div class="cbar-row"><div class="cbar-name"><span>P-521</span></div><div class="cbar-plot"><span class="cbar ours" style="left:var(--x0);width:calc(var(--u) * 1.0000)" title="P-521: 69.1 ms"></span><span class="cbar-val" style="left:calc(var(--x0) + var(--u) * 1.0000 + .45rem)">69.1 ms</span></div></div>
+</div>
+<details class="cbar-table"><summary>Show as a table</summary><div class="tablewrap summary"><table>
+<caption>Table 1f. Typical verification time on our five boards, by signature (shorter is
+faster)</caption>
+<thead>
+<tr>
+<th><span class="nw">Signature</span></th>
+<th class="num"><span class="nw">Typical verification time</span><span class="fnwrap"> <a class="fnref" href="#fn-61">[61]</a></span></th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><span class="nw">SHRINCS,</span> <span class="nw">stateful,</span> <span class="nw">largest signature</span></td>
+<td class="num">1.18 ms</td>
+</tr>
+<tr>
+<td><span class="nw">secp256k1,</span> <span class="nw">for comparison</span></td>
+<td class="num">3.50 ms</td>
+</tr>
+<tr>
+<td><span class="nw">SHRINCS,</span> <span class="nw">stateless</span></td>
+<td class="num">4.13 ms</td>
+</tr>
+<tr>
+<td><span class="nw">P-521</span></td>
+<td class="num">69.1 ms</td>
+</tr>
+</tbody>
+</table></div></details>
+</figure>
+<figure class="cbars" style="--pl:0rem; --pr:4.6rem; --u:calc(100% - var(--pl) - var(--pr)); --x0:var(--pl)">
+<figcaption class="cbar-title">Table 1g. Typical key generation time on our five boards, by signature (shorter is
+faster) <a class="fnref" href="#fn-61">[61]</a></figcaption>
+
+<div class="cbar-grid">
+<div class="cbar-row"><div class="cbar-name"><span>secp256k1, for comparison</span></div><div class="cbar-plot"><span class="cbar ours" style="left:var(--x0);width:calc(var(--u) * 0.0017)" title="secp256k1, for comparison: 1.70 ms"></span><span class="cbar-val" style="left:calc(var(--x0) + var(--u) * 0.0017 + .45rem)">1.70 ms</span></div></div>
+<div class="cbar-row"><div class="cbar-name"><span>P-521</span></div><div class="cbar-plot"><span class="cbar ours" style="left:var(--x0);width:calc(var(--u) * 0.0243)" title="P-521: 24.3 ms"></span><span class="cbar-val" style="left:calc(var(--x0) + var(--u) * 0.0243 + .45rem)">24.3 ms</span></div></div>
+<div class="cbar-row"><div class="cbar-name"><span>SHRINCS, stateless part alone</span></div><div class="cbar-plot"><span class="cbar ours" style="left:var(--x0);width:calc(var(--u) * 0.7220)" title="SHRINCS, stateless part alone: 722 ms"></span><span class="cbar-val" style="left:calc(var(--x0) + var(--u) * 0.7220 + .45rem)">722 ms</span></div></div>
+<div class="cbar-row"><div class="cbar-name"><span>SHRINCS, stateful and stateless parts</span></div><div class="cbar-plot"><span class="cbar ours" style="left:var(--x0);width:calc(var(--u) * 1.0000)" title="SHRINCS, stateful and stateless parts: 1.00 s"></span><span class="cbar-val" style="left:calc(var(--x0) + var(--u) * 1.0000 + .45rem)">1.00 s</span></div></div>
+</div>
+<details class="cbar-table"><summary>Show as a table</summary><div class="tablewrap summary"><table>
+<caption>Table 1g. Typical key generation time on our five boards, by signature (shorter is
+faster)</caption>
+<thead>
+<tr>
+<th><span class="nw">Signature</span></th>
+<th class="num"><span class="nw">Typical key generation time</span><span class="fnwrap"> <a class="fnref" href="#fn-61">[61]</a></span></th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><span class="nw">secp256k1,</span> <span class="nw">for comparison</span></td>
+<td class="num">1.70 ms</td>
+</tr>
+<tr>
+<td><span class="nw">P-521</span></td>
+<td class="num">24.3 ms</td>
+</tr>
+<tr>
+<td><span class="nw">SHRINCS,</span> <span class="nw">stateless part alone</span></td>
+<td class="num">722 ms</td>
+</tr>
+<tr>
+<td><span class="nw">SHRINCS,</span> <span class="nw">stateful and stateless parts</span></td>
+<td class="num">1.00 s</td>
+</tr>
+</tbody>
+</table></div></details>
+</figure>
+<p>Each board's figures for every operation, and the hybrid's sums, are in Table 34 (<a href="#310-the-proposals-signatures-every-operation">section
+3.10</a>). The full results, with run counts
+and every measured figure, are in <a href="#3-detailed-results">section 3</a>: <a href="#37-elliptic-curves-p-521-and-secp256k1">section
+3.7</a> for the elliptic curves, <a href="#38-stateful-shrincs-the-current-draft">section
+3.8</a> for stateful SHRINCS, and <a href="#39-optimized-code-stateless-shrincs-and-p-521">section
+3.9</a> for optimized code.</p>
+<span id="3-boards-and-levels"></span><h2 id="2-boards-and-levels"><a class="anchor" href="#2-boards-and-levels"><span class="num">2</span>Boards and levels</a></h2>
 <h3 id="what-was-tested"><a class="anchor" href="#what-was-tested">What was tested</a></h3>
 <div class="tablewrap"><table>
 <thead>
@@ -497,7 +535,7 @@ hybrid's figures add two measured times; the combination itself was not run. In 
 </tr>
 <tr>
 <td><span class="nw">Hash-based schemes and signature sizes</span></td>
-<td>SLH-DSA-SHA2-128s: 7,856-byte signatures<br>SPHINCS+ 2^40: 5,776 bytes<br>SHRINCS-B and SHRINCS-L (an earlier SHRINCS design <a class="fnref" href="#fn-3">[3]</a>), stateful: 324 and 1,092 bytes <a class="fnref" href="#fn-5">[5]</a><br>SHRINCS-B and SHRINCS-L, stateless: 2,568 and 4,104 bytes<br>SHRINCS (the current draft), stateful: 548 to 4,619 bytes; our own implementation, checked against the authors' code (section 4.8)<br>XMSS 2^10: 696 bytes<br>implementation: Blockstream's code in the Jade fork (jade-hbs @ f5c90a5e), with two build-time edits (methods page, Implementations and inputs)</td>
+<td>SLH-DSA-SHA2-128s: 7,856-byte signatures<br>SPHINCS+ 2^40: 5,776 bytes<br>SHRINCS-B and SHRINCS-L (an earlier SHRINCS design <a class="fnref" href="#fn-3">[3]</a>), stateful: 324 and 1,092 bytes <a class="fnref" href="#fn-5">[5]</a><br>SHRINCS-B and SHRINCS-L, stateless: 2,568 and 4,104 bytes<br>SHRINCS (the current draft), stateful: 548 to 4,619 bytes; our own implementation, checked against the authors' code (section 3.8)<br>XMSS 2^10: 696 bytes<br>implementation: Blockstream's code in the Jade fork (jade-hbs @ f5c90a5e), with two build-time edits (methods page, Implementations and inputs)</td>
 </tr>
 <tr>
 <td><span class="nw">Lattice schemes and signature sizes</span></td>
@@ -513,11 +551,11 @@ hybrid's figures add two measured times; the combination itself was not run. In 
 </tr>
 <tr>
 <td><span class="nw">Settings</span></td>
-<td>level 1: SHA-256 in portable C<br>level 2: each platform's SHA-256 acceleration<br>level 3: tuned SHA-256 code, compiler settings, and memory placement<br>one and two cores on the Pi Zero 2 W, the ESP32 boards, and the RP2350<br>each platform's default safeguards</td>
+<td>level 1: SHA-256 in portable C<br>level 2: each platform's SHA-256 acceleration<br>level 3: tuned SHA-256 code, compiler settings, and memory placement<br>one and two cores on the Pi Zero 2 W, the ESP32 boards, and the RP2350<br>each platform's default safeguards<br>optimized code: SHRINCS stateless signing on all five boards and P-521 signing on two (section 2.2)</td>
 </tr>
 </tbody>
 </table></div>
-<span id="21-processors-and-levels"></span><h3 id="31-processors-and-levels"><a class="anchor" href="#31-processors-and-levels">3.1 Processors and levels</a></h3>
+<span id="31-processors-and-levels"></span><h3 id="21-processors-and-levels"><a class="anchor" href="#21-processors-and-levels">2.1 Processors and levels</a></h3>
 <div class="tablewrap wide"><table>
 <thead>
 <tr>
@@ -597,24 +635,68 @@ hybrid's figures add two measured times; the combination itself was not run. In 
 <ul>
 <li><strong>Lattice schemes:</strong> levels 1 and 3, one core <a class="fnref" href="#fn-8">[8]</a>.</li>
 <li><strong>Elliptic curves:</strong> the levels apply to big-number arithmetic instead of SHA-256, on
-one core (section 4.7).</li>
+one core (section 3.7).</li>
 <li><strong>Two cores:</strong> on the Pi Zero 2 W, the ESP32 boards, and the RP2350, every level also
 runs Blockstream's dual-core code paths for the hash-based schemes, which Jade's release
 builds leave compiled out <a class="fnref" href="#fn-9">[9]</a> <a class="fnref" href="#fn-10">[10]</a>.</li>
 <li><strong>Safeguards:</strong> each platform's defaults <a class="fnref" href="#fn-11">[11]</a> <a class="fnref" href="#fn-12">[12]</a>; other settings and their cost are in
-section 4.6.</li>
+section 3.6.</li>
 </ul>
+<span id="32-optimized-code"></span><h3 id="22-optimized-code"><a class="anchor" href="#22-optimized-code">2.2 Optimized code</a></h3>
+<p>The levels time Blockstream's scheme code as published, so every level runs the same
+signing algorithm with different SHA-256 code and build settings. For the two operations
+that set the proposal's signing time, SHRINCS stateless signing and P-521 signing, the
+report also times optimized code: the signing code itself changed for speed, on top of
+each board's level-3 build, producing the same signatures byte for byte <a class="fnref" href="#fn-54">[54]</a>. Its figures
+are labeled wherever they appear: Tables 1a and 1b, one row of Table 34, and section 3.9,
+which explains each change.</p>
+<div class="tablewrap"><table>
+<thead>
+<tr>
+<th><span class="nw">Board</span></th>
+<th><span class="nw">SHRINCS stateless signing</span></th>
+<th><span class="nw">P-521 signing</span></th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><span class="nw">Pi Zero 2 W</span></td>
+<td>a signer of our own: five hash chains in one instruction stream, four in NEON lanes and one in integer registers; the top tree's leaves kept from key generation; four threads</td>
+<td><span class="nw">level 3</span></td>
+</tr>
+<tr>
+<td><span class="nw">Pi Zero</span></td>
+<td>a signer of our own: a chain step in ARMv6 assembly that computes each chain's fixed words once; the top tree's leaves kept; most hashes on the VideoCore IV GPU<span class="fnwrap"> <a class="fnref" href="#fn-56">[56]</a></span></td>
+<td><span class="nw">level 3</span></td>
+</tr>
+<tr>
+<td><span class="nw">ESP32-P4,</span> <span class="nw">prototype application</span><span class="fnwrap"> <a class="fnref" href="#fn-52">[52]</a></span></td>
+<td>the SHA unit driven from the signing loops, two chains in turn, with every load ahead of the stores; the top tree's leaves kept; on two cores, four hashes at once in the second core's vector unit</td>
+<td><span class="nw">Schnorr signatures over P-521 <a class="fnref" href="#fn-53">[53]</a>:</span> <span class="nw">mbedTLS's inversion,</span> <span class="nw">multiplication,</span> <span class="nw">reduction,</span> <span class="nw">and table lookup replaced</span></td>
+</tr>
+<tr>
+<td><span class="nw">ESP32-S3</span></td>
+<td>the SHA unit driven from the signing loops, two chains in turn, the next block written while the unit hashes; the top tree's leaves kept; on two cores, chains and FORS leaves in plain C on the second core</td>
+<td>ECDSA: mbedTLS's inversion, multiplication (partly on the RSA unit), reduction, and table lookup replaced; on two cores, the nonce's point split between the cores</td>
+</tr>
+<tr>
+<td><span class="nw">RP2350</span></td>
+<td>both blocks of every hash written straight to the SHA-256 accelerator; the top tree's leaves kept; on two cores, hypertree leaves in software on the second core</td>
+<td><span class="nw">level 3</span></td>
+</tr>
+</tbody>
+</table></div>
 <p>Methods: the <a href="methods.html">methods page</a>.</p>
 <div class="partbreak">
   <p class="eyebrow">Detail</p>
   <h2 class="parttitle">The measurements in full</h2>
   <p>Everything above is the summary. What follows is every measured figure with its run count and inputs, written to be checked rather than read.</p>
 </div>
-<span id="3-detailed-results"></span><h2 id="4-detailed-results"><a class="anchor" href="#4-detailed-results"><span class="num">4</span>Detailed results</a></h2>
+<span id="4-detailed-results"></span><h2 id="3-detailed-results"><a class="anchor" href="#3-detailed-results"><span class="num">3</span>Detailed results</a></h2>
 <h3 id="signing-time-by-scheme-and-board"><a class="anchor" href="#signing-time-by-scheme-and-board">Signing time by scheme and board</a></h3>
 <p>Signing time at level 3 on one core, rounded to at most three significant figures. Full
-figures and statistics follow in sections 4.1 to 4.3, 4.7, and 4.8; for devices short on
-RAM, peak stack and heap are in <a href="#44-peak-stack-and-heap">section 4.4</a>.</p>
+figures and statistics follow in sections 3.1 to 3.3, 3.7, and 3.8; for devices short on
+RAM, peak stack and heap are in <a href="#34-peak-stack-and-heap">section 3.4</a>.</p>
 <div class="tablewrap wide"><table>
 <caption>Table 2. Signing time per scheme on five boards: level 3, one core</caption>
 <thead>
@@ -721,7 +803,7 @@ RAM, peak stack and heap are in <a href="#44-peak-stack-and-heap">section 4.4</a
 <td class="num">16.2 ms</td>
 <td class="num">58.7 ms</td>
 <td class="num">107 ms</td>
-<td class="num">144 ms</td>
+<td class="num">62.0 ms</td>
 </tr>
 <tr>
 <td class="child"><span class="nw">secp256k1,</span> <span class="nw">ECDSA</span></td>
@@ -742,14 +824,15 @@ RAM, peak stack and heap are in <a href="#44-peak-stack-and-heap">section 4.4</a
 </tbody>
 </table></div>
 <p>* Expected value per message: the signing time varies by message, and the figure comes
-from a fit over the measured messages (sections 4.1 and 4.3).</p>
+from a fit over the measured messages (sections 3.1 and 3.3).</p>
 <p>SHRINCS-B and SHRINCS-L, the earlier SHRINCS design that Blockstream timed, appear only in
-the detail tables.</p>
+the detail tables. Optimized code for SHRINCS stateless signing and P-521 is in Tables 1a
+and 1b, Table 34, and section 3.9.</p>
 <p>Number format <a class="fnref" href="#fn-15">[15]</a>: one unit per table, seconds for hash-based signing and key generation,
 milliseconds for verification and the lattice schemes.</p>
-<span id="31-hash-based-signing-and-key-generation"></span><h3 id="41-hash-based-signing-and-key-generation"><a class="anchor" href="#41-hash-based-signing-and-key-generation">4.1 Hash-based signing and key generation</a></h3>
+<span id="41-hash-based-signing-and-key-generation"></span><h3 id="31-hash-based-signing-and-key-generation"><a class="anchor" href="#31-hash-based-signing-and-key-generation">3.1 Hash-based signing and key generation</a></h3>
 <p>The SHRINCS-B and SHRINCS-L rows time the earlier SHRINCS design in Blockstream's Jade
-code, not the current draft <a class="fnref" href="#fn-3">[3]</a>, whose stateful path is in section 4.8.</p>
+code, not the current draft <a class="fnref" href="#fn-3">[3]</a>, whose stateful path is in section 3.8.</p>
 <p>Means of n=100 runs over inputs 0 to 99 <a class="fnref" href="#fn-16">[16]</a>. The SHRINCS-L expected value's ± is the
 fit's standard error, not the spread between messages: at level 3 on one core, single
 messages at swn=140 took 0.11 to 71 s. XMSS 2^10 has no two-core path and was run in the
@@ -1697,6 +1780,15 @@ four schemes</caption>
 <td><span class="nw">this report</span></td>
 </tr>
 <tr>
+<td><span class="nw">ESP32-P4-Pico,</span> <span class="nw">21Fruits' shrincs-c</span><span class="fnwrap"> <a class="fnref" href="#fn-59">[59]</a></span></td>
+<td><span class="nw">ESP32-P4,</span> <span class="nw">400 MHz</span></td>
+<td class="num">–</td>
+<td class="num">4.4 s</td>
+<td class="num">–</td>
+<td class="num">–</td>
+<td><span class="nw"><a href="https://delvingbitcoin.org/t/design-for-a-bitcoin-cryptography-upgrade/3338/180">Delving Bitcoin, topic 3338, post 180</a>,</span> <span class="nw">2026-12-10</span></td>
+</tr>
+<tr>
 <td><span class="nw">COLDCARD Mk4/Mk5/Q</span><span class="fnwrap"> <a class="fnref" href="#fn-50">[50]</a></span></td>
 <td><span class="nw">STM32L4S5</span> <span class="nw">(Cortex-M4F),</span> <span class="nw">120 MHz</span></td>
 <td class="num">5.4 s</td>
@@ -1807,8 +1899,8 @@ four schemes</caption>
 </tbody>
 </table></div>
 <ul>
-<li><strong>Our boards:</strong> level 3 (each board's tuned build, <a href="#31-processors-and-levels">section
-3.1</a>), one core, timed on the device.</li>
+<li><strong>Our boards:</strong> level 3 (each board's tuned build, <a href="#21-processors-and-levels">section
+2.1</a>), one core, timed on the device.</li>
 <li><strong>Other reports:</strong> figures as published; their code, run counts, and timing methods
 differ.</li>
 <li><strong>Hash hardware:</strong> on the Jade Plus, Blockstream's SLH-DSA-SHA2-128s and SPHINCS+ 2^40
@@ -1818,11 +1910,12 @@ in portable C. Of those three wallets' chips, only the Trezors' STM32U585 and ST
 (in the Safe 3 rev B, Safe 5, and Safe 7: a HASH unit that shipping firmware restricts
 to secure, privileged code) and the BitBox02 Nova's SAMD51 (its ICM) have SHA-256
 hardware; the STM32F427 and the ST33K have none. Coinkite's code hashes through the HASH
-unit of the COLDCARD's STM32L4S5. No device in any report has Keccak hardware
+unit of the COLDCARD's STM32L4S5, and 21Fruits' through the ESP32-P4's SHA unit. No
+device in any report has Keccak hardware
 (<a href="docs/other-devices-hash-hardware.md"><code>docs/other-devices-hash-hardware.md</code></a>).</li>
 <li><strong>A dash:</strong> the source did not measure that scheme.</li>
 </ul>
-<span id="32-verification"></span><h3 id="42-verification"><a class="anchor" href="#42-verification">4.2 Verification</a></h3>
+<span id="42-verification"></span><h3 id="32-verification"><a class="anchor" href="#32-verification">3.2 Verification</a></h3>
 <p>Verification by level on the Pi Zero 2 W and Pi Zero, one core (milliseconds): means over
 host-made signatures, n=100 <a class="fnref" href="#fn-32">[32]</a>. Lattice verification is in Tables 13a and 13b.</p>
 <div class="tablewrap wide"><table>
@@ -2011,7 +2104,7 @@ verification, mean ms, by level, one core</caption>
 </tr>
 </tbody>
 </table></div>
-<span id="33-lattice-schemes"></span><h3 id="43-lattice-schemes"><a class="anchor" href="#43-lattice-schemes">4.3 Lattice schemes</a></h3>
+<span id="43-lattice-schemes"></span><h3 id="33-lattice-schemes"><a class="anchor" href="#33-lattice-schemes">3.3 Lattice schemes</a></h3>
 <p>Lattice key generation, signing, and verification at levels 1 and 3, one core
 (milliseconds): means over inputs 0 to 99 (n=100), and ML-DSA signing as the expected
 value per message ± its standard error (the fit's, not the spread between messages, which
@@ -2950,7 +3043,7 @@ core</caption>
 </tr>
 </tbody>
 </table></div>
-<span id="34-peak-stack-and-heap"></span><h3 id="44-peak-stack-and-heap"><a class="anchor" href="#44-peak-stack-and-heap">4.4 Peak stack and heap</a></h3>
+<span id="44-peak-stack-and-heap"></span><h3 id="34-peak-stack-and-heap"><a class="anchor" href="#34-peak-stack-and-heap">3.4 Peak stack and heap</a></h3>
 <p>Peak stack and heap per operation at level 3, one core unless stated (bytes) <a class="fnref" href="#fn-39">[39]</a> <a class="fnref" href="#fn-40">[40]</a>.
 The Pi boards' memory builds ran on one core only, so their tables have no two-core rows.</p>
 <div class="tablewrap wide"><table>
@@ -4425,7 +4518,7 @@ stack and heap, bytes, any level or core count</caption>
 </tr>
 </tbody>
 </table></div>
-<span id="35-two-cores-against-one"></span><h3 id="45-two-cores-against-one"><a class="anchor" href="#45-two-cores-against-one">4.5 Two cores against one</a></h3>
+<span id="45-two-cores-against-one"></span><h3 id="35-two-cores-against-one"><a class="anchor" href="#35-two-cores-against-one">3.5 Two cores against one</a></h3>
 <p>One-core time divided by two-core time on the boards with a second core (the Pi Zero 2 W
 and the microcontrollers), from Tables 3, 5, 6, 7, and 9. XMSS 2^10 has no two-core path:
 on the ESP32 boards and the RP2350 its row compares two builds of the same code, and the
@@ -4689,7 +4782,7 @@ over two-core time, by level</caption>
 </tr>
 </tbody>
 </table></div>
-<span id="36-reproducibility-cost-of-safeguards-and-jade-firmware-calibration"></span><h3 id="46-reproducibility-cost-of-safeguards-and-jade-firmware-calibration"><a class="anchor" href="#46-reproducibility-cost-of-safeguards-and-jade-firmware-calibration">4.6 Reproducibility, cost of safeguards, and Jade firmware calibration</a></h3>
+<span id="46-reproducibility-cost-of-safeguards-and-jade-firmware-calibration"></span><h3 id="36-reproducibility-cost-of-safeguards-and-jade-firmware-calibration"><a class="anchor" href="#36-reproducibility-cost-of-safeguards-and-jade-firmware-calibration">3.6 Reproducibility, cost of safeguards, and Jade firmware calibration</a></h3>
 <p>Tables 20a to 20c compare the second round's means with the first round's for the same
 operations (the rounds: <a href="methods.html#how-the-runs-were-done">How the runs were done</a> on the methods
 page); the differences measure how well the runs repeat and correct nothing. Tables 21a,
@@ -5344,8 +5437,8 @@ figures, seconds</caption>
 </tr>
 </tbody>
 </table></div>
-<span id="37-elliptic-curves-p-521-and-secp256k1"></span><h3 id="47-elliptic-curves-p-521-and-secp256k1"><a class="anchor" href="#47-elliptic-curves-p-521-and-secp256k1">4.7 Elliptic curves: P-521 and secp256k1</a></h3>
-<p>P-521 is the elliptic curve in the proposal described in section 2; secp256k1 is the one
+<span id="47-elliptic-curves-p-521-and-secp256k1"></span><h3 id="37-elliptic-curves-p-521-and-secp256k1"><a class="anchor" href="#37-elliptic-curves-p-521-and-secp256k1">3.7 Elliptic curves: P-521 and secp256k1</a></h3>
+<p>P-521 is the elliptic curve in the proposal described in section 1; secp256k1 is the one
 Bitcoin uses today. Both are timed on one core, as means of n=100 runs over inputs 0 to
 99, in milliseconds. Level 3 is the fastest of all the builds tried for each operation
 <a class="fnref" href="#fn-48">[48]</a>.</p>
@@ -5411,7 +5504,7 @@ Bitcoin uses today. Both are timed on one core, as means of n=100 runs over inpu
 <td class="num">11.77 (wolfSSL)</td>
 <td class="num">38.97 (wolfSSL)</td>
 <td class="num">80.05 (wolfSSL)</td>
-<td class="num">110.1 (mbedTLS)</td>
+<td class="num">45.30 (wolfSSL)</td>
 </tr>
 <tr>
 <td class="child"><span class="nw">ECDSA signing</span></td>
@@ -5419,7 +5512,7 @@ Bitcoin uses today. Both are timed on one core, as means of n=100 runs over inpu
 <td class="num">16.18 (wolfSSL)</td>
 <td class="num">58.74 (wolfSSL)</td>
 <td class="num">106.9 (mbedTLS)</td>
-<td class="num">143.8 (mbedTLS)</td>
+<td class="num">61.98 (wolfSSL)</td>
 </tr>
 <tr>
 <td class="child"><span class="nw">ECDSA verification</span></td>
@@ -5427,7 +5520,7 @@ Bitcoin uses today. Both are timed on one core, as means of n=100 runs over inpu
 <td class="num">25.32 (wolfSSL)</td>
 <td class="num">131.7 (wolfSSL)</td>
 <td class="num">228.7 (wolfSSL)</td>
-<td class="num">123.4 (wolfSSL)</td>
+<td class="num">123.3 (wolfSSL)</td>
 </tr>
 </tbody>
 </table></div>
@@ -5563,22 +5656,22 @@ two libraries, matching every figure means shipping both.</p>
 <td class="num">n/a</td>
 </tr>
 <tr>
-<td class="child"><span class="nw">Level 3:</span> <span class="nw">fastest library</span></td>
-<td class="num">110.1 (mbedTLS)</td>
-<td class="num">143.8 (mbedTLS)</td>
-<td class="num">123.4 (wolfSSL)</td>
+<td class="child"><span class="nw">Level 3:</span> <span class="nw">wolfSSL</span></td>
+<td class="num">45.30</td>
+<td class="num">61.98</td>
+<td class="num">123.3</td>
 </tr>
 <tr>
 <td class="child"><span class="nw">Level 1 ÷ level 3</span></td>
-<td class="num">4.22</td>
-<td class="num">3.53</td>
-<td class="num">8.14</td>
+<td class="num">10.3</td>
+<td class="num">8.20</td>
+<td class="num">8.15</td>
 </tr>
 </tbody>
 </table></div>
 <ul>
 <li><strong>wolfSSL, which has code written for P-521,</strong> is the fastest at verification on every
-board and at signing on all but the ESP32-S3 and the RP2350, where mbedTLS is.</li>
+board and at signing on all but the ESP32-S3, where mbedTLS is.</li>
 <li><strong>Precomputed tables speed up mbedTLS's signing:</strong> on the ESP32 boards, turning them on
 (ESP-IDF leaves them off by default) makes P-521 signing about 2.6 times as fast.</li>
 <li><strong>The ESP32 big-number (MPI) accelerator does not help:</strong> it makes P-521 slower than
@@ -5588,7 +5681,8 @@ costs more than it saves.</li>
 flash (on the ESP32 boards, its signing tables too), wolfSSL's P-521 signing on the
 ESP32-S3 drops from 281 to 116 ms, and its verification on the RP2350 from 433 to 127
 ms. The same change moved mbedTLS by under 1% on the ESP32-S3, and no elliptic-curve
-operation by more than about 2% on the ESP32-P4.</li>
+operation by more than about 2% on the ESP32-P4. On the RP2350, with wolfSSL's table of
+precomputed points in SRAM as well, its P-521 signing drops from 164 to 62.0 ms.</li>
 </ul>
 <p>The RP2350 has the slowest clock of the three microcontrollers, yet it verifies P-521
 signatures the fastest: 123 ms, against 132 ms on the ESP32-P4 and 229 ms on the ESP32-S3.</p>
@@ -5599,12 +5693,13 @@ two 521-bit numbers takes 289 word multiplications in the assembly and 441 in th
 C code was not timed on the RP2350, so the assembly's share of the lead is not known.</li>
 <li><strong>The ESP32-S3 is not unusually slow.</strong> It takes 1.7 times as long as the ESP32-P4,
 which runs the same C code at 1.7 times the clock speed.</li>
-<li><strong>The lead does not carry over to signing.</strong> When wolfSSL signs or makes a key, every
-lookup reads the whole table of precomputed points, so that timing does not reveal the
-key. Verification has no secret to protect and reads only the entry it needs. The ESP32
-boards' fastest wolfSSL builds keep that table in internal RAM. On the RP2350 it stayed
-in flash, and its 34 KB do not fit in the 16 KB flash cache. A build with the table in
-RAM was not timed; it would probably sign faster.</li>
+<li><strong>In signing, the ESP32-P4 leads.</strong> When wolfSSL signs or makes a key, every lookup
+reads the whole table of precomputed points, 256 entries, so that timing does not reveal
+the key. Verification has no secret to protect and reads only the entry it needs. The
+table's 34 KB do not fit in the RP2350's 16 KB flash cache, so its level-3 build keeps
+the table in SRAM, as the ESP32 boards' fastest wolfSSL builds keep it in internal RAM.
+The RP2350 then signs in 62.0 ms, against 58.7 ms on the ESP32-P4 and 107 ms on the
+ESP32-S3.</li>
 </ul>
 <div class="tablewrap wide"><table>
 <caption>Table 25. P-521 against secp256k1, ECDSA signing: mean ms, one core</caption>
@@ -5662,8 +5757,8 @@ RAM was not timed; it would probably sign faster.</li>
 <td class="num">508.0</td>
 <td class="num">2.45</td>
 <td class="num">4.733</td>
-<td class="num">143.8</td>
-<td class="num">30.4</td>
+<td class="num">61.98</td>
+<td class="num">13.1</td>
 </tr>
 </tbody>
 </table></div>
@@ -5709,8 +5804,8 @@ peak stack and heap, bytes, for the level-3 figures of Table 23</caption>
 <td class="num">412</td>
 <td class="num">6,072</td>
 <td class="num">408</td>
-<td class="num">1,996</td>
-<td class="num">1,664</td>
+<td class="num">4,760</td>
+<td class="num">392</td>
 </tr>
 <tr>
 <td><span class="nw">P-521 ECDSA signing</span></td>
@@ -5718,8 +5813,8 @@ peak stack and heap, bytes, for the level-3 figures of Table 23</caption>
 <td class="num">420</td>
 <td class="num">3,096</td>
 <td class="num">11,632</td>
-<td class="num">2,420</td>
-<td class="num">7,184</td>
+<td class="num">13,432</td>
+<td class="num">400</td>
 </tr>
 <tr>
 <td><span class="nw">P-521 ECDSA verification</span></td>
@@ -5766,14 +5861,14 @@ covers both.</p>
 <tr>
 <td><span class="nw">P-521 signing</span></td>
 <td class="num">181 ms (mbedTLS)</td>
-<td class="num">144 ms (mbedTLS)</td>
-<td class="num">47 KB</td>
+<td class="num">62.0 ms (wolfSSL)</td>
+<td class="num">116 KB</td>
 </tr>
 <tr>
 <td><span class="nw">P-521 verification</span></td>
 <td class="num">433 ms (wolfSSL)</td>
 <td class="num">123 ms (wolfSSL)</td>
-<td class="num">82 KB</td>
+<td class="num">116 KB</td>
 </tr>
 <tr>
 <td><span class="nw">secp256k1 signing</span> <span class="nw">(BIP340)</span></td>
@@ -5784,11 +5879,11 @@ covers both.</p>
 </tbody>
 </table></div>
 <p>The RP2350's fastest figures need RAM that an application may not have to spare: SHRINCS
-and the three libraries together take 259 KB of its 520 KB. The benchmark firmware has the
-chip to itself, and no application was run beside it.</p>
+and libsecp256k1 and wolfSSL together take 246 KB of its 520 KB. The benchmark firmware
+has the chip to itself, and no application was run beside it.</p>
 <ul>
-<li><strong>The extra RAM holds code</strong> and, for libsecp256k1, a 22 KB table. It comes on top of
-the stack and heap in Tables 26a and 30.</li>
+<li><strong>The extra RAM holds code</strong> and two tables: libsecp256k1's 22 KB and wolfSSL's 34 KB.
+It comes on top of the stack and heap in Tables 26a and 30.</li>
 <li><strong>An application could need less.</strong> Each library is counted whole, and the SHRINCS
 figure, the same for all three rows, covers the benchmark's other hash-based schemes
 too.</li>
@@ -5798,10 +5893,11 @@ levels also differ in SHA-256 code and compiler settings.</li>
 depends on where the code lands: three builds with the same mbedTLS code signed with
 P-521 in 181 to 213 ms.</li>
 </ul>
-<span id="38-stateful-shrincs-the-current-draft"></span><h3 id="48-stateful-shrincs-the-current-draft"><a class="anchor" href="#48-stateful-shrincs-the-current-draft">4.8 Stateful SHRINCS: the current draft</a></h3>
+<span id="48-stateful-shrincs-the-current-draft"></span><h3 id="38-stateful-shrincs-the-current-draft"><a class="anchor" href="#38-stateful-shrincs-the-current-draft">3.8 Stateful SHRINCS: the current draft</a></h3>
 <p>A SHRINCS key's stateful part is a tree of one-time keys, and every stateful signature
-uses one of them up. The <a href="https://github.com/SHRINCS/shrincs-bip">draft</a> defines two
-shapes:</p>
+uses one of them up. The <a href="https://github.com/SHRINCS/shrincs-bip">draft</a>, also submitted
+to the BIPs repository as <a href="https://github.com/bitcoin/bips/pull/2407">pull request #2407</a>,
+defines two shapes:</p>
 <ul>
 <li><strong>UXMSS (unbalanced):</strong> the first signatures are the smallest, and they grow with use.
 The draft recommends depth 255 unless computing power is very limited.</li>
@@ -6344,23 +6440,503 @@ the two rounds agree within 0.4%.</p>
 <p>The heap holds the signature, in a buffer for the largest one (4,619 bytes stateful, 5,777
 stateless), and, where the tree is kept, its 8,160 bytes. The stack and heap used to load
 the key beforehand are not counted.</p>
-<span id="4-footnotes"></span><h2 id="5-footnotes"><a class="anchor" href="#5-footnotes"><span class="num">5</span>Footnotes</a></h2>
+<span id="49-optimized-code-stateless-shrincs-and-p-521"></span><h3 id="39-optimized-code-stateless-shrincs-and-p-521"><a class="anchor" href="#39-optimized-code-stateless-shrincs-and-p-521">3.9 Optimized code: stateless SHRINCS and P-521</a></h3>
+<p>Optimized code (section 2.2) changes the signing code for SHRINCS stateless signing on all
+five boards and for P-521 signing on two. Every signature equals the unmodified code's,
+byte for byte <a class="fnref" href="#fn-54">[54]</a>. Each board keeps its level-3 safeguards. The changes were not analyzed
+for side channels <a class="fnref" href="#fn-55">[55]</a>.</p>
+<div class="tablewrap wide"><table>
+<caption>Table 31. SHRINCS stateless signing on five boards: level 3 and optimized code, mean
+seconds</caption>
+<thead>
+<tr>
+<th><span class="nw">Board</span></th>
+<th class="num"><span class="nw">Level 3,</span> <span class="nw">one core</span></th>
+<th class="num"><span class="nw">Optimized,</span> <span class="nw">one core</span></th>
+<th class="num"><span class="nw">Optimized,</span> <span class="nw">all cores</span></th>
+<th class="num"><span class="nw">Optimized,</span> <span class="nw">with a live progress bar</span></th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><span class="nw">Pi Zero 2 W</span></td>
+<td class="num">1.93</td>
+<td class="num">0.854</td>
+<td class="num">0.219 (four threads)</td>
+<td class="num">0.225</td>
+</tr>
+<tr>
+<td><span class="nw">Pi Zero</span><span class="fnwrap"> <a class="fnref" href="#fn-56">[56]</a></span></td>
+<td class="num">3.91</td>
+<td class="num">2.55</td>
+<td class="num">0.296 (with the GPU)</td>
+<td class="num">0.380</td>
+</tr>
+<tr>
+<td><span class="nw">ESP32-P4</span><span class="fnwrap"> <a class="fnref" href="#fn-52">[52]</a></span></td>
+<td class="num">4.89</td>
+<td class="num">2.14</td>
+<td class="num">1.38 (two cores)</td>
+<td class="num">1.55</td>
+</tr>
+<tr>
+<td><span class="nw">ESP32-S3</span></td>
+<td class="num">5.79</td>
+<td class="num">2.25</td>
+<td class="num">2.09 (two cores)</td>
+<td class="num">n/a</td>
+</tr>
+<tr>
+<td><span class="nw">RP2350</span></td>
+<td class="num">7.71</td>
+<td class="num">2.93</td>
+<td class="num">2.61 (two cores)</td>
+<td class="num">n/a</td>
+</tr>
+</tbody>
+</table></div>
 <ul>
-<li id="fn-1">[1] Relative to the Jade Plus: the SPHINCS+ 2^40 signing times of Table 10, each
-compared with the Jade Plus's. +Nx means the device signs N times as fast as the Jade
-Plus, −Nx that it takes N times as long, to two significant figures. Those times leave
-out the few hash calls that a whole SHRINCS signature adds <a class="fnref" href="#fn-3">[3]</a>. Our boards: level 3, one
-core, the means of the per-board tables in section 4.1; chips and clocks in section 3.1.
-Blockstream's wallets: its published averages of 100 executions, timed on the host over
-each wallet's USB interface, which includes data transfer and any display work during
-the operation (<code>results/published/blockstream_2026-08-19.csv</code>). The COLDCARD: Coinkite's
-published figure, timed on the device <a class="fnref" href="#fn-50">[50]</a>. The chips and clocks of Blockstream's
-wallets come from vendor and certification documents, not from the post: Jade Plus,
-ESP32-S3, 240 MHz; Trezor Safe 3/5/7, STM32F427, 180 MHz, or STM32U585 or STM32U5G9, 160
-MHz; Ledger Nano gen5/S+, ST33K1M5 secure element, 70 or 75 MHz; BitBox02 Nova,
-ATSAMD51J20A (Cortex-M4F), 120 MHz (Jade Plus: Jade's build configuration; Blockstream's
-Trezor signing figures are labeled Trezor Safe 3/5/7, and it does not say which model or
-hardware revision it timed; <code>docs/other-devices-hash-hardware.md</code>).</li>
+<li><strong>One core and all cores:</strong> no display, as at level 3. Means of 100 signatures over
+inputs 0 to 99 on the Pi boards, and of 10 over inputs 0 to 9 on the ESP32-S3 and the
+RP2350. The ESP32-P4's figures come from a prototype application, with a still screen
+<a class="fnref" href="#fn-52">[52]</a>.</li>
+<li><strong>With a live progress bar:</strong> the setup SeedSigner would ship. The bar is redrawn about
+10 times a second while the board signs on all of its cores, the Pi Zero with its GPU
+<a class="fnref" href="#fn-58">[58]</a>.</li>
+<li><strong>Key generation</strong> runs through the same hashing code on the ESP32-P4, ESP32-S3, and
+RP2350: 0.395, 0.432, and 0.589 s on one core, against 0.794, 0.938, and 1.24 s at level
+3. On the Pi boards, key generation is level 3's.</li>
+</ul>
+<p><strong>Where the signing time goes.</strong> A stateless signature takes about 1.71 million SHA-256
+compressions <a class="fnref" href="#fn-57">[57]</a>, and on every board nearly all of the signing time is spent in them:</p>
+<ul>
+<li><strong>The hypertree:</strong> five layers, each a tree of 512 leaves, and each leaf a WOTS+ public
+key of 35 chains of 15 hash steps. That is 1.34 million chain steps, plus 90,000 hashes
+for the chains' secret values and 26,000 compressions to shorten the public keys.</li>
+<li><strong>FORS:</strong> 10 trees of 8,192 leaves, about 246,000 hashes.</li>
+<li><strong>Tree nodes and the rest:</strong> a few thousand.</li>
+</ul>
+<p>Each hash is one compression, because its first block, the key's public seed padded to 64
+bytes, is the same for every hash of a key and is computed once. The RP2350's accelerator
+cannot resume from a saved state, so there every hash computes both blocks. Optimized code
+makes signing faster in three ways: fewer hashes, cheaper hashes, and more hashes at the
+same time. Table 32 gives the result per hash on one core.</p>
+<div class="tablewrap wide"><table>
+<caption>Table 32. Signing time per hash on five boards: one core, processor cycles</caption>
+<thead>
+<tr>
+<th><span class="nw">Board</span></th>
+<th class="num"><span class="nw">Clock</span></th>
+<th class="num"><span class="nw">Level 3</span></th>
+<th class="num"><span class="nw">Optimized code</span></th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><span class="nw">Pi Zero 2 W</span></td>
+<td class="num">1 GHz</td>
+<td class="num">1,130</td>
+<td class="num">603</td>
+</tr>
+<tr>
+<td><span class="nw">Pi Zero</span></td>
+<td class="num">1 GHz</td>
+<td class="num">2,290</td>
+<td class="num">1,800</td>
+</tr>
+<tr>
+<td><span class="nw">ESP32-P4</span></td>
+<td class="num">400 MHz</td>
+<td class="num">1,140</td>
+<td class="num">604</td>
+</tr>
+<tr>
+<td><span class="nw">ESP32-S3</span></td>
+<td class="num">240 MHz</td>
+<td class="num">814</td>
+<td class="num">381</td>
+</tr>
+<tr>
+<td><span class="nw">RP2350</span></td>
+<td class="num">150 MHz</td>
+<td class="num">677</td>
+<td class="num">311</td>
+</tr>
+</tbody>
+</table></div>
+<p>Signing time times clock, divided by the compressions per signature: about 1.71 million at
+level 3 and 1.42 million with optimized code, which keeps the top tree's leaves <a class="fnref" href="#fn-57">[57]</a>. The
+figures include everything else signing does, so they are slightly above the cost of a
+hash alone.</p>
+<p><strong>Fewer hashes: the top tree's leaves.</strong> The top layer's tree is the same for every
+signature of a key, and key generation computes all 512 of its leaves anyway, to find the
+public root. Keeping them removes 292,000 hashes, 17% of the work, and saves 15 to 17% of
+the signing time on every board. The leaves take 8,192 bytes per key and are public
+values. The Jade fork's slhdsa-c accepts them as an argument when signing; Jade's own code
+saves them at key generation and does not pass them when signing. Keeping the second
+layer's leaves as well would remove about another fifth, but it needs 4 MB per key and 512
+tree builds (about 90 s on the Pi Zero 2 W), so it was not built.</p>
+<p><strong>Cheaper hashes on SHA-256 hardware.</strong> At level 3, the ESP32 boards and the RP2350
+already reach their SHA-256 hardware's registers directly. But each hash still goes
+through a general compression function, which copies the state and block, writes every
+word, and waits while the hardware works. Optimized code drives the hardware from the
+signing loops themselves.</p>
+<ul>
+<li><strong>ESP32-S3.</strong> For a WOTS+ chain step, the code writes the 8 state words and the 5 block
+words that change from step to step (the chain's value and the step's address), starts
+the unit, and reads the 4 result words with one 128-bit load. The unit takes in its
+block when it starts, so the code writes one chain's next block while the unit hashes
+the other chain's: two chains run in turn. FORS leaves go through the same pipeline
+eight at a time, and the long compression of each WOTS+ public key writes each block
+while the previous one hashes. A chain step costs about 348 cycles, against about 770
+per hash at level 3.</li>
+<li><strong>ESP32-P4.</strong> The SHA unit is driven the same way, two chains in turn, under one more
+constraint. A store to the unit's registers is posted, so the processor continues, but
+any load, even from RAM, waits until every earlier store to the unit has finished. Code
+that loads each word just before storing it therefore leaves the bus idle between
+stores. Loading every word first and then storing them takes 7% off signing. A chain
+step costs 531 cycles.</li>
+<li><strong>RP2350.</strong> Every hash starts from the accelerator's initial value: first the block that
+holds the public seed, then the block with the address and data. The code writes both
+blocks straight to the accelerator, with its byte swapping off, keeps a chain's value in
+registers from step to step, and starts the first block before preparing the second, so
+that the preparation overlaps the accelerator's work. The accelerator's floor is about
+290 cycles per hash: 71 to start and write the first block, 63 waiting, 93 for the
+second block, 63 waiting, and 26 to read the result.</li>
+</ul>
+<p><strong>Cheaper hashes in software (Pi Zero 2 W and Pi Zero).</strong> Neither chip has SHA-256
+instructions. Both boards run a signer of our own in place of slhdsa-c's signing function,
+for SHA-256 parameter sets with 16-byte hashes; verification stays slhdsa-c's. The signer
+starts every hash from the public seed's precomputed state and builds each tree whole. The
+WOTS+ chain step is about 70% of the work, and it is specialized: within a chain the first
+five message words do not change, so the first five rounds and the fixed parts of the
+message schedule are computed once per chain, and each step runs rounds 5 to 63 only.</p>
+<ul>
+<li><strong>Pi Zero.</strong> The step is generated ARMv6 assembly of 1,660 instructions, against about
+1,920 for OpenSSL's general compression. Round 5 is reduced to two additions, and part
+of rounds 6 to 8 is folded into the round constants. The ARM1176 runs the step at about
+one instruction per cycle, so only fewer instructions can make it faster. FORS leaves
+run through the same step.</li>
+<li><strong>Pi Zero 2 W.</strong> The Cortex-A53 has NEON, 128-bit vector instructions. It issues one
+128-bit NEON instruction per cycle and can pair it with an integer instruction, so a
+step that runs four chains in the NEON lanes alone leaves the integer side nearly idle.
+The optimized step runs five chains, four in NEON lanes and one in integer registers,
+merged into one scheduled instruction stream: 555 cycles per chain step, against 677 for
+four NEON lanes alone and 883 for the integer step alone. The other single-block hashes
+(secret values, tree nodes, and public-key compression) use the same merge. NEON has no
+rotate instruction, so each rotation takes two instructions where integer code folds it
+into a shifted operand; four NEON lanes do the work of about 1.3 integer chains. A
+version written with compiler intrinsics was slower than the integer step, because the
+compiler spilled about 550 loads and stores per step.</li>
+</ul>
+<p><strong>More hashes at the same time.</strong></p>
+<ul>
+<li><strong>Pi Zero 2 W:</strong> four threads share the tree work. CPU time stays within 1.5% of one
+thread's, and signing is 3.9 times as fast as on one thread.</li>
+<li><strong>Pi Zero:</strong> its one ARM core hands the WOTS+ chains of every hypertree leaf below the
+top tree, and all FORS leaves, to the VideoCore IV GPU, whose 12 processors run at 300
+MHz. The ARM builds the trees, compresses the WOTS+ public keys, and does the rest.
+Signing is 8.6 times as fast as on the ARM alone <a class="fnref" href="#fn-56">[56]</a>.</li>
+<li><strong>ESP32-P4:</strong> the second core has no SHA unit of its own, but it has a 128-bit vector
+unit (the PIE). Four SHA-256 compressions at once in its 32-bit lanes take 1,280 cycles
+each, against 4,150 for portable C. The second core takes FORS first and then groups of
+four hypertree leaves, while the first core drives the SHA unit, and it computes about
+30% of the hashes. Two cores sign in 36% less time than one. On one core the vector unit
+is not used, because it is slower than the SHA unit for every kind of hash.</li>
+<li><strong>RP2350:</strong> the second core computes hypertree leaves in software with OpenSSL's SHA-256
+assembly, at about 2,000 cycles per compression against about 300 per hash on the
+accelerator. It takes about 312 of the 2,044 leaves, and signing takes 11% less time.</li>
+<li><strong>ESP32-S3:</strong> the second core computes 3 of the 35 chains of each WOTS+ public key, and
+part of each FORS tree, in plain C, about ten times as slowly as the SHA unit. Signing
+takes 7% less time.</li>
+</ul>
+<p><strong>The progress bar.</strong> SeedSigner shows a progress bar while it signs, redrawn about 10
+times a second <a class="fnref" href="#fn-58">[58]</a>. Drawing it takes processor time from signing:</p>
+<ul>
+<li><strong>Pi Zero 2 W:</strong> each frame drawn during a signature adds about 2.3 ms on four threads:
+0.219 s without a display and 0.225 s with the bar. On three threads the bar costs
+almost nothing, but three threads take longer than four.</li>
+<li><strong>Pi Zero:</strong> the one ARM core draws the bar too. In the prototype application, signing
+with the GPU takes 0.334 s on a still screen and 0.380 s with the bar.</li>
+<li><strong>ESP32-P4:</strong> 1.38 s on a still screen and 1.55 s with the bar, on two cores.</li>
+</ul>
+<p><strong>Costs and limits.</strong></p>
+<ul>
+<li><strong>Memory:</strong> the kept leaves add 8,192 bytes of heap per key. Peak heap while signing on
+one core is 14,104 bytes on the ESP32-S3 (5,908 at level 3) and 13,984 bytes on the
+RP2350 (5,784). The RP2350's two-core build takes about 22.5 KB more static RAM.</li>
+<li><strong>ESP32-P4 vector unit:</strong> it cannot reach the SHA unit's registers, and ESP-IDF v5.5.5
+does not save two of its registers correctly when another task on the same core takes it
+over. Each four-lane compression therefore runs with interrupts masked, for about 13 µs,
+and clears the vector registers afterwards, which costs about 0.5%.</li>
+<li><strong>Pi Zero GPU:</strong> it needs a kernel driver that SeedSigner OS's Pi Zero kernel leaves
+out, and secret values pass through GPU memory <a class="fnref" href="#fn-55">[55]</a> <a class="fnref" href="#fn-56">[56]</a>.</li>
+<li><strong>Clock:</strong> the RP2350 runs at 150 MHz, the SDK's default. A higher clock would be an
+overclock.</li>
+</ul>
+<p><strong>P-521.</strong> The ESP32-S3 (ECDSA, benchmark harness) and the ESP32-P4 prototype (Schnorr
+signatures over P-521 <a class="fnref" href="#fn-53">[53]</a>) have optimized P-521 code. On the other boards, level 3 signs
+in 62.0 ms or less.</p>
+<div class="tablewrap wide"><table>
+<caption>Table 33. P-521 with optimized code on the ESP32-S3 (240 MHz) and in the ESP32-P4
+prototype (400 MHz), ms</caption>
+<thead>
+<tr>
+<th><span class="nw">Operation</span></th>
+<th class="num"><span class="nw">Level 3,</span> <span class="nw">one core</span></th>
+<th class="num"><span class="nw">Optimized,</span> <span class="nw">one core</span></th>
+<th class="num"><span class="nw">Optimized,</span> <span class="nw">two cores</span></th>
+</tr>
+</thead>
+<tbody>
+<tr class="group"><td colspan="4"><strong>ESP32-S3, ECDSA, benchmark harness (means of 100 runs)</strong></td></tr>
+<tr>
+<td class="child"><span class="nw">Signing</span></td>
+<td class="num">107</td>
+<td class="num">46.1</td>
+<td class="num">32.5</td>
+</tr>
+<tr>
+<td class="child"><span class="nw">Verification</span></td>
+<td class="num">229</td>
+<td class="num">180</td>
+<td class="num">180</td>
+</tr>
+<tr class="gap" aria-hidden="true"><td colspan="4"></td></tr>
+<tr class="group"><td colspan="4"><strong>ESP32-P4 prototype, Schnorr signatures over P-521 <a class="fnref" href="#fn-53">[53]</a> (medians of 5 runs per boot, over 4 boots)</strong></td></tr>
+<tr>
+<td class="child"><span class="nw">Signing,</span> <span class="nw">including a verification</span></td>
+<td class="num">n/a</td>
+<td class="num">93.5</td>
+<td class="num">53.2 to 53.3</td>
+</tr>
+<tr>
+<td class="child"><span class="nw">Verification</span></td>
+<td class="num">n/a</td>
+<td class="num">63.2</td>
+<td class="num">45.1</td>
+</tr>
+<tr>
+<td class="child"><span class="nw">Public key from the secret key</span></td>
+<td class="num">n/a</td>
+<td class="num">27.2 to 27.3</td>
+<td class="num">27.2 to 27.3</td>
+</tr>
+</tbody>
+</table></div>
+<p>Level 3 is the fastest library's figure: mbedTLS for signing and wolfSSL for verification.</p>
+<ul>
+<li><strong>ESP32-S3.</strong> At level 3, mbedTLS spends about 40% of a P-521 signature in two modular
+inversions, each a constant-time binary GCD of 5.29 million cycles (22 ms). Optimized
+code replaces mbedTLS functions at link time:
+<ul>
+<li><strong>Inversion:</strong> libsecp256k1's constant-time safegcd, extended to 18 limbs of 30 bits,
+takes 189,000 cycles, 28 times as fast. A convergence check falls back to mbedTLS's
+function.</li>
+<li><strong>Multiplication on the RSA unit:</strong> driven directly, with the unit left on between
+products. ESP-IDF's driver locks, enables, and resets the unit for every product,
+which is why the MPI accelerator does not help at level 2. A 17-limb product takes
+3,375 cycles against 4,392 in software, and 3,123 when the processor computes the high
+part while the unit multiplies the low 15 limbs.</li>
+<li><strong>Smaller changes:</strong> multiplications without heap copies; a constant-time table lookup
+with less work per limb (297 cycles against 414); and a one-pass reduction modulo p
+(about 440 cycles against 640).</li>
+<li><strong>Two cores:</strong> the nonce's multiple of the base point is split at bit 295, one half
+per core, and the halves are added at the end. The split is uneven because only the
+first core uses the RSA unit.</li>
+<li><strong>Verification</strong> uses the same arithmetic.</li>
+<li><strong>Memory:</strong> the two-core build's signing heap peak is 26,412 bytes, against 11,632 at
+level 3.</li>
+<li><strong>Limits:</strong> the replacements depend on how mbedTLS 3.6.6 calls these functions and on
+a private field of its group structure, so another mbedTLS version needs the checks
+rerun. Key generation was not timed.</li>
+</ul>
+</li>
+<li><strong>ESP32-P4 prototype.</strong> The same kinds of replacement, without an RSA unit:
+<ul>
+<li><strong>Inversion:</strong> a constant-time safegcd with a fixed 1,530 steps (the proven bound for
+521 bits is 1,505) takes 153,000 cycles against 5.18 million.</li>
+<li><strong>Multiplication:</strong> the multiplication and squaring were restructured to fit the
+processor's instruction cache beside the point arithmetic, cutting a point doubling
+from 29,350 to 24,250 cycles.</li>
+<li><strong>Verification</strong> handles only public data and uses variable-time arithmetic of its
+own: a width-5 NAF for the public key's multiple and a fixed 4.3 KB table in flash for
+the base point's.</li>
+<li><strong>Two cores:</strong> the second core precomputes multiples of the public key while the first
+computes the nonce point.</li>
+<li><strong>Key pair and verification:</strong> the prototype keeps each key's public key with its
+secret key, and it verifies every signature before returning it. That verification
+takes about 25 ms of the 53 ms on two cores.</li>
+</ul>
+</li>
+</ul>
+<span id="410-the-proposals-signatures-every-operation"></span><h3 id="310-the-proposals-signatures-every-operation"><a class="anchor" href="#310-the-proposals-signatures-every-operation">3.10 The proposal's signatures: every operation</a></h3>
+<p>Every timed operation of the signatures in the proposal of section 1, on five boards.</p>
+<div class="tablewrap wide"><table>
+<caption>Table 34. The proposal's signatures on five boards: level 3, one core, except the
+optimized-code row</caption>
+<thead>
+<tr>
+<th><span class="nw">Signature</span></th>
+<th class="num"><span class="nw">Pi Zero 2</span> <span class="nw">W</span></th>
+<th class="num"><span class="nw">Pi Zero</span></th>
+<th class="num"><span class="nw">ESP32-P4</span></th>
+<th class="num"><span class="nw">ESP32-S3</span></th>
+<th class="num"><span class="nw">RP2350</span></th>
+</tr>
+</thead>
+<tbody>
+<tr class="group"><td colspan="6"><strong>Signing</strong></td></tr>
+<tr>
+<td class="child"><span class="nw">SHRINCS,</span> <span class="nw">stateful,</span> <span class="nw">tree in memory</span></td>
+<td class="num">0.357 ms</td>
+<td class="num">0.751 ms</td>
+<td class="num">0.868 ms</td>
+<td class="num">0.928 ms</td>
+<td class="num">1.23 ms</td>
+</tr>
+<tr>
+<td class="child"><span class="nw">SHRINCS,</span> <span class="nw">stateful,</span> <span class="nw">tree rebuilt</span></td>
+<td class="num">135 ms</td>
+<td class="num">270 ms</td>
+<td class="num">316 ms</td>
+<td class="num">329 ms</td>
+<td class="num">441 ms</td>
+</tr>
+<tr>
+<td class="child"><span class="nw">SHRINCS,</span> <span class="nw">stateless</span><span class="fnwrap"> <a class="fnref" href="#fn-3">[3]</a></span></td>
+<td class="num">1.93 s</td>
+<td class="num">3.91 s</td>
+<td class="num">4.89 s</td>
+<td class="num">5.79 s</td>
+<td class="num">7.71 s</td>
+</tr>
+<tr>
+<td class="child"><span class="nw">SHRINCS,</span> <span class="nw">stateless,</span> <span class="nw">optimized code,</span> <span class="nw">all cores</span><span class="fnwrap"> <a class="fnref" href="#fn-58">[58]</a></span></td>
+<td class="num">225 ms</td>
+<td class="num">380 ms</td>
+<td class="num">1.55 s</td>
+<td class="num">2.09 s</td>
+<td class="num">2.61 s</td>
+</tr>
+<tr>
+<td class="child"><span class="nw">P-521</span></td>
+<td class="num">7.79 ms</td>
+<td class="num">16.2 ms</td>
+<td class="num">58.7 ms</td>
+<td class="num">107 ms</td>
+<td class="num">62.0 ms</td>
+</tr>
+<tr>
+<td class="child"><span class="nw">SHRINCS,</span> <span class="nw">stateless,</span> <span class="nw">+ P-521</span> <span class="nw">(sum)</span></td>
+<td class="num">1.94 s</td>
+<td class="num">3.93 s</td>
+<td class="num">4.94 s</td>
+<td class="num">5.90 s</td>
+<td class="num">7.77 s</td>
+</tr>
+<tr>
+<td class="child"><span class="nw">secp256k1,</span> <span class="nw">for comparison</span></td>
+<td class="num">0.351 ms</td>
+<td class="num">1.06 ms</td>
+<td class="num">1.99 ms</td>
+<td class="num">5.62 ms</td>
+<td class="num">4.18 ms</td>
+</tr>
+<tr class="gap" aria-hidden="true"><td colspan="6"></td></tr>
+<tr class="group"><td colspan="6"><strong>Verification</strong></td></tr>
+<tr>
+<td class="child"><span class="nw">SHRINCS,</span> <span class="nw">stateful,</span> <span class="nw">largest signature</span></td>
+<td class="num">0.531 ms</td>
+<td class="num">1.08 ms</td>
+<td class="num">1.37 ms</td>
+<td class="num">1.56 ms</td>
+<td class="num">1.85 ms</td>
+</tr>
+<tr>
+<td class="child"><span class="nw">SHRINCS,</span> <span class="nw">stateless</span><span class="fnwrap"> <a class="fnref" href="#fn-3">[3]</a></span></td>
+<td class="num">1.79 ms</td>
+<td class="num">3.75 ms</td>
+<td class="num">4.57 ms</td>
+<td class="num">5.45 ms</td>
+<td class="num">7.23 ms</td>
+</tr>
+<tr>
+<td class="child"><span class="nw">P-521</span></td>
+<td class="num">16.8 ms</td>
+<td class="num">25.3 ms</td>
+<td class="num">132 ms</td>
+<td class="num">229 ms</td>
+<td class="num">123 ms</td>
+</tr>
+<tr>
+<td class="child"><span class="nw">secp256k1,</span> <span class="nw">for comparison</span></td>
+<td class="num">0.709 ms</td>
+<td class="num">1.92 ms</td>
+<td class="num">4.41 ms</td>
+<td class="num">12.6 ms</td>
+<td class="num">7.00 ms</td>
+</tr>
+<tr class="gap" aria-hidden="true"><td colspan="6"></td></tr>
+<tr class="group"><td colspan="6"><strong>Key generation</strong></td></tr>
+<tr>
+<td class="child"><span class="nw">SHRINCS,</span> <span class="nw">stateful and stateless parts</span></td>
+<td class="num">458 ms</td>
+<td class="num">931 ms</td>
+<td class="num">1.11 s</td>
+<td class="num">1.27 s</td>
+<td class="num">1.68 s</td>
+</tr>
+<tr>
+<td class="child"><span class="nw">SHRINCS,</span> <span class="nw">stateless part alone</span><span class="fnwrap"> <a class="fnref" href="#fn-3">[3]</a></span></td>
+<td class="num">323 ms</td>
+<td class="num">656 ms</td>
+<td class="num">794 ms</td>
+<td class="num">938 ms</td>
+<td class="num">1.24 s</td>
+</tr>
+<tr>
+<td class="child"><span class="nw">P-521</span></td>
+<td class="num">5.11 ms</td>
+<td class="num">11.8 ms</td>
+<td class="num">39.0 ms</td>
+<td class="num">80.0 ms</td>
+<td class="num">45.3 ms</td>
+</tr>
+<tr>
+<td class="child"><span class="nw">secp256k1,</span> <span class="nw">for comparison</span></td>
+<td class="num">0.338 ms</td>
+<td class="num">0.977 ms</td>
+<td class="num">1.92 ms</td>
+<td class="num">5.52 ms</td>
+<td class="num">4.06 ms</td>
+</tr>
+</tbody>
+</table></div>
+<p>The stateful figures are for a key that signs up to 256 times this way; &quot;tree in memory&quot;
+and &quot;tree rebuilt&quot; are as in Table 1d. The P-521 figures time ECDSA, and the secp256k1
+figures Schnorr signatures (BIP340). The hybrid's figures add two measured times; the
+combination itself was not run.</p>
+<span id="5-footnotes"></span><h2 id="4-footnotes"><a class="anchor" href="#4-footnotes"><span class="num">4</span>Footnotes</a></h2>
+<ul>
+<li id="fn-1">[1] Tables 1b and 1c: SPHINCS+ 2^40 signing times, to three significant figures. They
+leave out the few hash calls that a whole SHRINCS signature adds <a class="fnref" href="#fn-3">[3]</a>. Hashing hardware
+in Table 1b: the SHA-256 units of the ESP32-P4, ESP32-S3, RP2350, and the COLDCARD's
+STM32L4S5, the Pi Zero's GPU, and the Pi Zero 2 W's vector instructions (NEON), as its
+chip has no SHA-256 hardware. In Table 1c, Blockstream's code hashes in portable C on
+every wallet, the Jade Plus included (Table 11's notes). Our boards: optimized code in
+the setup each board would ship with <a class="fnref" href="#fn-58">[58]</a>, from Table 31; chips and clocks in section
+2.1. With Blockstream's code as published (level 3, one core), they are in section 3.1
+and Table 10. Blockstream's wallets: its published averages of 100 executions, timed on
+the host over each wallet's USB interface, which includes data transfer and any display
+work during the operation (<code>results/published/blockstream_2026-08-19.csv</code>). The
+COLDCARD: Coinkite's published figure, timed on the device <a class="fnref" href="#fn-50">[50]</a>. The chips and clocks of
+Blockstream's wallets come from vendor and certification documents, not from the post:
+Jade Plus, ESP32-S3, 240 MHz; Trezor Safe 3/5/7, STM32F427, 180 MHz, or STM32U585 or
+STM32U5G9, 160 MHz; Ledger Nano gen5/S+, ST33K1M5 secure element, 70 or 75 MHz; BitBox02
+Nova, ATSAMD51J20A (Cortex-M4F), 120 MHz (Jade Plus: Jade's build configuration;
+Blockstream's Trezor signing figures are labeled Trezor Safe 3/5/7, and it does not say
+which model or hardware revision it timed; <code>docs/other-devices-hash-hardware.md</code>).</li>
 <li id="fn-2">[2] A Trezor developer wrote in trezor/trezor-firmware issue #6835 (2026-04-29) that
 branch <code>cepetr/slh-dsa-hw-sha</code> reduced SLH-DSA-128 signing time to 20 seconds; the
 branch notes record &quot;Signed in 19.657 s&quot; for the vendored SPHINCS+ SHA2-128s reference
@@ -6378,13 +6954,14 @@ that Blockstream's post calls SPHINCS+ 2^40. The SPHINCS+ 2^40 rows therefore ti
 path, apart from a few hash calls in message hashing: the draft signs 16 more bytes, the
 root of its stateful tree, in front of the message. Whole signatures in the draft's
 format take within 0.5% of these times, and they equal the output of the draft's own
-code byte for byte (commits e03720b and 6717352, 2026-12-09). A SHRINCS key also has a
-stateful tree (section 4.8), which the SPHINCS+ 2^40 key generation rows leave out.
-SHRINCS-B and SHRINCS-L time Blockstream's code in the Jade fork: the earlier design
-behind Blockstream's published figures, not the current draft. Its stateful path uses
-other WOTS+C parameters (SHRINCS-B: 16 chains with w=256; SHRINCS-L: 64 chains with w=4;
-the current draft has one parameter set, 32 chains with w=16), and its stateless path
-uses PORS+FP instead of SLH-DSA.</li>
+code byte for byte (commits e03720b and 6717352, 2026-12-09, and commit 7bfbd44 of
+bitcoin/bips pull request #2407, 2026-12-10). A SHRINCS key also has a stateful tree
+(section 3.8), which the SPHINCS+ 2^40 key generation rows leave out. SHRINCS-B and
+SHRINCS-L time Blockstream's code in the Jade fork: the earlier design behind
+Blockstream's published figures, not the current draft. Its stateful path uses other
+WOTS+C parameters (SHRINCS-B: 16 chains with w=256; SHRINCS-L: 64 chains with w=4; the
+current draft has one parameter set, 32 chains with w=16), and its stateless path uses
+PORS+FP instead of SLH-DSA.</li>
 <li id="fn-4">[4] SeedSigner OS currently runs the Pi Zero 2 W at 600 MHz
 (<a href="https://github.com/SeedSigner/seedsigner-os/issues/129">SeedSigner/seedsigner-os#129</a>).</li>
 <li id="fn-5">[5] SHRINCS stateful signatures grow with the state counter: the q-th signature from a
@@ -6448,9 +7025,10 @@ resolution of its timings (0.1 ms in the first and second rounds, 1 µs in the t
 fourth), whichever is coarser. Expected values carry their standard error after ±, to
 one significant figure; it covers the fit only, not the spread of the per-message work
 around its expectation. Ratios have three significant figures; percent changes are given
-to 0.01 or 0.1 points. Tables 1 and 2 round the detail-table figures further (half up),
-and <code>scripts/report/fill.py</code> checks every such figure against the detail table, and C1's
-figures from other reports against their transcriptions in <code>results/published/</code>.</li>
+to 0.01 or 0.1 points. Tables 1a to 1g and Table 2 round the detail tables' figures
+further (half up). The generator computes those of the fifth to seventh rounds from the
+same figures as the detail tables, and Tables 1b and 1c take the wallets' figures from
+their transcriptions in <code>results/published/</code>.</li>
 <li id="fn-16">[16] SHRINCS-L stateful signing grinds a WOTS+C counter until the digit sum reaches the
 target sum swn=140, a message-dependent number of attempts, so its figure is the
 expected time per message from a least-squares fit of time against attempts (counters
@@ -6521,29 +7099,30 @@ message. Other reports' figures are as published, converted to these units, from
 transcriptions in <code>results/published/</code>; chips and clocks as in the table's Chip and
 clock column. Rows run fastest first by the geometric mean, over the schemes a row has,
 of its time divided by the Pi Zero's. Run counts: Blockstream's figures are averages of
-100 executions; Coinkite does not state the count for these two schemes; pqm4's, of 10
-(SLH-DSA) and 100 (ML-DSA) executions; Ledger Donjon's are labeled averages, with no run
-count and called preliminary; the Trezor Model T gist gives one figure per cell, with no
-run count; ours are means or expected values over 10 or 100 messages (section 4).
-Timing: Blockstream timed each operation on the host over the wallet's USB interface,
-which includes data transfer and any display work during the operation (Jade's SLH-DSA
-signing draws a progress bar); ours and Coinkite's time the scheme call on the device,
-and pqm4 counts cycles on the device. Implementations: Blockstream ran the same
-reference C libraries on every wallet, glued to each wallet's own hash functions;
-Coinkite ran Blockstream's scheme code over its own driver for the chip's HASH unit;
-Ledger Donjon used a plain C Falcon and a low-RAM ML-DSA; pqm4's rows are its portable C
-implementations; the Trezor Model T ran PQClean's reference code, with PQClean's own
-SHA-2 and SHA-3. Hash hardware: the COLDCARD and, at level 3, our ESP32 boards and the
-RP2350 hash with the chip's SHA-256 hardware, while Jade's SLH-DSA-SHA2-128s and
-SPHINCS+ 2^40 code on the Jade Plus hashes in portable C; Table 22 times Jade's own
-firmware on our ESP32-S3 board (<a href="#46-reproducibility-cost-of-safeguards-and-jade-firmware-calibration">section
-4.6</a>).</li>
-<li id="fn-28">[28] Our boards' chips and clocks are our own records (section 3.1). The other devices'
+100 executions; Coinkite does not state the count for these two schemes; 21Fruits' are
+medians of 5 runs; pqm4's, of 10 (SLH-DSA) and 100 (ML-DSA) executions; Ledger Donjon's
+are labeled averages, with no run count and called preliminary; the Trezor Model T gist
+gives one figure per cell, with no run count; ours are means or expected values over 10
+or 100 messages (section 3). Timing: Blockstream timed each operation on the host over
+the wallet's USB interface, which includes data transfer and any display work during the
+operation (Jade's SLH-DSA signing draws a progress bar); ours and Coinkite's time the
+scheme call on the device, as 21Fruits' does, and pqm4 counts cycles on the device.
+Implementations: Blockstream ran the same reference C libraries on every wallet, glued
+to each wallet's own hash functions; Coinkite ran Blockstream's scheme code over its own
+driver for the chip's HASH unit; 21Fruits ran their own implementation of the SHRINCS
+draft; Ledger Donjon used a plain C Falcon and a low-RAM ML-DSA; pqm4's rows are its
+portable C implementations; the Trezor Model T ran PQClean's reference code, with
+PQClean's own SHA-2 and SHA-3. Hash hardware: the COLDCARD, 21Fruits' ESP32-P4, and, at
+level 3, our ESP32 boards and the RP2350 hash with the chip's SHA-256 hardware, while
+Jade's SLH-DSA-SHA2-128s and SPHINCS+ 2^40 code on the Jade Plus hashes in portable C;
+Table 22 times Jade's own firmware on our ESP32-S3 board (<a href="#36-reproducibility-cost-of-safeguards-and-jade-firmware-calibration">section
+3.6</a>).</li>
+<li id="fn-28">[28] Our boards' chips and clocks are our own records (section 2.1). The other devices'
 chips and clocks come from vendor and certification documents, the Jade Plus's from
 Jade's build configuration, and the COLDCARD's from its firmware source, not from the
 reports themselves (<code>docs/other-devices-hash-hardware.md</code>,
-<code>docs/knowledge/jade-hbs-benchmark-notes.md</code>). Blockstream does not say which Trezor
-model or hardware revision it timed.</li>
+<code>docs/knowledge/jade-hbs-benchmark-notes.md</code>). 21Fruits' post gives its own board's.
+Blockstream does not say which Trezor model or hardware revision it timed.</li>
 <li id="fn-29">[29] The gist holds the results table of trezor/trezor-firmware pull request #4901
 (closed without merging), which states: &quot;All the benchmarks were run on a Trezor T.&quot;
 Neither names the clock; each figure is one value with the RAM used, with no run count
@@ -6645,8 +7224,9 @@ to 3.9% less time. The cause was not investigated.</li>
 Pi Zero, wolfSSL's 32-bit Arm assembly; ESP32-P4, wolfSSL's portable C at -O3; ESP32-S3,
 code and tables in internal RAM and a 64 KB data cache; RP2350, all of the code and
 libsecp256k1's signing table in SRAM, -O3, with assembly multiplication in mbedTLS and
-wolfSSL's Cortex-M assembly. mbedTLS's level-3 builds also use its precomputed tables
-for the curve's base point, which ESP-IDF leaves off by default.</li>
+wolfSSL's Cortex-M assembly, and wolfSSL's table of precomputed points in SRAM.
+mbedTLS's level-3 builds also use its precomputed tables for the curve's base point,
+which ESP-IDF leaves off by default.</li>
 <li id="fn-49">[49] Stateful signing tries WOTS+C counters until the 32 base-16 digits of a hash sum to
 240, which takes 65.7 attempts on average (exact). For each tree and build, time = fixed
 <ul>
@@ -6671,16 +7251,96 @@ average. The expected number is 6.22 million, at which the same speed gives abou
 s, the figure to compare with our boards' expected values. A mean over 100 messages has
 a standard error of about 10%, and that applies to Blockstream's averages in this row
 too.</li>
+<li id="fn-52">[52] The ESP32-P4's optimized-code figures come from a prototype signing application
+(<a href="https://github.com/kdmukAI-bot/seedsigner-p2mr-prototype">seedsigner-p2mr-prototype</a>),
+not from the benchmark harness. It runs MicroPython 1.27.0 on ESP-IDF v5.5.5, on the
+board of section 2.1 with its display attached, and makes whole SHRINCS stateless
+signatures in the draft's format. Its display task runs on core 0; on one core, signing
+runs on core 1 alone. Signing: one signature per boot, over 3 boots (its
+<code>scripts/time_boots.py</code>), timed from the call in MicroPython to its return, which
+includes the application's verification of the signature. Key generation: one run of its
+<code>scripts/time_ops.py</code>. The application's keys have a stateful tree of depth zero, which
+the current draft does not allow; stateless signing does not depend on it.</li>
+<li id="fn-53">[53] Schnorr signatures as BIP340 defines them, carried over to P-521, as the SHRINCSnet
+test network's node defines them. No standard defines this scheme. Signing from the
+secret key alone, without the stored public key, takes about 27.2 ms longer on one core
+or two: the time to compute the public key. Medians of 5 runs per boot, over 4 boots, on
+a still screen (the prototype application's <code>scripts/time_p521.py</code>).</li>
+<li id="fn-54">[54] Every optimized-code signature from the benchmark harness equals the unmodified
+code's for the same key and message, byte for byte, and passes slhdsa-c's verifier: 740
+signatures, over all 100 reference messages on the Pi boards and messages 0 to 9 on the
+ESP32-S3 and the RP2350. The ESP32-S3's P-521 outputs equal those of its level-3 mbedTLS
+build for all 100 inputs (400 outputs). The prototype application's keys and stateless
+signatures equal those of the reference code in bitcoin/bips pull request #2407 for four
+keys, and on both the ESP32-P4 and the Pi Zero its keys and signatures equal its desktop
+build's for 24 cases.</li>
+<li id="fn-55">[55] No side-channel analysis or timing-leak test was run on the optimized code. Known
+points:
+<ul>
+<li>On the ESP32-S3, the two-core P-521 build splits the nonce into halves whose signs
+depend on bits of the nonce.</li>
+<li>The RSA unit's timing was not checked for dependence on data.</li>
+<li>The inversion's fallback path, used only if the main loop does not converge, is not
+constant time.</li>
+<li>The ESP32-P4 prototype checks each P-521 signature with variable-time arithmetic
+before returning it.</li>
+<li>On the Pi Zero, the secret seed and WOTS+ secret keys pass through GPU memory, which
+is zeroed after use. The GPU's registers and caches keep the last values until the
+next GPU program.</li>
 </ul>
-<span id="5-not-measured"></span><h2 id="6-not-measured"><a class="anchor" href="#6-not-measured"><span class="num">6</span>Not measured</a></h2>
+</li>
+<li id="fn-56">[56] The Pi Zero reaches its GPU through the firmware's mailbox driver (<code>/dev/vcio</code>,
+kernel option <code>CONFIG_BCM_VCIO</code>), which SeedSigner OS's Pi Zero kernel leaves out. Its
+GPU figures come from a development kernel with that option and the same user space; its
+ARM-only figures, from SeedSigner OS's kernel (the same build took 0.3% less on the
+development kernel). The GPU work uses 3.8 MB of the firmware's 32 MB of GPU memory. The
+figure with the progress bar comes from the prototype application of <a class="fnref" href="#fn-52">[52]</a>, on the Pi
+Zero with its display: 0.380 s is the mean of 9 signatures, three in each of three
+processes (its <code>scripts/pi_timing.py</code>), timed from the call into the signer to its
+return, which includes the application's verification of the signature.</li>
+<li id="fn-57">[57] The SHRINCS draft's own count of SHA-256 compressions per stateless signature,
+1,707,229 on average (bitcoin/bips pull request #2407). Keeping the top tree's leaves
+removes 512 × 570 = 291,840 of them: per leaf, 35 secret values, 525 chain steps, and 10
+compressions of its WOTS+ public key.</li>
+<li id="fn-58">[58] Table 1b and Table 34's optimized-code row show each board in the setup it would
+ship with. Pi Zero 2 W, Pi Zero, and ESP32-P4: all cores (the Pi Zero with its GPU),
+with SeedSigner's signing screen on the board's display and its progress bar redrawn
+about 10 times a second. On the Pi Zero 2 W, the benchmark harness signed on four
+threads while a second process drew that screen with SeedSigner's LVGL display module,
+at 9.8 frames a second: 300 signatures, inputs 0 to 99 three times, with no throttling
+(at most 70 °C). The Pi Zero and the ESP32-P4: the prototype application <a class="fnref" href="#fn-52">[52]</a> <a class="fnref" href="#fn-56">[56]</a>.
+ESP32-S3 and RP2350, which have no SeedSigner application: both cores, no display.</li>
+<li id="fn-59">[59] 21Fruits posted this figure on Delving Bitcoin (topic 3338, post 180, 2026-12-10)
+for their own C implementation of the SHRINCS draft
+(<a href="https://github.com/21Fruits/shrincs-c">shrincs-c</a>), which they call unreviewed
+research code and state reproduces the draft's test vectors byte for byte. Their setup:
+a Waveshare ESP32-P4-Pico (chip revision v3.2, 400 MHz), the draft at commit f6ec72b,
+-O2, hashing through the SHA unit's registers directly; medians of five runs with random
+messages. The post does not say how many cores signed. The figure is for a whole SHRINCS
+stateless signature (5,777 bytes). With the top tree cached it took 3.66 s, and with
+software SHA-256 16.0 s (<code>results/published/21fruits-delving_2026-12-10.csv</code>).</li>
+<li id="fn-60">[60] Table 1a: for each signature, the geometric mean of our five boards' times (the
+fifth root of their product), a typical board's time that no one board's figure
+dominates. Each signature is timed in its fastest measured setup. SHRINCS stateless
+signing: optimized code, in the setup each board would ship with <a class="fnref" href="#fn-58">[58]</a>, from Table 1b.
+The others were not optimized: level 3, one core, stateful SHRINCS from Table 1d, P-521
+(ECDSA) from Table 1e, and secp256k1 Schnorr signatures (BIP340) from Table 34.</li>
+<li id="fn-61">[61] Tables 1f and 1g: for each signature, the geometric mean of our five boards' times,
+as in Table 1a <a class="fnref" href="#fn-60">[60]</a>, at level 3 on one core, from Table 34. Stateful SHRINCS
+verification: the key's largest signature. Stateful SHRINCS key generation makes both
+parts of a key, the stateful tree and the stateless part; the stateless part alone is
+what a signer that only signs statelessly needs.</li>
+</ul>
+<span id="6-not-measured"></span><h2 id="5-not-measured"><a class="anchor" href="#5-not-measured"><span class="num">5</span>Not measured</a></h2>
 <ul>
 <li><strong>The current SHRINCS draft's stateful path on two cores, or with part of the tree
 kept:</strong> our implementation runs on one core and keeps either every node or none.</li>
 <li><strong>Storing the stateful counter:</strong> a signer has to save it before each stateful
 signature. That cost depends on the storage, and no figure here includes it.</li>
-<li><strong>Schnorr signatures over P-521, and the hybrid as one operation:</strong> neither has a
-specification yet. Most of the work of Schnorr signing would be the multiplication that
-the P-521 key generation rows time.</li>
+<li><strong>Schnorr signatures over P-521 in the benchmark harness, and the hybrid as one
+operation:</strong> no standard defines either. Section 3.9 has figures from the ESP32-P4
+prototype for one definition, a test network's <a class="fnref" href="#fn-53">[53]</a>. Most of the work of Schnorr signing
+would be the multiplication that the P-521 key generation rows time.</li>
 <li><strong>ML-DSA with OpenSSL's Keccak assembly on the Pi Zero 2 W and Pi Zero:</strong> it would add
 integration code of our own between mldsa-native and OpenSSL (mldsa-native's custom FIPS
 202 header hook), and c-fn-dsa has no such hook.</li>
@@ -6688,8 +7348,14 @@ integration code of our own between mldsa-native and OpenSSL (mldsa-native's cus
 native floating point only on x86 with SSE2, 64-bit ARM with NEON, and 64-bit RISC-V
 with the D extension, so it has no native path on the Pi Zero 2 W in 32-bit mode or on
 the ARMv6 Pi Zero, and a native-precision figure would need a second implementation.</li>
-<li><strong>The Pi Zero 2 W in 64-bit mode, or on more than two cores:</strong> SeedSigner OS runs it in
-32-bit mode, and Blockstream's dual-core code assumes one helper task.</li>
+<li><strong>The Pi Zero 2 W in 64-bit mode, or Blockstream's code on more than two of its cores:</strong>
+SeedSigner OS runs it in 32-bit mode, and Blockstream's dual-core code assumes one
+helper task. Optimized code runs on four threads (section 3.9).</li>
+<li><strong>Optimized code for the stateful path, and for P-521 on the Pi boards and the RP2350:</strong>
+not attempted. At level 3, stateful SHRINCS signs in 0.357 to 1.23 ms with the key's
+tree in memory, and these boards sign with P-521 in 62.0 ms or less, against seconds for
+stateless SHRINCS.</li>
+<li><strong>Side channels of the optimized code:</strong> no analysis and no timing-leak test <a class="fnref" href="#fn-55">[55]</a>.</li>
 <li><strong>Lattice code in IRAM on the ESP32 boards or in SRAM on the RP2350:</strong> at level 3 the
 lattice code stays in flash, because IRAM placement would compete for internal RAM with
 the ML-DSA-87 task stack and the hash-based code already placed there; on the RP2350, a
@@ -6704,7 +7370,7 @@ W or Pi Zero, so a level-2 build would run the level-1 lattice code.</li>
 <li><strong>NIST's additional-signature candidates</strong> (for example SQIsign, HAWK, and MAYO): not
 standardized, and their parameters still change between rounds.</li>
 </ul>
-<span id="6-data-and-reproduction"></span><h2 id="7-data-and-reproduction"><a class="anchor" href="#7-data-and-reproduction"><span class="num">7</span>Data and reproduction</a></h2>
+<span id="7-data-and-reproduction"></span><h2 id="6-data-and-reproduction"><a class="anchor" href="#6-data-and-reproduction"><span class="num">6</span>Data and reproduction</a></h2>
 <ul>
 <li>Summary table: <code>results/summary.csv</code>, one row per measured configuration. Our run logs
 are not published: checking a figure means rerunning it on the hardware.</li>
@@ -6713,13 +7379,16 @@ and <a href="results/derived/mldsa_fit.csv"><code>results/derived/mldsa_fit.csv<
 <li>Board environments: <code>docs/environments/</code>, one file per board.</li>
 <li>To rerun: build a board's harness (<code>harness/linux/</code> for the Pi boards,
 <code>harness/esp-idf/</code> for the ESP32 boards, <code>harness/pico/</code> for the RP2350) and run its
-round's plans with the queue scripts in <code>scripts/</code>; the logs land under
-<code>results/raw/&lt;device&gt;/&lt;round&gt;/</code> (the Pi boards' fetch scripts copy them back from the
-board).</li>
+round's plans with the queue scripts in <code>scripts/</code>; the logs land under <code>results/raw/</code>,
+by board and round (the Pi boards' fetch scripts copy them back from the board). From
+the fifth round on, one script per round builds every board's builds:
+<code>scripts/r5_build_all.sh</code>, <code>r6_build_all.sh</code>, and, for optimized code,
+<code>r7_build_all.sh</code>.</li>
 <li>To rebuild this page: <code>scripts/report/fill.py</code>, then <code>scripts/report/build_pages.py</code>.
 The figures of rounds 1 to 4 are kept as compiled; the generator that computed them from
-their run logs is in the repository's history (commit 4ed185d). Those of the fifth and
-sixth rounds are computed from their logs.</li>
+their run logs is in the repository's history (commit 4ed185d). Those of the fifth to
+seventh rounds are computed from their logs. The prototype application's figures come
+from its own timing scripts <a class="fnref" href="#fn-52">[52]</a> <a class="fnref" href="#fn-56">[56]</a>.</li>
 <li>Scripts:
 <ul>
 <li><code>scripts/grind_fit_r2.py</code>: expected values</li>
@@ -6728,16 +7397,17 @@ sixth rounds are computed from their logs.</li>
 <li><code>scripts/check_ecc.py</code>: correctness check for the elliptic curves</li>
 <li><code>scripts/check_shrincs_draft.py</code>: our SHRINCS code against the draft's own</li>
 <li><code>scripts/check_sbip.py</code>: the boards' SHRINCS outputs against the host's</li>
+<li><code>scripts/x_*</code>: optimized code's run queues and output checks</li>
 <li><code>scripts/coldcard_kat_check.c</code>: Blockstream's code against the test outputs in
 Coinkite's pull request</li>
 <li><code>scripts/report/fill.py</code>: this page's generator, with <code>round5.py</code>, <code>round6.py</code>,
-<code>numfmt.py</code>, and <code>draft_template.md</code></li>
+<code>round7.py</code>, <code>numfmt.py</code>, and <code>draft_template.md</code></li>
 <li><code>scripts/report/build_pages.py</code>: the HTML pages, from the generated Markdown</li>
 </ul>
 </li>
 </ul>
-<span id="7-corrections"></span><h2 id="8-corrections"><a class="anchor" href="#8-corrections"><span class="num">8</span>Corrections</a></h2>
-<p>No published figure has been corrected. Additions and changes:</p>
+<span id="8-corrections"></span><h2 id="7-corrections"><a class="anchor" href="#7-corrections"><span class="num">7</span>Corrections</a></h2>
+<p>No published figure has been corrected for an error. Additions and changes:</p>
 <ul>
 <li>2026-12-09: benchmarks of the SHRINCS and P-521 proposal (section 2, Table A) and the
 elliptic-curve measurements (section 4.7, Tables 23 to 26b, and three rows in Table 2).</li>
@@ -6751,6 +7421,28 @@ row for a Trezor Safe 7 test build is gone, because that build ran SLH-DSA-SHA2-
 only; it is still in Table 11.</li>
 <li>2026-12-10: Coinkite's figures for the COLDCARD, published on 2026-12-08, are added to
 section 1 (Table 1 and the list under it), Table 10, and Table 11.</li>
+<li>2026-12-11: results for optimized code: SHRINCS stateless signing on five boards and
+P-521 signing on two (sections 2.2 and 3.9, Tables 31 to 33, and one row in Table 34).</li>
+<li>2026-12-11: Table 1, each device's speed relative to the Jade Plus with Blockstream's
+code on our boards, is now two charts of signing time in seconds: Table 1b, with
+hardware-accelerated hashing (our boards' optimized code in the setup each would ship
+with, and the COLDCARD); Table 1c, Blockstream's wallet tests, hashing in software. Our
+boards' figures with Blockstream's code are still in section 3.1 and Table 10.</li>
+<li>2026-12-11: on the RP2350, level 3 for P-521 includes a build with wolfSSL's table of
+precomputed points in SRAM: signing goes from 144 to 62.0 ms and key generation from 110
+to 45.3 ms (Table 34, Table 2, and Tables 23 to 26b).</li>
+<li>2026-12-11: section 2, the benchmarks of the SHRINCS and P-521 proposal, is now part of
+section 1, which compares a typical signing time for each signature (Table 1a), charts
+stateful SHRINCS signing (Table 1d) and P-521 signing (Table 1e) beside stateless
+signing, and compares verification and key generation (Tables 1f and 1g). The table of
+every operation, previously Table A, is now Table 34 in section 3.10, with the same
+rows. Sections 3 to 8 are numbered 2 to 7 again, as first published; links to the old
+addresses still work.</li>
+<li>2026-12-11: Table 11 adds 21Fruits' ESP32-P4 figure for SHRINCS stateless signing,
+posted on Delving Bitcoin on 2026-12-10 <a class="fnref" href="#fn-59">[59]</a>.</li>
+<li>2026-12-11: the SHRINCS draft is also bitcoin/bips pull request #2407 (2026-12-10). Our
+SHRINCS code was checked against its reference code too, with the same result (section
+3.8, footnote <a class="fnref" href="#fn-3">[3]</a>, and methods).</li>
 </ul>
 
 

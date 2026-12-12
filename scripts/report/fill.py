@@ -2,10 +2,11 @@
 
 Rounds 1 to 4 are kept as compiled: their figures stand in draft_template.md as published,
 and their rows in summary.csv are carried over unchanged. Round 5 (the elliptic-curve
-baselines) and round 6 (the current SHRINCS draft) are computed here from their run logs by
-round5.py and round6.py, which fill the template's {{r5...}} and {{r6...}} placeholders. The
-run stops if an output of either round fails its correctness check or a placeholder is left
-over. A board without round 6 captures shows "pending".
+baselines) and round 6 (the current SHRINCS draft) are computed here from their run logs
+by round5.py and round6.py, and round 7 (optimized code) by round7.py; they fill the
+template's {{r5...}}, {{r6...}}, and {{r7...}} placeholders. The run stops if an output of
+any of these rounds fails its correctness check or a placeholder is left over. A board
+without round 6 captures shows "pending".
 
 Run from the repository root, before build_pages.py:
     .venv/bin/python -I scripts/report/fill.py
@@ -22,6 +23,7 @@ HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))  # python -I leaves the script's directory out
 import round5  # noqa: E402
 import round6  # noqa: E402
+import round7  # noqa: E402
 
 ROOT = HERE.parents[1]
 TEMPLATE = HERE / "draft_template.md"
@@ -56,15 +58,17 @@ def main():
     with open(SUMMARY, newline="") as f:
         reader = csv.DictReader(f)
         cols = reader.fieldnames
-        kept = [r for r in reader if r["round"] not in ("r5", "r6")]
+        kept = [r for r in reader if r["round"] not in ("r5", "r6", "r7")]
     r5 = round5.Round5(kept)
     r6 = r5.round6 = round6.Round6(r5.shrincs, kept)
-    text = r6.fill(r5.fill(TEMPLATE.read_text()))
+    r7 = r5.round7 = round7.Round7(r5.shrincs)
+    # Round 7's tables carry round-5 placeholders, so it fills first.
+    text = r6.fill(r5.fill(r7.fill(TEMPLATE.read_text())))
     text = reflow(text)
     if "{{" in text:
         sys.exit("placeholders left: " + ", ".join(re.findall(r"\{\{[^}]*\}\}", text)))
     tables, notes = check_numbering(text)
-    new = r5.summary_rows(cols) + r6.summary_rows(cols)
+    new = r5.summary_rows(cols) + r6.summary_rows(cols) + r7.summary_rows(cols)
     buf = io.StringIO()
     w = csv.DictWriter(buf, cols, lineterminator="\n")
     w.writeheader()
@@ -72,7 +76,7 @@ def main():
     DRAFT.write_text(text)
     SUMMARY.write_text(buf.getvalue())
     print(f"wrote {DRAFT.relative_to(ROOT)} ({tables} tables, {notes} footnotes) and "
-          f"{SUMMARY.relative_to(ROOT)} ({len(kept)} rows kept, {len(new)} from rounds 5 and 6)")
+          f"{SUMMARY.relative_to(ROOT)} ({len(kept)} rows kept, {len(new)} from rounds 5 to 7)")
 
 
 if __name__ == "__main__":

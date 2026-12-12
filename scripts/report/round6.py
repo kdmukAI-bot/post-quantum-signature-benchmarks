@@ -1,23 +1,20 @@
-"""Round 6 (the current SHRINCS draft) for the report, and Table 1, which compares the
-draft's stateless path with hardware wallets.
+"""Round 6 (the current SHRINCS draft) for the report, and the wallets' published signing
+times that Tables 1b and 1c use (the files of WALLET_SOURCES in results/published/).
 
-Table 1 divides the Jade Plus's signing time by each device's: our boards' level-3, one-core
-SPHINCS+ 2^40 figures from results/summary.csv, and the wallets' as Blockstream and Coinkite
-published them (the files of WALLET_SOURCES in results/published/). Everything else here
-comes from the round's captures, one core, for a stateful tree T of TREES:
+Everything else here comes from the round's captures, one core, for a stateful tree T of
+TREES:
   results/raw/r6/<p4|s3|rp2350>-r6-L<level>-<job set>-n<n>-<time>.log
   results/raw/<pi0w|pi02w>/r6/<device>-r6-L<level>-<build>-<op>-n<n>-<time>.csv
-                                         a build with "-mem-" in its name is a memory build
+                                        a build with "-mem-" in its name is a memory build
 
 A figure without a complete capture shows "pending".
 
 Figures are means, except signing with the tree in memory. Its time varies with the number
-of WOTS+C counters tried, so the figure is the expected value: a line fitted to time against
-attempts, read at the exact expected number of attempts (ATTEMPTS).
+of WOTS+C counters tried, so the figure is the expected value: a line fitted to time
+against attempts, read at the exact expected number of attempts (ATTEMPTS).
 
 Placeholders filled in draft_template.md (DEV is a key of round5.DEVICES or WALLETS; OP is
 an op of the harness without its "sbip_" prefix):
-  {{r6.table1}}                 the chart's table (drawn by build_pages.py)
   {{r6.table27}} ... {{r6.table30}}   the stateful tables
   {{r6.sl DEV}}                 stateless signing in seconds, two significant figures
   {{r6.slrange boards}}, {{r6.slrange blockstream}}   the smallest and largest of those,
@@ -28,7 +25,8 @@ an op of the harness without its "sbip_" prefix):
                                 three significant figures
   {{r6.ratios LEVEL OP / LEVEL OP}}   the smallest and largest ratio over the boards
   {{r6.rows}}                   the number of rows that the correctness check passed
-  {{r6.attempts}}, {{r6.sample KIND}}, {{r6.shift}}   footnote 49's figures on the attempts
+  {{r6.attempts}}, {{r6.sample KIND}}, {{r6.shift}}
+                                footnote 49's figures on the attempts
   {{r6.control DEV LEVEL}}      how far (percent) a whole stateless signature is from the
                                 earlier rounds' SPHINCS+ 2^40 figure at that level
   {{r6.sldiff}}                 the largest of those at level 3, over the boards
@@ -59,7 +57,6 @@ COINKITE = {"coldcard": "COLDCARD Mk4/Mk5/Q"}
 WALLET_SOURCES = (("blockstream_2026-08-19.csv", BLOCKSTREAM),
                   ("coinkite_2026-12-08.csv", COINKITE))
 WALLETS = {**BLOCKSTREAM, **COINKITE}
-BASE = "jade_plus"
 
 # Tree: name in the tables, number of one-time keys (signatures).
 TREES = {
@@ -78,7 +75,8 @@ def node_bytes(tree):
 
 
 def expected_attempts(chains=32, w=16, total=240):
-    """The mean number of counters tried until a random base-w string sums to the total."""
+    """The mean number of counters tried until a random base-w string sums to the
+    total."""
     ways = [1]
     for _ in range(chains):
         ways = [sum(ways[s - d] for d in range(w) if 0 <= s - d < len(ways))
@@ -136,8 +134,8 @@ class Cell:
 
     def peaks(self):
         """Peak stack and heap (bytes) of the operation itself. Run 0 is left out: it also
-        loads the key, untimed, which builds the tree and frees the previous operation's. A
-        tree kept in memory is allocated then, so its size is added here."""
+        loads the key, untimed, which builds the tree and frees the previous operation's.
+        A tree kept in memory is allocated then, so its size is added here."""
         later = [r for r in self.rows if r["run"] > 0]
         kept = node_bytes(self.op.split("_")[1]) if self.op.startswith("signk_") else 0
         return (max(int(r["stack"]) for r in later),
@@ -237,21 +235,8 @@ class Round6:
 
     # Tables
 
-    def table1(self):
-        names = dict((d, v[0]) for d, v in DEVICES.items())
-        names.update(WALLETS)
-        base = self.sl[BASE]
-        out = [f"| Device | Relative to the {WALLETS[BASE]} [1] |", "|---|---|"]
-        for d, t in sorted(self.sl.items(), key=lambda kv: kv[1]):
-            if d == BASE:
-                out.append(f"| {names[d]} (baseline) | 1.0x |")
-            else:
-                out.append(f"| {names[d]} | " + (f"+{two(base / t)}x |" if t < base else
-                                                 f"−{two(t / base)}x |"))
-        return "\n".join(out)
-
     def rowA(self, op):
-        """One operation's cells for Table A (round5.py) and Table 2, at level 3."""
+        """One operation's cells for Table 34 (round5.py) and Table 2, at level 3."""
         found = [self.get(d, 3, op) for d in DEVICES]
         return [seconds(c.value / 1e3) if c else PENDING for c in found]
 
@@ -340,7 +325,8 @@ class Round6:
         return numfmt.rsig(f"{top * 100:.6f}", sig=1, mode="ceil")
 
     def sample(self, kind):
-        """The mean attempts of the messages signed, smallest and largest over the trees."""
+        """The mean attempts of the messages signed, smallest and largest over the
+        trees."""
         xs = []
         for t in TREES:
             c = self.over_boards(3, f"{kind}_{t}")[0]
@@ -348,8 +334,9 @@ class Round6:
         return f"{min(xs):.0f} to {max(xs):.0f}"
 
     def shift(self):
-        """The largest change, over boards, levels, and trees, that reading the rebuilt-tree
-        rows at ATTEMPTS would make (percent), with the in-memory rows' time per attempt."""
+        """The largest change, over boards, levels, and trees, that reading the
+        rebuilt-tree rows at ATTEMPTS would make (percent), with the in-memory rows' time
+        per attempt."""
         top = 0
         for (dev, level, op), c in self.cells.items():
             fit = self.cells.get((dev, level, op.replace("sign_", "signk_")))
@@ -359,8 +346,8 @@ class Round6:
         return numfmt.rsig(f"{top * 100:.6f}", sig=1, mode="ceil")
 
     def control(self, dev, level):
-        """How far this round's whole stateless signature is from the earlier rounds' figure
-        at that level (percent, two significant figures)."""
+        """How far this round's whole stateless signature is from the earlier rounds'
+        figure at that level (percent, two significant figures)."""
         c = self.get(dev, int(level), "sign_sl")
         off = abs(c.value / 1e3 / self.earlier[dev, str(level)] - 1) * 100
         return numfmt.rsig(f"{off:.6f}", sig=2, mode="ceil")

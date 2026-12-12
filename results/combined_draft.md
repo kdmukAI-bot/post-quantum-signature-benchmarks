@@ -17,120 +17,160 @@ alongside them, on five boards:
 - **ESP32-S3 and RP2350:** smaller chips for a possible stripped-down, ultra-low-cost
   SeedSigner.
 
+### How the signatures compare
+
+The [proposed Bitcoin
+upgrade](https://delvingbitcoin.org/t/design-for-a-bitcoin-cryptography-upgrade/3338),
+posted to Delving Bitcoin on 2026-12-07, is a new output type with two kinds of signature:
+SHRINCS, which is hash-based, and P-521, a larger elliptic curve than today's secp256k1. A
+hybrid option combines the two, and secp256k1 can be added to the hybrid or to P-521. A
+SHRINCS key can sign statelessly, with nothing saved between signatures, or statefully,
+with a counter the signer must never lose or reuse.
+
+Table 1a sets each signature's signing time side by side, on one scale: a typical time on
+our five boards.
+
+**Table 1a. Typical signing time on our five boards, by signature, ms (shorter is
+faster)**
+
+| Signature | Typical signing time, ms [60] |
+|---|---|
+| SHRINCS, stateful, tree in memory | 0.767 |
+| secp256k1, for comparison | 1.77 |
+| P-521 | 34.5 |
+| SHRINCS, stateful, tree rebuilt | 278 |
+| SHRINCS, stateless, optimized code | 937 |
+
 ### SHRINCS signing compared with hardware wallets
 
-SHRINCS is the hash-based signature in a [proposed Bitcoin
-upgrade](https://delvingbitcoin.org/t/design-for-a-bitcoin-cryptography-upgrade/3338),
-posted to Delving Bitcoin on 2026-12-07. The chart compares its stateless signing, which
-needs nothing saved between signatures.
+Stateless signing takes by far the longest, so Tables 1b and 1c give its time board by
+board, beside hardware wallets. The times differ so much that they take two charts, each
+on its own scale: our boards and the COLDCARD sign in seconds, Blockstream's wallets in
+tens of seconds.
 
-**Table 1. SHRINCS stateless signing speed relative to the Jade Plus (approximate)**
+**Table 1b. SHRINCS stateless signing time with hardware-accelerated hashing, seconds
+(shorter is faster)**
 
-| Device | Relative to the Jade Plus [1] |
+| Device | Signing time, s [1] |
 |---|---|
-| Pi Zero 2 W | +22x |
-| Pi Zero | +11x |
-| COLDCARD Mk4/Mk5/Q | +9.5x |
-| ESP32-P4 | +8.9x |
-| ESP32-S3 | +7.5x |
-| RP2350 | +5.6x |
-| Jade Plus (baseline) | 1.0x |
-| Trezor Safe 3/5/7 | −1.2x |
-| BitBox02 Nova | −1.8x |
-| Ledger Nano gen5/S+ | −2.2x |
+| Pi Zero 2 W | 0.225 |
+| Pi Zero | 0.380 |
+| ESP32-P4 | 1.55 |
+| ESP32-S3 | 2.09 |
+| RP2350 | 2.61 |
+| COLDCARD Mk4/Mk5/Q | 4.55 |
 
-- **SeedSigner ecosystem boards:** 1.9 to 7.7 seconds per signature.
-- **COLDCARD in Coinkite's tests:** 4.6 seconds.
-- **Hardware wallets in Blockstream's tests:** 43 to 95 seconds.
+**Table 1c. SHRINCS stateless signing time in Blockstream's tests of hardware wallets,
+hashing in software, seconds (shorter is faster)**
+
+| Device | Signing time, s [1] |
+|---|---|
+| Jade Plus | 43.3 |
+| Trezor Safe 3/5/7 | 53.5 |
+| BitBox02 Nova | 78.4 |
+| Ledger Nano gen5/S+ | 95.0 |
 
 The COLDCARD figure is Coinkite's [50], and the other wallets' are Blockstream's. Both
 time the same signature parameters, under the name SPHINCS+ 2^40 [3], and Blockstream's
-were timed differently from ours [1]. The Pi Zero 2 W ran at 1 GHz [4].
+were timed differently from ours [1]. The Pi Zero 2 W ran at 1 GHz [4], and the Pi Zero
+signed with its GPU [56].
 
 ### Can the wallets go faster?
 
 - **Same chip, different result:** the Jade Plus uses the same chip as our ESP32-S3 board,
-  yet our build signs 7.5 times as fast, largely by making better use of the chip's
-  SHA-256 hardware.
+  yet our build of Blockstream's code signs 7.5 times as fast, largely by making better
+  use of the chip's SHA-256 hardware. With optimized code, it signs 21 times as fast.
+- **Three kinds of change make the boards fast:** fewer hashes, cheaper hashes, and more
+  hashes at the same time (section 3.9). The signatures stay the same: each equals the
+  output of Blockstream's code, byte for byte.
 - **Trezor too:** a Trezor developer's test firmware signed about 3 times as fast as
   Blockstream's Trezor figure, using a hash unit that production Trezor firmware does not
   let applications use [2]. That test ran SLH-DSA-SHA2-128s, a standardized scheme with
   the same algorithm as SHRINCS stateless signing and different parameters.
 - **Open question:** how much faster the other wallets in Blockstream's tests could sign.
 
-[Section 2](#2-benchmarking-the-shrincs-and-p-521-proposal) has the benchmarks for the
-rest of the proposed upgrade: stateful SHRINCS and the P-521 elliptic curve. The full
-results, with run counts and every measured figure, are in [section
-4](#4-detailed-results).
+### Stateful SHRINCS and P-521
 
-## 2. Benchmarking the SHRINCS and P-521 proposal
+**Table 1d. SHRINCS stateful signing time: level 3, one core, ms (shorter is faster)**
 
-The [proposed Bitcoin
-upgrade](https://delvingbitcoin.org/t/design-for-a-bitcoin-cryptography-upgrade/3338) is a
-new output type with two kinds of signature: SHRINCS, which is hash-based, and P-521, a
-larger elliptic curve than today's secp256k1. A hybrid option combines the two, and
-secp256k1 can be added to the hybrid or to P-521.
+| Device | Signing time, ms |
+|---|---|
+| **Tree in memory** |  |
+| Pi Zero 2 W | 0.357 |
+| Pi Zero | 0.751 |
+| ESP32-P4 | 0.868 |
+| ESP32-S3 | 0.928 |
+| RP2350 | 1.23 |
+| **Tree rebuilt** |  |
+| Pi Zero 2 W | 135 |
+| Pi Zero | 270 |
+| ESP32-P4 | 316 |
+| ESP32-S3 | 329 |
+| RP2350 | 441 |
 
-**Table A. The proposal's signatures on five boards: level 3, one core**
+**Table 1e. P-521 signing time: level 3, one core, ms (shorter is faster)**
 
-| Signature | Pi Zero 2 W | Pi Zero | ESP32-P4 | ESP32-S3 | RP2350 |
-|---|---|---|---|---|---|
-| **Signing** |  |  |  |  |  |
-| SHRINCS, stateful, tree in memory | 0.357 ms | 0.751 ms | 0.868 ms | 0.928 ms | 1.23 ms |
-| SHRINCS, stateful, tree rebuilt | 135 ms | 270 ms | 316 ms | 329 ms | 441 ms |
-| SHRINCS, stateless [3] | 1.93 s | 3.91 s | 4.89 s | 5.79 s | 7.71 s |
-| P-521 | 7.79 ms | 16.2 ms | 58.7 ms | 107 ms | 144 ms |
-| SHRINCS, stateless, + P-521 (sum) | 1.94 s | 3.93 s | 4.94 s | 5.90 s | 7.85 s |
-| secp256k1, for comparison | 0.351 ms | 1.06 ms | 1.99 ms | 5.62 ms | 4.18 ms |
-| **Verification** |  |  |  |  |  |
-| SHRINCS, stateful, largest signature | 0.531 ms | 1.08 ms | 1.37 ms | 1.56 ms | 1.85 ms |
-| SHRINCS, stateless [3] | 1.79 ms | 3.75 ms | 4.57 ms | 5.45 ms | 7.23 ms |
-| P-521 | 16.8 ms | 25.3 ms | 132 ms | 229 ms | 123 ms |
-| secp256k1, for comparison | 0.709 ms | 1.92 ms | 4.41 ms | 12.6 ms | 7.00 ms |
-| **Key generation** |  |  |  |  |  |
-| SHRINCS, stateful and stateless parts | 458 ms | 931 ms | 1.11 s | 1.27 s | 1.68 s |
-| SHRINCS, stateless part alone [3] | 323 ms | 656 ms | 794 ms | 938 ms | 1.24 s |
-| P-521 | 5.11 ms | 11.8 ms | 39.0 ms | 80.0 ms | 110 ms |
-| secp256k1, for comparison | 0.338 ms | 0.977 ms | 1.92 ms | 5.52 ms | 4.06 ms |
+| Device | Signing time, ms |
+|---|---|
+| Pi Zero 2 W | 7.79 |
+| Pi Zero | 16.2 |
+| ESP32-P4 | 58.7 |
+| RP2350 | 62.0 |
+| ESP32-S3 | 107 |
 
-- **Stateful SHRINCS is the quickest of the proposal's signatures to make:** 0.357 to 1.23
-  ms, while the key's tree is in memory.
-- **Without the tree in memory, it takes longer:** 135 to 441 ms, because the signer first
-  computes the tree again. That is still far less than stateless signing.
-- **Stateless SHRINCS sets the hybrid's signing time:** P-521 accounts for at most 1.9% of
-  it on any board.
-- **P-521 alone is quick to sign:** 7.79 to 144 ms, though that is 15 to 34 times as long
-  as secp256k1.
-- **Verification is the other way round:** on every board, checking a P-521 signature
-  takes longer than checking either kind of SHRINCS signature.
+The stateful figures are for a key that signs up to 256 times this way, the size the draft
+recommends for most uses. With the tree rebuilt, the signer first computes the key's tree
+again, because it was not kept in memory. The P-521 figures time ECDSA: as of 2026-12-09
+the design does not say which signature algorithm it would use. Optimized code signs P-521
+in 46.1 ms on one ESP32-S3 core (section 3.9). In the hybrid, P-521 takes at most 1.9% of
+the signing time at level 3.
 
-A SHRINCS key can sign both ways:
+### Verification and key generation
 
-- **Stateful:** 548 to 4,619 bytes per signature. The signer must never lose or reuse its
-  counter. The stateful figures are for a key that signs up to 256 times this way, the
-  size the draft recommends for most uses.
-- **Stateless:** 5,777 bytes per signature, with nothing saved between signatures.
+Tables 1f and 1g compare the signatures' verification and key generation the same way, at
+level 3 on one core.
 
-The P-521 figures time ECDSA: as of 2026-12-09 the design does not say which signature
-algorithm it would use. The secp256k1 figures time Schnorr signatures (BIP340). The
-hybrid's figures add two measured times; the combination itself was not run. In full:
-[section 4.7](#47-elliptic-curves-p-521-and-secp256k1) for the elliptic curves and
-[section 4.8](#48-stateful-shrincs-the-current-draft) for stateful SHRINCS.
+**Table 1f. Typical verification time on our five boards, by signature (shorter is
+faster)**
 
-## 3. Boards and levels
+| Signature | Typical verification time [61] |
+|---|---|
+| SHRINCS, stateful, largest signature | 1.18 ms |
+| secp256k1, for comparison | 3.50 ms |
+| SHRINCS, stateless | 4.13 ms |
+| P-521 | 69.1 ms |
+
+**Table 1g. Typical key generation time on our five boards, by signature (shorter is
+faster)**
+
+| Signature | Typical key generation time [61] |
+|---|---|
+| secp256k1, for comparison | 1.70 ms |
+| P-521 | 24.3 ms |
+| SHRINCS, stateless part alone | 722 ms |
+| SHRINCS, stateful and stateless parts | 1.00 s |
+
+Each board's figures for every operation, and the hybrid's sums, are in Table 34 ([section
+3.10](#310-the-proposals-signatures-every-operation)). The full results, with run counts
+and every measured figure, are in [section 3](#3-detailed-results): [section
+3.7](#37-elliptic-curves-p-521-and-secp256k1) for the elliptic curves, [section
+3.8](#38-stateful-shrincs-the-current-draft) for stateful SHRINCS, and [section
+3.9](#39-optimized-code-stateless-shrincs-and-p-521) for optimized code.
+
+## 2. Boards and levels
 
 ### What was tested
 
 | Item | Details |
 |---|---|
 | Boards | Pi Zero 2 W: BCM2710A1, four Cortex-A53 cores, run in 32-bit mode, 1 GHz<br>Pi Zero: BCM2835, one ARM1176JZF-S core, 1 GHz<br>ESP32-P4: chip revision v3.2, two cores, 400 MHz<br>ESP32-S3: chip revision v0.2, two cores, 240 MHz<br>RP2350: two Arm Cortex-M33 cores, 150 MHz |
-| Hash-based schemes and signature sizes | SLH-DSA-SHA2-128s: 7,856-byte signatures<br>SPHINCS+ 2^40: 5,776 bytes<br>SHRINCS-B and SHRINCS-L (an earlier SHRINCS design [3]), stateful: 324 and 1,092 bytes [5]<br>SHRINCS-B and SHRINCS-L, stateless: 2,568 and 4,104 bytes<br>SHRINCS (the current draft), stateful: 548 to 4,619 bytes; our own implementation, checked against the authors' code (section 4.8)<br>XMSS 2^10: 696 bytes<br>implementation: Blockstream's code in the Jade fork (jade-hbs @ f5c90a5e), with two build-time edits (methods page, Implementations and inputs) |
+| Hash-based schemes and signature sizes | SLH-DSA-SHA2-128s: 7,856-byte signatures<br>SPHINCS+ 2^40: 5,776 bytes<br>SHRINCS-B and SHRINCS-L (an earlier SHRINCS design [3]), stateful: 324 and 1,092 bytes [5]<br>SHRINCS-B and SHRINCS-L, stateless: 2,568 and 4,104 bytes<br>SHRINCS (the current draft), stateful: 548 to 4,619 bytes; our own implementation, checked against the authors' code (section 3.8)<br>XMSS 2^10: 696 bytes<br>implementation: Blockstream's code in the Jade fork (jade-hbs @ f5c90a5e), with two build-time edits (methods page, Implementations and inputs) |
 | Lattice schemes and signature sizes | ML-DSA-44, -65, and -87: 2,420, 3,309, and 4,627 bytes; mldsa-native v2.0.0, default and reduced-RAM configurations<br>FN-DSA-512 and -1024: 666 and 1,280 bytes [6]; c-fn-dsa @ 1b858880 |
 | Elliptic curves and signature sizes | P-521, ECDSA: 132 bytes (r and s, 66 bytes each); mbedTLS 3.6.6, wolfSSL 5.9.4, and, on the Pi boards, OpenSSL 3.4.1<br>secp256k1, ECDSA and Schnorr (BIP340): 64 bytes; libsecp256k1 0.8.0, and ECDSA also in mbedTLS |
 | Operations | key generation<br>signing<br>verification<br>peak stack and heap |
-| Settings | level 1: SHA-256 in portable C<br>level 2: each platform's SHA-256 acceleration<br>level 3: tuned SHA-256 code, compiler settings, and memory placement<br>one and two cores on the Pi Zero 2 W, the ESP32 boards, and the RP2350<br>each platform's default safeguards |
+| Settings | level 1: SHA-256 in portable C<br>level 2: each platform's SHA-256 acceleration<br>level 3: tuned SHA-256 code, compiler settings, and memory placement<br>one and two cores on the Pi Zero 2 W, the ESP32 boards, and the RP2350<br>each platform's default safeguards<br>optimized code: SHRINCS stateless signing on all five boards and P-521 signing on two (section 2.2) |
 
-### 3.1 Processors and levels
+### 2.1 Processors and levels
 
 | Board [7] | Processor | Clock | RAM |
 |---|---|---|---|
@@ -148,22 +188,40 @@ hybrid's figures add two measured times; the combination itself was not run. In 
 
 - **Lattice schemes:** levels 1 and 3, one core [8].
 - **Elliptic curves:** the levels apply to big-number arithmetic instead of SHA-256, on
-  one core (section 4.7).
+  one core (section 3.7).
 - **Two cores:** on the Pi Zero 2 W, the ESP32 boards, and the RP2350, every level also
   runs Blockstream's dual-core code paths for the hash-based schemes, which Jade's release
   builds leave compiled out [9] [10].
 - **Safeguards:** each platform's defaults [11] [12]; other settings and their cost are in
-  section 4.6.
+  section 3.6.
+
+### 2.2 Optimized code
+
+The levels time Blockstream's scheme code as published, so every level runs the same
+signing algorithm with different SHA-256 code and build settings. For the two operations
+that set the proposal's signing time, SHRINCS stateless signing and P-521 signing, the
+report also times optimized code: the signing code itself changed for speed, on top of
+each board's level-3 build, producing the same signatures byte for byte [54]. Its figures
+are labeled wherever they appear: Tables 1a and 1b, one row of Table 34, and section 3.9,
+which explains each change.
+
+| Board | SHRINCS stateless signing | P-521 signing |
+|---|---|---|
+| Pi Zero 2 W | a signer of our own: five hash chains in one instruction stream, four in NEON lanes and one in integer registers; the top tree's leaves kept from key generation; four threads | level 3 |
+| Pi Zero | a signer of our own: a chain step in ARMv6 assembly that computes each chain's fixed words once; the top tree's leaves kept; most hashes on the VideoCore IV GPU [56] | level 3 |
+| ESP32-P4, prototype application [52] | the SHA unit driven from the signing loops, two chains in turn, with every load ahead of the stores; the top tree's leaves kept; on two cores, four hashes at once in the second core's vector unit | Schnorr signatures over P-521 [53]: mbedTLS's inversion, multiplication, reduction, and table lookup replaced |
+| ESP32-S3 | the SHA unit driven from the signing loops, two chains in turn, the next block written while the unit hashes; the top tree's leaves kept; on two cores, chains and FORS leaves in plain C on the second core | ECDSA: mbedTLS's inversion, multiplication (partly on the RSA unit), reduction, and table lookup replaced; on two cores, the nonce's point split between the cores |
+| RP2350 | both blocks of every hash written straight to the SHA-256 accelerator; the top tree's leaves kept; on two cores, hypertree leaves in software on the second core | level 3 |
 
 Methods: the [methods page](../methods.html).
 
-## 4. Detailed results
+## 3. Detailed results
 
 ### Signing time by scheme and board
 
 Signing time at level 3 on one core, rounded to at most three significant figures. Full
-figures and statistics follow in sections 4.1 to 4.3, 4.7, and 4.8; for devices short on
-RAM, peak stack and heap are in [section 4.4](#44-peak-stack-and-heap).
+figures and statistics follow in sections 3.1 to 3.3, 3.7, and 3.8; for devices short on
+RAM, peak stack and heap are in [section 3.4](#34-peak-stack-and-heap).
 
 **Table 2. Signing time per scheme on five boards: level 3, one core**
 
@@ -183,23 +241,24 @@ RAM, peak stack and heap are in [section 4.4](#44-peak-stack-and-heap).
 | FN-DSA-512 [6] | 22.5 ms | 44.1 ms | 105 ms | 190 ms | 317 ms |
 | FN-DSA-1024 [6] | 48.8 ms | 96.4 ms | 227 ms | 411 ms | 685 ms |
 | **Elliptic curves (not post-quantum)** |  |  |  |  |  |
-| P-521, ECDSA | 7.79 ms | 16.2 ms | 58.7 ms | 107 ms | 144 ms |
+| P-521, ECDSA | 7.79 ms | 16.2 ms | 58.7 ms | 107 ms | 62.0 ms |
 | secp256k1, ECDSA | 0.403 ms | 1.14 ms | 2.27 ms | 6.15 ms | 4.73 ms |
 | secp256k1, Schnorr (BIP340) | 0.351 ms | 1.06 ms | 1.99 ms | 5.62 ms | 4.18 ms |
 
 \* Expected value per message: the signing time varies by message, and the figure comes
-from a fit over the measured messages (sections 4.1 and 4.3).
+from a fit over the measured messages (sections 3.1 and 3.3).
 
 SHRINCS-B and SHRINCS-L, the earlier SHRINCS design that Blockstream timed, appear only in
-the detail tables.
+the detail tables. Optimized code for SHRINCS stateless signing and P-521 is in Tables 1a
+and 1b, Table 34, and section 3.9.
 
 Number format [15]: one unit per table, seconds for hash-based signing and key generation,
 milliseconds for verification and the lattice schemes.
 
-### 4.1 Hash-based signing and key generation
+### 3.1 Hash-based signing and key generation
 
 The SHRINCS-B and SHRINCS-L rows time the earlier SHRINCS design in Blockstream's Jade
-code, not the current draft [3], whose stateful path is in section 4.8.
+code, not the current draft [3], whose stateful path is in section 3.8.
 
 Means of n=100 runs over inputs 0 to 99 [16]. The SHRINCS-L expected value's ± is the
 fit's standard error, not the spread between messages: at level 3 on one core, single
@@ -392,6 +451,7 @@ four schemes**
 |---|---|---|---|---|---|---|
 | Pi Zero 2 W | Cortex-A53, 1 GHz | 2.5 s | 1.9 s | 5.1 ms | 23 ms | this report |
 | Pi Zero | ARM1176, 1 GHz | 5.0 s | 3.9 s | 9.2 ms | 44 ms | this report |
+| ESP32-P4-Pico, 21Fruits' shrincs-c [59] | ESP32-P4, 400 MHz | – | 4.4 s | – | – | [Delving Bitcoin, topic 3338, post 180](https://delvingbitcoin.org/t/design-for-a-bitcoin-cryptography-upgrade/3338/180), 2026-12-10 |
 | COLDCARD Mk4/Mk5/Q [50] | STM32L4S5 (Cortex-M4F), 120 MHz | 5.4 s | 4.6 s | – | – | [Coldcard/firmware PR #882](https://github.com/Coldcard/firmware/pull/882), 2026-12-08 |
 | ESP32-P4 | ESP32-P4, 400 MHz | 6.2 s | 4.9 s | 23 ms | 100 ms | this report |
 | ESP32-S3 | ESP32-S3, 240 MHz | 7.3 s | 5.8 s | 40 ms | 190 ms | this report |
@@ -406,7 +466,7 @@ four schemes**
 | NUCLEO-L4R5ZI | Cortex-M4, 20 MHz | 380 s | – | 370 ms | – | [pqm4](https://github.com/mupq/pqm4/tree/master/results/speed), derived [31] |
 
 - **Our boards:** level 3 (each board's tuned build, [section
-  3.1](#31-processors-and-levels)), one core, timed on the device.
+  2.1](#21-processors-and-levels)), one core, timed on the device.
 - **Other reports:** figures as published; their code, run counts, and timing methods
   differ.
 - **Hash hardware:** on the Jade Plus, Blockstream's SLH-DSA-SHA2-128s and SPHINCS+ 2^40
@@ -416,11 +476,12 @@ four schemes**
   (in the Safe 3 rev B, Safe 5, and Safe 7: a HASH unit that shipping firmware restricts
   to secure, privileged code) and the BitBox02 Nova's SAMD51 (its ICM) have SHA-256
   hardware; the STM32F427 and the ST33K have none. Coinkite's code hashes through the HASH
-  unit of the COLDCARD's STM32L4S5. No device in any report has Keccak hardware
+  unit of the COLDCARD's STM32L4S5, and 21Fruits' through the ESP32-P4's SHA unit. No
+  device in any report has Keccak hardware
   ([`docs/other-devices-hash-hardware.md`](../docs/other-devices-hash-hardware.md)).
 - **A dash:** the source did not measure that scheme.
 
-### 4.2 Verification
+### 3.2 Verification
 
 Verification by level on the Pi Zero 2 W and Pi Zero, one core (milliseconds): means over
 host-made signatures, n=100 [32]. Lattice verification is in Tables 13a and 13b.
@@ -454,7 +515,7 @@ verification, mean ms, by level, one core**
 | SHRINCS-L, stateful | 1.03 | 0.44 | 0.337 | 1.874 | 0.752 | 0.452 | 2.25 | 0.85 | 0.537 |
 | SHRINCS-L, stateless | 4.81 | 1.92 | 1.621 | 8.02 | 2.894 | 2.080 | 11.76 | 3.37 | 2.29 |
 
-### 4.3 Lattice schemes
+### 3.3 Lattice schemes
 
 Lattice key generation, signing, and verification at levels 1 and 3, one core
 (milliseconds): means over inputs 0 to 99 (n=100), and ML-DSA signing as the expected
@@ -605,7 +666,7 @@ core**
 | FN-DSA-1024 sign | 1.02 | 0.999 | 0.998 | 1.00 | 0.990 |
 | FN-DSA-1024 verify | 1.20 | 1.01 | 1.00 | 1.07 | 1.02 |
 
-### 4.4 Peak stack and heap
+### 3.4 Peak stack and heap
 
 Peak stack and heap per operation at level 3, one core unless stated (bytes) [39] [40].
 The Pi boards' memory builds ran on one core only, so their tables have no two-core rows.
@@ -819,7 +880,7 @@ stack and heap, bytes, any level or core count**
 | FN-DSA-1024 sign | 62,972 (L1, 1c) | 5,600 (L1, 1c) | 63,616 (L1, 1c) | 5,600 (L1, 1c) | 62,832 (L1, 1c) | 5,480 (L1, 1c) |
 | FN-DSA-1024 verify | 5,240 (L1, 1c) | 3,164 (L1, 1c) | 5,776 (L1, 1c) | 3,164 (L1, 1c) | 5,312 (L1, 1c) | 3,096 (L1, 1c) |
 
-### 4.5 Two cores against one
+### 3.5 Two cores against one
 
 One-core time divided by two-core time on the boards with a second core (the Pi Zero 2 W
 and the microcontrollers), from Tables 3, 5, 6, 7, and 9. XMSS 2^10 has no two-core path:
@@ -867,7 +928,7 @@ over two-core time, by level**
 | SHRINCS-B, stateless (expected) | 1.37 | 1.11 | 1.10 | 1.24 | 1.09 | 1.10 | n/a | 0.850 | 1.07 |
 | SHRINCS-L, stateless (expected) | 1.17 | 1.11 | 1.08 | 1.12 | 1.05 | 1.08 | n/a | 1.13 | 1.10 |
 
-### 4.6 Reproducibility, cost of safeguards, and Jade firmware calibration
+### 3.6 Reproducibility, cost of safeguards, and Jade firmware calibration
 
 Tables 20a to 20c compare the second round's means with the first round's for the same
 operations (the rounds: [How the runs were done](#how-the-runs-were-done) on the methods
@@ -1034,9 +1095,9 @@ figures, seconds**
 | SHRINCS-B keygen | 15.33 | 10 | 18.87 | 0.812 |
 | XMSS 2^10 keygen | 47.56 | 10 | 57.78 | 0.823 |
 
-### 4.7 Elliptic curves: P-521 and secp256k1
+### 3.7 Elliptic curves: P-521 and secp256k1
 
-P-521 is the elliptic curve in the proposal described in section 2; secp256k1 is the one
+P-521 is the elliptic curve in the proposal described in section 1; secp256k1 is the one
 Bitcoin uses today. Both are timed on one core, as means of n=100 runs over inputs 0 to
 99, in milliseconds. Level 3 is the fastest of all the builds tried for each operation
 [48].
@@ -1052,9 +1113,9 @@ Bitcoin uses today. Both are timed on one core, as means of n=100 runs over inpu
 | ECDSA verification | 0.703 | 1.902 | 4.360 | 12.46 | 6.942 |
 | Schnorr verification (BIP340) | 0.709 | 1.92 | 4.412 | 12.55 | 7.00 |
 | **P-521 (fastest library)** |  |  |  |  |  |
-| Key generation | 5.106 (wolfSSL) | 11.77 (wolfSSL) | 38.97 (wolfSSL) | 80.05 (wolfSSL) | 110.1 (mbedTLS) |
-| ECDSA signing | 7.786 (wolfSSL) | 16.18 (wolfSSL) | 58.74 (wolfSSL) | 106.9 (mbedTLS) | 143.8 (mbedTLS) |
-| ECDSA verification | 16.79 (wolfSSL) | 25.32 (wolfSSL) | 131.7 (wolfSSL) | 228.7 (wolfSSL) | 123.4 (wolfSSL) |
+| Key generation | 5.106 (wolfSSL) | 11.77 (wolfSSL) | 38.97 (wolfSSL) | 80.05 (wolfSSL) | 45.30 (wolfSSL) |
+| ECDSA signing | 7.786 (wolfSSL) | 16.18 (wolfSSL) | 58.74 (wolfSSL) | 106.9 (mbedTLS) | 61.98 (wolfSSL) |
+| ECDSA verification | 16.79 (wolfSSL) | 25.32 (wolfSSL) | 131.7 (wolfSSL) | 228.7 (wolfSSL) | 123.3 (wolfSSL) |
 
 On the Pi Zero, no tuned build of libsecp256k1 was faster than the level-1 build, so its
 secp256k1 figures are the level-1 ones. Where a board's fastest P-521 operations come from
@@ -1087,11 +1148,11 @@ two libraries, matching every figure means shipping both.
 | **RP2350** |  |  |  |
 | Level 1: mbedTLS, portable C | 464.8 | 508.0 | 1,005 |
 | Level 2: no public-key accelerator | n/a | n/a | n/a |
-| Level 3: fastest library | 110.1 (mbedTLS) | 143.8 (mbedTLS) | 123.4 (wolfSSL) |
-| Level 1 ÷ level 3 | 4.22 | 3.53 | 8.14 |
+| Level 3: wolfSSL | 45.30 | 61.98 | 123.3 |
+| Level 1 ÷ level 3 | 10.3 | 8.20 | 8.15 |
 
 - **wolfSSL, which has code written for P-521,** is the fastest at verification on every
-  board and at signing on all but the ESP32-S3 and the RP2350, where mbedTLS is.
+  board and at signing on all but the ESP32-S3, where mbedTLS is.
 - **Precomputed tables speed up mbedTLS's signing:** on the ESP32 boards, turning them on
   (ESP-IDF leaves them off by default) makes P-521 signing about 2.6 times as fast.
 - **The ESP32 big-number (MPI) accelerator does not help:** it makes P-521 slower than
@@ -1101,7 +1162,8 @@ two libraries, matching every figure means shipping both.
   flash (on the ESP32 boards, its signing tables too), wolfSSL's P-521 signing on the
   ESP32-S3 drops from 281 to 116 ms, and its verification on the RP2350 from 433 to 127
   ms. The same change moved mbedTLS by under 1% on the ESP32-S3, and no elliptic-curve
-  operation by more than about 2% on the ESP32-P4.
+  operation by more than about 2% on the ESP32-P4. On the RP2350, with wolfSSL's table of
+  precomputed points in SRAM as well, its P-521 signing drops from 164 to 62.0 ms.
 
 The RP2350 has the slowest clock of the three microcontrollers, yet it verifies P-521
 signatures the fastest: 123 ms, against 132 ms on the ESP32-P4 and 229 ms on the ESP32-S3.
@@ -1112,12 +1174,13 @@ signatures the fastest: 123 ms, against 132 ms on the ESP32-P4 and 229 ms on the
   C code was not timed on the RP2350, so the assembly's share of the lead is not known.
 - **The ESP32-S3 is not unusually slow.** It takes 1.7 times as long as the ESP32-P4,
   which runs the same C code at 1.7 times the clock speed.
-- **The lead does not carry over to signing.** When wolfSSL signs or makes a key, every
-  lookup reads the whole table of precomputed points, so that timing does not reveal the
-  key. Verification has no secret to protect and reads only the entry it needs. The ESP32
-  boards' fastest wolfSSL builds keep that table in internal RAM. On the RP2350 it stayed
-  in flash, and its 34 KB do not fit in the 16 KB flash cache. A build with the table in
-  RAM was not timed; it would probably sign faster.
+- **In signing, the ESP32-P4 leads.** When wolfSSL signs or makes a key, every lookup
+  reads the whole table of precomputed points, 256 entries, so that timing does not reveal
+  the key. Verification has no secret to protect and reads only the entry it needs. The
+  table's 34 KB do not fit in the RP2350's 16 KB flash cache, so its level-3 build keeps
+  the table in SRAM, as the ESP32 boards' fastest wolfSSL builds keep it in internal RAM.
+  The RP2350 then signs in 62.0 ms, against 58.7 ms on the ESP32-P4 and 107 ms on the
+  ESP32-S3.
 
 **Table 25. P-521 against secp256k1, ECDSA signing: mean ms, one core**
 
@@ -1127,7 +1190,7 @@ signatures the fastest: 123 ms, against 132 ms on the ESP32-P4 and 229 ms on the
 | Pi Zero | 27.38 | 74.5 | 2.72 | 1.137 | 16.18 | 14.2 |
 | ESP32-P4 | 64.77 | 169.7 | 2.62 | 2.270 | 58.74 | 25.9 |
 | ESP32-S3 | 114.1 | 276.7 | 2.42 | 6.149 | 106.9 | 17.4 |
-| RP2350 | 207.0 | 508.0 | 2.45 | 4.733 | 143.8 | 30.4 |
+| RP2350 | 207.0 | 508.0 | 2.45 | 4.733 | 61.98 | 13.1 |
 
 In the same library, P-521 signing takes 2.4 to 3.0 times as long as secp256k1. The gap
 between each curve's fastest code is wider because libsecp256k1 is tuned for its one
@@ -1140,8 +1203,8 @@ peak stack and heap, bytes, for the level-3 figures of Table 23**
 |---|---|---|---|---|---|---|
 | secp256k1 key generation | 2,384 | 376 | 3,096 | 372 | 2,616 | 272 |
 | secp256k1 ECDSA signing | 5,136 | 276 | 5,864 | 272 | 5,464 | 264 |
-| P-521 key generation | 5,800 | 412 | 6,072 | 408 | 1,996 | 1,664 |
-| P-521 ECDSA signing | 24,984 | 420 | 3,096 | 11,632 | 2,420 | 7,184 |
+| P-521 key generation | 5,800 | 412 | 6,072 | 408 | 4,760 | 392 |
+| P-521 ECDSA signing | 24,984 | 420 | 3,096 | 11,632 | 13,432 | 400 |
 | P-521 ECDSA verification | 24,984 | 420 | 25,552 | 416 | 13,432 | 400 |
 
 Every signing and verification run does both steps, only one of them timed, so each figure
@@ -1154,16 +1217,16 @@ covers both.
 | SHRINCS, stateful signing, tree in memory | 1.82 ms | 1.23 ms | 39 KB |
 | SHRINCS, stateful signing, tree rebuilt | 590 ms | 441 ms | 39 KB |
 | SHRINCS, stateless signing | 10.3 s | 7.71 s | 39 KB |
-| P-521 signing | 181 ms (mbedTLS) | 144 ms (mbedTLS) | 47 KB |
-| P-521 verification | 433 ms (wolfSSL) | 123 ms (wolfSSL) | 82 KB |
+| P-521 signing | 181 ms (mbedTLS) | 62.0 ms (wolfSSL) | 116 KB |
+| P-521 verification | 433 ms (wolfSSL) | 123 ms (wolfSSL) | 116 KB |
 | secp256k1 signing (BIP340) | 9.34 ms (libsecp256k1) | 4.18 ms (libsecp256k1) | 92 KB |
 
 The RP2350's fastest figures need RAM that an application may not have to spare: SHRINCS
-and the three libraries together take 259 KB of its 520 KB. The benchmark firmware has the
-chip to itself, and no application was run beside it.
+and libsecp256k1 and wolfSSL together take 246 KB of its 520 KB. The benchmark firmware
+has the chip to itself, and no application was run beside it.
 
-- **The extra RAM holds code** and, for libsecp256k1, a 22 KB table. It comes on top of
-  the stack and heap in Tables 26a and 30.
+- **The extra RAM holds code** and two tables: libsecp256k1's 22 KB and wolfSSL's 34 KB.
+  It comes on top of the stack and heap in Tables 26a and 30.
 - **An application could need less.** Each library is counted whole, and the SHRINCS
   figure, the same for all three rows, covers the benchmark's other hash-based schemes
   too.
@@ -1173,11 +1236,12 @@ chip to itself, and no application was run beside it.
   depends on where the code lands: three builds with the same mbedTLS code signed with
   P-521 in 181 to 213 ms.
 
-### 4.8 Stateful SHRINCS: the current draft
+### 3.8 Stateful SHRINCS: the current draft
 
 A SHRINCS key's stateful part is a tree of one-time keys, and every stateful signature
-uses one of them up. The [draft](https://github.com/SHRINCS/shrincs-bip) defines two
-shapes:
+uses one of them up. The [draft](https://github.com/SHRINCS/shrincs-bip), also submitted
+to the BIPs repository as [pull request #2407](https://github.com/bitcoin/bips/pull/2407),
+defines two shapes:
 
 - **UXMSS (unbalanced):** the first signatures are the smallest, and they grow with use.
   The draft recommends depth 255 unless computing power is very limited.
@@ -1292,23 +1356,282 @@ The heap holds the signature, in a buffer for the largest one (4,619 bytes state
 stateless), and, where the tree is kept, its 8,160 bytes. The stack and heap used to load
 the key beforehand are not counted.
 
-## 5. Footnotes
+### 3.9 Optimized code: stateless SHRINCS and P-521
 
-- [1] Relative to the Jade Plus: the SPHINCS+ 2^40 signing times of Table 10, each
-  compared with the Jade Plus's. +Nx means the device signs N times as fast as the Jade
-  Plus, −Nx that it takes N times as long, to two significant figures. Those times leave
-  out the few hash calls that a whole SHRINCS signature adds [3]. Our boards: level 3, one
-  core, the means of the per-board tables in section 4.1; chips and clocks in section 3.1.
-  Blockstream's wallets: its published averages of 100 executions, timed on the host over
-  each wallet's USB interface, which includes data transfer and any display work during
-  the operation (`results/published/blockstream_2026-08-19.csv`). The COLDCARD: Coinkite's
-  published figure, timed on the device [50]. The chips and clocks of Blockstream's
-  wallets come from vendor and certification documents, not from the post: Jade Plus,
-  ESP32-S3, 240 MHz; Trezor Safe 3/5/7, STM32F427, 180 MHz, or STM32U585 or STM32U5G9, 160
-  MHz; Ledger Nano gen5/S+, ST33K1M5 secure element, 70 or 75 MHz; BitBox02 Nova,
-  ATSAMD51J20A (Cortex-M4F), 120 MHz (Jade Plus: Jade's build configuration; Blockstream's
-  Trezor signing figures are labeled Trezor Safe 3/5/7, and it does not say which model or
-  hardware revision it timed; `docs/other-devices-hash-hardware.md`).
+Optimized code (section 2.2) changes the signing code for SHRINCS stateless signing on all
+five boards and for P-521 signing on two. Every signature equals the unmodified code's,
+byte for byte [54]. Each board keeps its level-3 safeguards. The changes were not analyzed
+for side channels [55].
+
+**Table 31. SHRINCS stateless signing on five boards: level 3 and optimized code, mean
+seconds**
+
+| Board | Level 3, one core | Optimized, one core | Optimized, all cores | Optimized, with a live progress bar |
+|---|---|---|---|---|
+| Pi Zero 2 W | 1.93 | 0.854 | 0.219 (four threads) | 0.225 |
+| Pi Zero [56] | 3.91 | 2.55 | 0.296 (with the GPU) | 0.380 |
+| ESP32-P4 [52] | 4.89 | 2.14 | 1.38 (two cores) | 1.55 |
+| ESP32-S3 | 5.79 | 2.25 | 2.09 (two cores) | n/a |
+| RP2350 | 7.71 | 2.93 | 2.61 (two cores) | n/a |
+
+- **One core and all cores:** no display, as at level 3. Means of 100 signatures over
+  inputs 0 to 99 on the Pi boards, and of 10 over inputs 0 to 9 on the ESP32-S3 and the
+  RP2350. The ESP32-P4's figures come from a prototype application, with a still screen
+  [52].
+- **With a live progress bar:** the setup SeedSigner would ship. The bar is redrawn about
+  10 times a second while the board signs on all of its cores, the Pi Zero with its GPU
+  [58].
+- **Key generation** runs through the same hashing code on the ESP32-P4, ESP32-S3, and
+  RP2350: 0.395, 0.432, and 0.589 s on one core, against 0.794, 0.938, and 1.24 s at level
+  3. On the Pi boards, key generation is level 3's.
+
+**Where the signing time goes.** A stateless signature takes about 1.71 million SHA-256
+compressions [57], and on every board nearly all of the signing time is spent in them:
+
+- **The hypertree:** five layers, each a tree of 512 leaves, and each leaf a WOTS+ public
+  key of 35 chains of 15 hash steps. That is 1.34 million chain steps, plus 90,000 hashes
+  for the chains' secret values and 26,000 compressions to shorten the public keys.
+- **FORS:** 10 trees of 8,192 leaves, about 246,000 hashes.
+- **Tree nodes and the rest:** a few thousand.
+
+Each hash is one compression, because its first block, the key's public seed padded to 64
+bytes, is the same for every hash of a key and is computed once. The RP2350's accelerator
+cannot resume from a saved state, so there every hash computes both blocks. Optimized code
+makes signing faster in three ways: fewer hashes, cheaper hashes, and more hashes at the
+same time. Table 32 gives the result per hash on one core.
+
+**Table 32. Signing time per hash on five boards: one core, processor cycles**
+
+| Board | Clock | Level 3 | Optimized code |
+|---|---|---|---|
+| Pi Zero 2 W | 1 GHz | 1,130 | 603 |
+| Pi Zero | 1 GHz | 2,290 | 1,800 |
+| ESP32-P4 | 400 MHz | 1,140 | 604 |
+| ESP32-S3 | 240 MHz | 814 | 381 |
+| RP2350 | 150 MHz | 677 | 311 |
+
+Signing time times clock, divided by the compressions per signature: about 1.71 million at
+level 3 and 1.42 million with optimized code, which keeps the top tree's leaves [57]. The
+figures include everything else signing does, so they are slightly above the cost of a
+hash alone.
+
+**Fewer hashes: the top tree's leaves.** The top layer's tree is the same for every
+signature of a key, and key generation computes all 512 of its leaves anyway, to find the
+public root. Keeping them removes 292,000 hashes, 17% of the work, and saves 15 to 17% of
+the signing time on every board. The leaves take 8,192 bytes per key and are public
+values. The Jade fork's slhdsa-c accepts them as an argument when signing; Jade's own code
+saves them at key generation and does not pass them when signing. Keeping the second
+layer's leaves as well would remove about another fifth, but it needs 4 MB per key and 512
+tree builds (about 90 s on the Pi Zero 2 W), so it was not built.
+
+**Cheaper hashes on SHA-256 hardware.** At level 3, the ESP32 boards and the RP2350
+already reach their SHA-256 hardware's registers directly. But each hash still goes
+through a general compression function, which copies the state and block, writes every
+word, and waits while the hardware works. Optimized code drives the hardware from the
+signing loops themselves.
+
+- **ESP32-S3.** For a WOTS+ chain step, the code writes the 8 state words and the 5 block
+  words that change from step to step (the chain's value and the step's address), starts
+  the unit, and reads the 4 result words with one 128-bit load. The unit takes in its
+  block when it starts, so the code writes one chain's next block while the unit hashes
+  the other chain's: two chains run in turn. FORS leaves go through the same pipeline
+  eight at a time, and the long compression of each WOTS+ public key writes each block
+  while the previous one hashes. A chain step costs about 348 cycles, against about 770
+  per hash at level 3.
+- **ESP32-P4.** The SHA unit is driven the same way, two chains in turn, under one more
+  constraint. A store to the unit's registers is posted, so the processor continues, but
+  any load, even from RAM, waits until every earlier store to the unit has finished. Code
+  that loads each word just before storing it therefore leaves the bus idle between
+  stores. Loading every word first and then storing them takes 7% off signing. A chain
+  step costs 531 cycles.
+- **RP2350.** Every hash starts from the accelerator's initial value: first the block that
+  holds the public seed, then the block with the address and data. The code writes both
+  blocks straight to the accelerator, with its byte swapping off, keeps a chain's value in
+  registers from step to step, and starts the first block before preparing the second, so
+  that the preparation overlaps the accelerator's work. The accelerator's floor is about
+  290 cycles per hash: 71 to start and write the first block, 63 waiting, 93 for the
+  second block, 63 waiting, and 26 to read the result.
+
+**Cheaper hashes in software (Pi Zero 2 W and Pi Zero).** Neither chip has SHA-256
+instructions. Both boards run a signer of our own in place of slhdsa-c's signing function,
+for SHA-256 parameter sets with 16-byte hashes; verification stays slhdsa-c's. The signer
+starts every hash from the public seed's precomputed state and builds each tree whole. The
+WOTS+ chain step is about 70% of the work, and it is specialized: within a chain the first
+five message words do not change, so the first five rounds and the fixed parts of the
+message schedule are computed once per chain, and each step runs rounds 5 to 63 only.
+
+- **Pi Zero.** The step is generated ARMv6 assembly of 1,660 instructions, against about
+  1,920 for OpenSSL's general compression. Round 5 is reduced to two additions, and part
+  of rounds 6 to 8 is folded into the round constants. The ARM1176 runs the step at about
+  one instruction per cycle, so only fewer instructions can make it faster. FORS leaves
+  run through the same step.
+- **Pi Zero 2 W.** The Cortex-A53 has NEON, 128-bit vector instructions. It issues one
+  128-bit NEON instruction per cycle and can pair it with an integer instruction, so a
+  step that runs four chains in the NEON lanes alone leaves the integer side nearly idle.
+  The optimized step runs five chains, four in NEON lanes and one in integer registers,
+  merged into one scheduled instruction stream: 555 cycles per chain step, against 677 for
+  four NEON lanes alone and 883 for the integer step alone. The other single-block hashes
+  (secret values, tree nodes, and public-key compression) use the same merge. NEON has no
+  rotate instruction, so each rotation takes two instructions where integer code folds it
+  into a shifted operand; four NEON lanes do the work of about 1.3 integer chains. A
+  version written with compiler intrinsics was slower than the integer step, because the
+  compiler spilled about 550 loads and stores per step.
+
+**More hashes at the same time.**
+
+- **Pi Zero 2 W:** four threads share the tree work. CPU time stays within 1.5% of one
+  thread's, and signing is 3.9 times as fast as on one thread.
+- **Pi Zero:** its one ARM core hands the WOTS+ chains of every hypertree leaf below the
+  top tree, and all FORS leaves, to the VideoCore IV GPU, whose 12 processors run at 300
+  MHz. The ARM builds the trees, compresses the WOTS+ public keys, and does the rest.
+  Signing is 8.6 times as fast as on the ARM alone [56].
+- **ESP32-P4:** the second core has no SHA unit of its own, but it has a 128-bit vector
+  unit (the PIE). Four SHA-256 compressions at once in its 32-bit lanes take 1,280 cycles
+  each, against 4,150 for portable C. The second core takes FORS first and then groups of
+  four hypertree leaves, while the first core drives the SHA unit, and it computes about
+  30% of the hashes. Two cores sign in 36% less time than one. On one core the vector unit
+  is not used, because it is slower than the SHA unit for every kind of hash.
+- **RP2350:** the second core computes hypertree leaves in software with OpenSSL's SHA-256
+  assembly, at about 2,000 cycles per compression against about 300 per hash on the
+  accelerator. It takes about 312 of the 2,044 leaves, and signing takes 11% less time.
+- **ESP32-S3:** the second core computes 3 of the 35 chains of each WOTS+ public key, and
+  part of each FORS tree, in plain C, about ten times as slowly as the SHA unit. Signing
+  takes 7% less time.
+
+**The progress bar.** SeedSigner shows a progress bar while it signs, redrawn about 10
+times a second [58]. Drawing it takes processor time from signing:
+
+- **Pi Zero 2 W:** each frame drawn during a signature adds about 2.3 ms on four threads:
+  0.219 s without a display and 0.225 s with the bar. On three threads the bar costs
+  almost nothing, but three threads take longer than four.
+- **Pi Zero:** the one ARM core draws the bar too. In the prototype application, signing
+  with the GPU takes 0.334 s on a still screen and 0.380 s with the bar.
+- **ESP32-P4:** 1.38 s on a still screen and 1.55 s with the bar, on two cores.
+
+**Costs and limits.**
+
+- **Memory:** the kept leaves add 8,192 bytes of heap per key. Peak heap while signing on
+  one core is 14,104 bytes on the ESP32-S3 (5,908 at level 3) and 13,984 bytes on the
+  RP2350 (5,784). The RP2350's two-core build takes about 22.5 KB more static RAM.
+- **ESP32-P4 vector unit:** it cannot reach the SHA unit's registers, and ESP-IDF v5.5.5
+  does not save two of its registers correctly when another task on the same core takes it
+  over. Each four-lane compression therefore runs with interrupts masked, for about 13 µs,
+  and clears the vector registers afterwards, which costs about 0.5%.
+- **Pi Zero GPU:** it needs a kernel driver that SeedSigner OS's Pi Zero kernel leaves
+  out, and secret values pass through GPU memory [55] [56].
+- **Clock:** the RP2350 runs at 150 MHz, the SDK's default. A higher clock would be an
+  overclock.
+
+**P-521.** The ESP32-S3 (ECDSA, benchmark harness) and the ESP32-P4 prototype (Schnorr
+signatures over P-521 [53]) have optimized P-521 code. On the other boards, level 3 signs
+in 62.0 ms or less.
+
+**Table 33. P-521 with optimized code on the ESP32-S3 (240 MHz) and in the ESP32-P4
+prototype (400 MHz), ms**
+
+| Operation | Level 3, one core | Optimized, one core | Optimized, two cores |
+|---|---|---|---|
+| **ESP32-S3, ECDSA, benchmark harness (means of 100 runs)** |  |  |  |
+| Signing | 107 | 46.1 | 32.5 |
+| Verification | 229 | 180 | 180 |
+| **ESP32-P4 prototype, Schnorr signatures over P-521 [53] (medians of 5 runs per boot, over 4 boots)** |  |  |  |
+| Signing, including a verification | n/a | 93.5 | 53.2 to 53.3 |
+| Verification | n/a | 63.2 | 45.1 |
+| Public key from the secret key | n/a | 27.2 to 27.3 | 27.2 to 27.3 |
+
+Level 3 is the fastest library's figure: mbedTLS for signing and wolfSSL for verification.
+
+- **ESP32-S3.** At level 3, mbedTLS spends about 40% of a P-521 signature in two modular
+  inversions, each a constant-time binary GCD of 5.29 million cycles (22 ms). Optimized
+  code replaces mbedTLS functions at link time:
+  - **Inversion:** libsecp256k1's constant-time safegcd, extended to 18 limbs of 30 bits,
+    takes 189,000 cycles, 28 times as fast. A convergence check falls back to mbedTLS's
+    function.
+  - **Multiplication on the RSA unit:** driven directly, with the unit left on between
+    products. ESP-IDF's driver locks, enables, and resets the unit for every product,
+    which is why the MPI accelerator does not help at level 2. A 17-limb product takes
+    3,375 cycles against 4,392 in software, and 3,123 when the processor computes the high
+    part while the unit multiplies the low 15 limbs.
+  - **Smaller changes:** multiplications without heap copies; a constant-time table lookup
+    with less work per limb (297 cycles against 414); and a one-pass reduction modulo p
+    (about 440 cycles against 640).
+  - **Two cores:** the nonce's multiple of the base point is split at bit 295, one half
+    per core, and the halves are added at the end. The split is uneven because only the
+    first core uses the RSA unit.
+  - **Verification** uses the same arithmetic.
+  - **Memory:** the two-core build's signing heap peak is 26,412 bytes, against 11,632 at
+    level 3.
+  - **Limits:** the replacements depend on how mbedTLS 3.6.6 calls these functions and on
+    a private field of its group structure, so another mbedTLS version needs the checks
+    rerun. Key generation was not timed.
+- **ESP32-P4 prototype.** The same kinds of replacement, without an RSA unit:
+  - **Inversion:** a constant-time safegcd with a fixed 1,530 steps (the proven bound for
+    521 bits is 1,505) takes 153,000 cycles against 5.18 million.
+  - **Multiplication:** the multiplication and squaring were restructured to fit the
+    processor's instruction cache beside the point arithmetic, cutting a point doubling
+    from 29,350 to 24,250 cycles.
+  - **Verification** handles only public data and uses variable-time arithmetic of its
+    own: a width-5 NAF for the public key's multiple and a fixed 4.3 KB table in flash for
+    the base point's.
+  - **Two cores:** the second core precomputes multiples of the public key while the first
+    computes the nonce point.
+  - **Key pair and verification:** the prototype keeps each key's public key with its
+    secret key, and it verifies every signature before returning it. That verification
+    takes about 25 ms of the 53 ms on two cores.
+
+### 3.10 The proposal's signatures: every operation
+
+Every timed operation of the signatures in the proposal of section 1, on five boards.
+
+**Table 34. The proposal's signatures on five boards: level 3, one core, except the
+optimized-code row**
+
+| Signature | Pi Zero 2 W | Pi Zero | ESP32-P4 | ESP32-S3 | RP2350 |
+|---|---|---|---|---|---|
+| **Signing** |  |  |  |  |  |
+| SHRINCS, stateful, tree in memory | 0.357 ms | 0.751 ms | 0.868 ms | 0.928 ms | 1.23 ms |
+| SHRINCS, stateful, tree rebuilt | 135 ms | 270 ms | 316 ms | 329 ms | 441 ms |
+| SHRINCS, stateless [3] | 1.93 s | 3.91 s | 4.89 s | 5.79 s | 7.71 s |
+| SHRINCS, stateless, optimized code, all cores [58] | 225 ms | 380 ms | 1.55 s | 2.09 s | 2.61 s |
+| P-521 | 7.79 ms | 16.2 ms | 58.7 ms | 107 ms | 62.0 ms |
+| SHRINCS, stateless, + P-521 (sum) | 1.94 s | 3.93 s | 4.94 s | 5.90 s | 7.77 s |
+| secp256k1, for comparison | 0.351 ms | 1.06 ms | 1.99 ms | 5.62 ms | 4.18 ms |
+| **Verification** |  |  |  |  |  |
+| SHRINCS, stateful, largest signature | 0.531 ms | 1.08 ms | 1.37 ms | 1.56 ms | 1.85 ms |
+| SHRINCS, stateless [3] | 1.79 ms | 3.75 ms | 4.57 ms | 5.45 ms | 7.23 ms |
+| P-521 | 16.8 ms | 25.3 ms | 132 ms | 229 ms | 123 ms |
+| secp256k1, for comparison | 0.709 ms | 1.92 ms | 4.41 ms | 12.6 ms | 7.00 ms |
+| **Key generation** |  |  |  |  |  |
+| SHRINCS, stateful and stateless parts | 458 ms | 931 ms | 1.11 s | 1.27 s | 1.68 s |
+| SHRINCS, stateless part alone [3] | 323 ms | 656 ms | 794 ms | 938 ms | 1.24 s |
+| P-521 | 5.11 ms | 11.8 ms | 39.0 ms | 80.0 ms | 45.3 ms |
+| secp256k1, for comparison | 0.338 ms | 0.977 ms | 1.92 ms | 5.52 ms | 4.06 ms |
+
+The stateful figures are for a key that signs up to 256 times this way; "tree in memory"
+and "tree rebuilt" are as in Table 1d. The P-521 figures time ECDSA, and the secp256k1
+figures Schnorr signatures (BIP340). The hybrid's figures add two measured times; the
+combination itself was not run.
+
+## 4. Footnotes
+
+- [1] Tables 1b and 1c: SPHINCS+ 2^40 signing times, to three significant figures. They
+  leave out the few hash calls that a whole SHRINCS signature adds [3]. Hashing hardware
+  in Table 1b: the SHA-256 units of the ESP32-P4, ESP32-S3, RP2350, and the COLDCARD's
+  STM32L4S5, the Pi Zero's GPU, and the Pi Zero 2 W's vector instructions (NEON), as its
+  chip has no SHA-256 hardware. In Table 1c, Blockstream's code hashes in portable C on
+  every wallet, the Jade Plus included (Table 11's notes). Our boards: optimized code in
+  the setup each board would ship with [58], from Table 31; chips and clocks in section
+  2.1. With Blockstream's code as published (level 3, one core), they are in section 3.1
+  and Table 10. Blockstream's wallets: its published averages of 100 executions, timed on
+  the host over each wallet's USB interface, which includes data transfer and any display
+  work during the operation (`results/published/blockstream_2026-08-19.csv`). The
+  COLDCARD: Coinkite's published figure, timed on the device [50]. The chips and clocks of
+  Blockstream's wallets come from vendor and certification documents, not from the post:
+  Jade Plus, ESP32-S3, 240 MHz; Trezor Safe 3/5/7, STM32F427, 180 MHz, or STM32U585 or
+  STM32U5G9, 160 MHz; Ledger Nano gen5/S+, ST33K1M5 secure element, 70 or 75 MHz; BitBox02
+  Nova, ATSAMD51J20A (Cortex-M4F), 120 MHz (Jade Plus: Jade's build configuration;
+  Blockstream's Trezor signing figures are labeled Trezor Safe 3/5/7, and it does not say
+  which model or hardware revision it timed; `docs/other-devices-hash-hardware.md`).
 - [2] A Trezor developer wrote in trezor/trezor-firmware issue #6835 (2026-04-29) that
   branch `cepetr/slh-dsa-hw-sha` reduced SLH-DSA-128 signing time to 20 seconds; the
   branch notes record "Signed in 19.657 s" for the vendored SPHINCS+ SHA2-128s reference
@@ -1326,13 +1649,14 @@ the key beforehand are not counted.
   path, apart from a few hash calls in message hashing: the draft signs 16 more bytes, the
   root of its stateful tree, in front of the message. Whole signatures in the draft's
   format take within 0.5% of these times, and they equal the output of the draft's own
-  code byte for byte (commits e03720b and 6717352, 2026-12-09). A SHRINCS key also has a
-  stateful tree (section 4.8), which the SPHINCS+ 2^40 key generation rows leave out.
-  SHRINCS-B and SHRINCS-L time Blockstream's code in the Jade fork: the earlier design
-  behind Blockstream's published figures, not the current draft. Its stateful path uses
-  other WOTS+C parameters (SHRINCS-B: 16 chains with w=256; SHRINCS-L: 64 chains with w=4;
-  the current draft has one parameter set, 32 chains with w=16), and its stateless path
-  uses PORS+FP instead of SLH-DSA.
+  code byte for byte (commits e03720b and 6717352, 2026-12-09, and commit 7bfbd44 of
+  bitcoin/bips pull request #2407, 2026-12-10). A SHRINCS key also has a stateful tree
+  (section 3.8), which the SPHINCS+ 2^40 key generation rows leave out. SHRINCS-B and
+  SHRINCS-L time Blockstream's code in the Jade fork: the earlier design behind
+  Blockstream's published figures, not the current draft. Its stateful path uses other
+  WOTS+C parameters (SHRINCS-B: 16 chains with w=256; SHRINCS-L: 64 chains with w=4; the
+  current draft has one parameter set, 32 chains with w=16), and its stateless path uses
+  PORS+FP instead of SLH-DSA.
 - [4] SeedSigner OS currently runs the Pi Zero 2 W at 600 MHz
   ([SeedSigner/seedsigner-os#129](https://github.com/SeedSigner/seedsigner-os/issues/129)).
 - [5] SHRINCS stateful signatures grow with the state counter: the q-th signature from a
@@ -1396,9 +1720,10 @@ the key beforehand are not counted.
   fourth), whichever is coarser. Expected values carry their standard error after ±, to
   one significant figure; it covers the fit only, not the spread of the per-message work
   around its expectation. Ratios have three significant figures; percent changes are given
-  to 0.01 or 0.1 points. Tables 1 and 2 round the detail-table figures further (half up),
-  and `scripts/report/fill.py` checks every such figure against the detail table, and C1's
-  figures from other reports against their transcriptions in `results/published/`.
+  to 0.01 or 0.1 points. Tables 1a to 1g and Table 2 round the detail tables' figures
+  further (half up). The generator computes those of the fifth to seventh rounds from the
+  same figures as the detail tables, and Tables 1b and 1c take the wallets' figures from
+  their transcriptions in `results/published/`.
 - [16] SHRINCS-L stateful signing grinds a WOTS+C counter until the digit sum reaches the
   target sum swn=140, a message-dependent number of attempts, so its figure is the
   expected time per message from a least-squares fit of time against attempts (counters
@@ -1469,29 +1794,30 @@ the key beforehand are not counted.
   transcriptions in `results/published/`; chips and clocks as in the table's Chip and
   clock column. Rows run fastest first by the geometric mean, over the schemes a row has,
   of its time divided by the Pi Zero's. Run counts: Blockstream's figures are averages of
-  100 executions; Coinkite does not state the count for these two schemes; pqm4's, of 10
-  (SLH-DSA) and 100 (ML-DSA) executions; Ledger Donjon's are labeled averages, with no run
-  count and called preliminary; the Trezor Model T gist gives one figure per cell, with no
-  run count; ours are means or expected values over 10 or 100 messages (section 4).
-  Timing: Blockstream timed each operation on the host over the wallet's USB interface,
-  which includes data transfer and any display work during the operation (Jade's SLH-DSA
-  signing draws a progress bar); ours and Coinkite's time the scheme call on the device,
-  and pqm4 counts cycles on the device. Implementations: Blockstream ran the same
-  reference C libraries on every wallet, glued to each wallet's own hash functions;
-  Coinkite ran Blockstream's scheme code over its own driver for the chip's HASH unit;
-  Ledger Donjon used a plain C Falcon and a low-RAM ML-DSA; pqm4's rows are its portable C
-  implementations; the Trezor Model T ran PQClean's reference code, with PQClean's own
-  SHA-2 and SHA-3. Hash hardware: the COLDCARD and, at level 3, our ESP32 boards and the
-  RP2350 hash with the chip's SHA-256 hardware, while Jade's SLH-DSA-SHA2-128s and
-  SPHINCS+ 2^40 code on the Jade Plus hashes in portable C; Table 22 times Jade's own
-  firmware on our ESP32-S3 board ([section
-  4.6](#46-reproducibility-cost-of-safeguards-and-jade-firmware-calibration)).
-- [28] Our boards' chips and clocks are our own records (section 3.1). The other devices'
+  100 executions; Coinkite does not state the count for these two schemes; 21Fruits' are
+  medians of 5 runs; pqm4's, of 10 (SLH-DSA) and 100 (ML-DSA) executions; Ledger Donjon's
+  are labeled averages, with no run count and called preliminary; the Trezor Model T gist
+  gives one figure per cell, with no run count; ours are means or expected values over 10
+  or 100 messages (section 3). Timing: Blockstream timed each operation on the host over
+  the wallet's USB interface, which includes data transfer and any display work during the
+  operation (Jade's SLH-DSA signing draws a progress bar); ours and Coinkite's time the
+  scheme call on the device, as 21Fruits' does, and pqm4 counts cycles on the device.
+  Implementations: Blockstream ran the same reference C libraries on every wallet, glued
+  to each wallet's own hash functions; Coinkite ran Blockstream's scheme code over its own
+  driver for the chip's HASH unit; 21Fruits ran their own implementation of the SHRINCS
+  draft; Ledger Donjon used a plain C Falcon and a low-RAM ML-DSA; pqm4's rows are its
+  portable C implementations; the Trezor Model T ran PQClean's reference code, with
+  PQClean's own SHA-2 and SHA-3. Hash hardware: the COLDCARD, 21Fruits' ESP32-P4, and, at
+  level 3, our ESP32 boards and the RP2350 hash with the chip's SHA-256 hardware, while
+  Jade's SLH-DSA-SHA2-128s and SPHINCS+ 2^40 code on the Jade Plus hashes in portable C;
+  Table 22 times Jade's own firmware on our ESP32-S3 board ([section
+  3.6](#36-reproducibility-cost-of-safeguards-and-jade-firmware-calibration)).
+- [28] Our boards' chips and clocks are our own records (section 2.1). The other devices'
   chips and clocks come from vendor and certification documents, the Jade Plus's from
   Jade's build configuration, and the COLDCARD's from its firmware source, not from the
   reports themselves (`docs/other-devices-hash-hardware.md`,
-  `docs/knowledge/jade-hbs-benchmark-notes.md`). Blockstream does not say which Trezor
-  model or hardware revision it timed.
+  `docs/knowledge/jade-hbs-benchmark-notes.md`). 21Fruits' post gives its own board's.
+  Blockstream does not say which Trezor model or hardware revision it timed.
 - [29] The gist holds the results table of trezor/trezor-firmware pull request #4901
   (closed without merging), which states: "All the benchmarks were run on a Trezor T."
   Neither names the clock; each figure is one value with the RAM used, with no run count
@@ -1593,8 +1919,9 @@ the key beforehand are not counted.
   Pi Zero, wolfSSL's 32-bit Arm assembly; ESP32-P4, wolfSSL's portable C at -O3; ESP32-S3,
   code and tables in internal RAM and a 64 KB data cache; RP2350, all of the code and
   libsecp256k1's signing table in SRAM, -O3, with assembly multiplication in mbedTLS and
-  wolfSSL's Cortex-M assembly. mbedTLS's level-3 builds also use its precomputed tables
-  for the curve's base point, which ESP-IDF leaves off by default.
+  wolfSSL's Cortex-M assembly, and wolfSSL's table of precomputed points in SRAM.
+  mbedTLS's level-3 builds also use its precomputed tables for the curve's base point,
+  which ESP-IDF leaves off by default.
 - [49] Stateful signing tries WOTS+C counters until the 32 base-16 digits of a hash sum to
   240, which takes 65.7 attempts on average (exact). For each tree and build, time = fixed
   + attempts × per-attempt is fitted over messages 0 to 99 and read at that number,
@@ -1616,16 +1943,93 @@ the key beforehand are not counted.
   s, the figure to compare with our boards' expected values. A mean over 100 messages has
   a standard error of about 10%, and that applies to Blockstream's averages in this row
   too.
+- [52] The ESP32-P4's optimized-code figures come from a prototype signing application
+  ([seedsigner-p2mr-prototype](https://github.com/kdmukAI-bot/seedsigner-p2mr-prototype)),
+  not from the benchmark harness. It runs MicroPython 1.27.0 on ESP-IDF v5.5.5, on the
+  board of section 2.1 with its display attached, and makes whole SHRINCS stateless
+  signatures in the draft's format. Its display task runs on core 0; on one core, signing
+  runs on core 1 alone. Signing: one signature per boot, over 3 boots (its
+  `scripts/time_boots.py`), timed from the call in MicroPython to its return, which
+  includes the application's verification of the signature. Key generation: one run of its
+  `scripts/time_ops.py`. The application's keys have a stateful tree of depth zero, which
+  the current draft does not allow; stateless signing does not depend on it.
+- [53] Schnorr signatures as BIP340 defines them, carried over to P-521, as the SHRINCSnet
+  test network's node defines them. No standard defines this scheme. Signing from the
+  secret key alone, without the stored public key, takes about 27.2 ms longer on one core
+  or two: the time to compute the public key. Medians of 5 runs per boot, over 4 boots, on
+  a still screen (the prototype application's `scripts/time_p521.py`).
+- [54] Every optimized-code signature from the benchmark harness equals the unmodified
+  code's for the same key and message, byte for byte, and passes slhdsa-c's verifier: 740
+  signatures, over all 100 reference messages on the Pi boards and messages 0 to 9 on the
+  ESP32-S3 and the RP2350. The ESP32-S3's P-521 outputs equal those of its level-3 mbedTLS
+  build for all 100 inputs (400 outputs). The prototype application's keys and stateless
+  signatures equal those of the reference code in bitcoin/bips pull request #2407 for four
+  keys, and on both the ESP32-P4 and the Pi Zero its keys and signatures equal its desktop
+  build's for 24 cases.
+- [55] No side-channel analysis or timing-leak test was run on the optimized code. Known
+  points:
+  - On the ESP32-S3, the two-core P-521 build splits the nonce into halves whose signs
+    depend on bits of the nonce.
+  - The RSA unit's timing was not checked for dependence on data.
+  - The inversion's fallback path, used only if the main loop does not converge, is not
+    constant time.
+  - The ESP32-P4 prototype checks each P-521 signature with variable-time arithmetic
+    before returning it.
+  - On the Pi Zero, the secret seed and WOTS+ secret keys pass through GPU memory, which
+    is zeroed after use. The GPU's registers and caches keep the last values until the
+    next GPU program.
+- [56] The Pi Zero reaches its GPU through the firmware's mailbox driver (`/dev/vcio`,
+  kernel option `CONFIG_BCM_VCIO`), which SeedSigner OS's Pi Zero kernel leaves out. Its
+  GPU figures come from a development kernel with that option and the same user space; its
+  ARM-only figures, from SeedSigner OS's kernel (the same build took 0.3% less on the
+  development kernel). The GPU work uses 3.8 MB of the firmware's 32 MB of GPU memory. The
+  figure with the progress bar comes from the prototype application of [52], on the Pi
+  Zero with its display: 0.380 s is the mean of 9 signatures, three in each of three
+  processes (its `scripts/pi_timing.py`), timed from the call into the signer to its
+  return, which includes the application's verification of the signature.
+- [57] The SHRINCS draft's own count of SHA-256 compressions per stateless signature,
+  1,707,229 on average (bitcoin/bips pull request #2407). Keeping the top tree's leaves
+  removes 512 × 570 = 291,840 of them: per leaf, 35 secret values, 525 chain steps, and 10
+  compressions of its WOTS+ public key.
+- [58] Table 1b and Table 34's optimized-code row show each board in the setup it would
+  ship with. Pi Zero 2 W, Pi Zero, and ESP32-P4: all cores (the Pi Zero with its GPU),
+  with SeedSigner's signing screen on the board's display and its progress bar redrawn
+  about 10 times a second. On the Pi Zero 2 W, the benchmark harness signed on four
+  threads while a second process drew that screen with SeedSigner's LVGL display module,
+  at 9.8 frames a second: 300 signatures, inputs 0 to 99 three times, with no throttling
+  (at most 70 °C). The Pi Zero and the ESP32-P4: the prototype application [52] [56].
+  ESP32-S3 and RP2350, which have no SeedSigner application: both cores, no display.
+- [59] 21Fruits posted this figure on Delving Bitcoin (topic 3338, post 180, 2026-12-10)
+  for their own C implementation of the SHRINCS draft
+  ([shrincs-c](https://github.com/21Fruits/shrincs-c)), which they call unreviewed
+  research code and state reproduces the draft's test vectors byte for byte. Their setup:
+  a Waveshare ESP32-P4-Pico (chip revision v3.2, 400 MHz), the draft at commit f6ec72b,
+  -O2, hashing through the SHA unit's registers directly; medians of five runs with random
+  messages. The post does not say how many cores signed. The figure is for a whole SHRINCS
+  stateless signature (5,777 bytes). With the top tree cached it took 3.66 s, and with
+  software SHA-256 16.0 s (`results/published/21fruits-delving_2026-12-10.csv`).
+- [60] Table 1a: for each signature, the geometric mean of our five boards' times (the
+  fifth root of their product), a typical board's time that no one board's figure
+  dominates. Each signature is timed in its fastest measured setup. SHRINCS stateless
+  signing: optimized code, in the setup each board would ship with [58], from Table 1b.
+  The others were not optimized: level 3, one core, stateful SHRINCS from Table 1d, P-521
+  (ECDSA) from Table 1e, and secp256k1 Schnorr signatures (BIP340) from Table 34.
+- [61] Tables 1f and 1g: for each signature, the geometric mean of our five boards' times,
+  as in Table 1a [60], at level 3 on one core, from Table 34. Stateful SHRINCS
+  verification: the key's largest signature. Stateful SHRINCS key generation makes both
+  parts of a key, the stateful tree and the stateless part; the stateless part alone is
+  what a signer that only signs statelessly needs.
 
-## 6. Not measured
+## 5. Not measured
 
 - **The current SHRINCS draft's stateful path on two cores, or with part of the tree
   kept:** our implementation runs on one core and keeps either every node or none.
 - **Storing the stateful counter:** a signer has to save it before each stateful
   signature. That cost depends on the storage, and no figure here includes it.
-- **Schnorr signatures over P-521, and the hybrid as one operation:** neither has a
-  specification yet. Most of the work of Schnorr signing would be the multiplication that
-  the P-521 key generation rows time.
+- **Schnorr signatures over P-521 in the benchmark harness, and the hybrid as one
+  operation:** no standard defines either. Section 3.9 has figures from the ESP32-P4
+  prototype for one definition, a test network's [53]. Most of the work of Schnorr signing
+  would be the multiplication that the P-521 key generation rows time.
 - **ML-DSA with OpenSSL's Keccak assembly on the Pi Zero 2 W and Pi Zero:** it would add
   integration code of our own between mldsa-native and OpenSSL (mldsa-native's custom FIPS
   202 header hook), and c-fn-dsa has no such hook.
@@ -1633,8 +2037,14 @@ the key beforehand are not counted.
   native floating point only on x86 with SSE2, 64-bit ARM with NEON, and 64-bit RISC-V
   with the D extension, so it has no native path on the Pi Zero 2 W in 32-bit mode or on
   the ARMv6 Pi Zero, and a native-precision figure would need a second implementation.
-- **The Pi Zero 2 W in 64-bit mode, or on more than two cores:** SeedSigner OS runs it in
-  32-bit mode, and Blockstream's dual-core code assumes one helper task.
+- **The Pi Zero 2 W in 64-bit mode, or Blockstream's code on more than two of its cores:**
+  SeedSigner OS runs it in 32-bit mode, and Blockstream's dual-core code assumes one
+  helper task. Optimized code runs on four threads (section 3.9).
+- **Optimized code for the stateful path, and for P-521 on the Pi boards and the RP2350:**
+  not attempted. At level 3, stateful SHRINCS signs in 0.357 to 1.23 ms with the key's
+  tree in memory, and these boards sign with P-521 in 62.0 ms or less, against seconds for
+  stateless SHRINCS.
+- **Side channels of the optimized code:** no analysis and no timing-leak test [55].
 - **Lattice code in IRAM on the ESP32 boards or in SRAM on the RP2350:** at level 3 the
   lattice code stays in flash, because IRAM placement would compete for internal RAM with
   the ML-DSA-87 task stack and the hash-based code already placed there; on the RP2350, a
@@ -1649,7 +2059,7 @@ the key beforehand are not counted.
 - **NIST's additional-signature candidates** (for example SQIsign, HAWK, and MAYO): not
   standardized, and their parameters still change between rounds.
 
-## 7. Data and reproduction
+## 6. Data and reproduction
 
 - Summary table: `results/summary.csv`, one row per measured configuration. Our run logs
   are not published: checking a figure means rerunning it on the hardware.
@@ -1658,13 +2068,16 @@ the key beforehand are not counted.
 - Board environments: `docs/environments/`, one file per board.
 - To rerun: build a board's harness (`harness/linux/` for the Pi boards,
   `harness/esp-idf/` for the ESP32 boards, `harness/pico/` for the RP2350) and run its
-  round's plans with the queue scripts in `scripts/`; the logs land under
-  `results/raw/<device>/<round>/` (the Pi boards' fetch scripts copy them back from the
-  board).
+  round's plans with the queue scripts in `scripts/`; the logs land under `results/raw/`,
+  by board and round (the Pi boards' fetch scripts copy them back from the board). From
+  the fifth round on, one script per round builds every board's builds:
+  `scripts/r5_build_all.sh`, `r6_build_all.sh`, and, for optimized code,
+  `r7_build_all.sh`.
 - To rebuild this page: `scripts/report/fill.py`, then `scripts/report/build_pages.py`.
   The figures of rounds 1 to 4 are kept as compiled; the generator that computed them from
-  their run logs is in the repository's history (commit 4ed185d). Those of the fifth and
-  sixth rounds are computed from their logs.
+  their run logs is in the repository's history (commit 4ed185d). Those of the fifth to
+  seventh rounds are computed from their logs. The prototype application's figures come
+  from its own timing scripts [52] [56].
 - Scripts:
   - `scripts/grind_fit_r2.py`: expected values
   - `scripts/check_r2.py`: correctness gate
@@ -1672,15 +2085,16 @@ the key beforehand are not counted.
   - `scripts/check_ecc.py`: correctness check for the elliptic curves
   - `scripts/check_shrincs_draft.py`: our SHRINCS code against the draft's own
   - `scripts/check_sbip.py`: the boards' SHRINCS outputs against the host's
+  - `scripts/x_*`: optimized code's run queues and output checks
   - `scripts/coldcard_kat_check.c`: Blockstream's code against the test outputs in
     Coinkite's pull request
   - `scripts/report/fill.py`: this page's generator, with `round5.py`, `round6.py`,
-    `numfmt.py`, and `draft_template.md`
+    `round7.py`, `numfmt.py`, and `draft_template.md`
   - `scripts/report/build_pages.py`: the HTML pages, from the generated Markdown
 
-## 8. Corrections
+## 7. Corrections
 
-No published figure has been corrected. Additions and changes:
+No published figure has been corrected for an error. Additions and changes:
 
 - 2026-12-09: benchmarks of the SHRINCS and P-521 proposal (section 2, Table A) and the
   elliptic-curve measurements (section 4.7, Tables 23 to 26b, and three rows in Table 2).
@@ -1694,6 +2108,28 @@ No published figure has been corrected. Additions and changes:
   only; it is still in Table 11.
 - 2026-12-10: Coinkite's figures for the COLDCARD, published on 2026-12-08, are added to
   section 1 (Table 1 and the list under it), Table 10, and Table 11.
+- 2026-12-11: results for optimized code: SHRINCS stateless signing on five boards and
+  P-521 signing on two (sections 2.2 and 3.9, Tables 31 to 33, and one row in Table 34).
+- 2026-12-11: Table 1, each device's speed relative to the Jade Plus with Blockstream's
+  code on our boards, is now two charts of signing time in seconds: Table 1b, with
+  hardware-accelerated hashing (our boards' optimized code in the setup each would ship
+  with, and the COLDCARD); Table 1c, Blockstream's wallet tests, hashing in software. Our
+  boards' figures with Blockstream's code are still in section 3.1 and Table 10.
+- 2026-12-11: on the RP2350, level 3 for P-521 includes a build with wolfSSL's table of
+  precomputed points in SRAM: signing goes from 144 to 62.0 ms and key generation from 110
+  to 45.3 ms (Table 34, Table 2, and Tables 23 to 26b).
+- 2026-12-11: section 2, the benchmarks of the SHRINCS and P-521 proposal, is now part of
+  section 1, which compares a typical signing time for each signature (Table 1a), charts
+  stateful SHRINCS signing (Table 1d) and P-521 signing (Table 1e) beside stateless
+  signing, and compares verification and key generation (Tables 1f and 1g). The table of
+  every operation, previously Table A, is now Table 34 in section 3.10, with the same
+  rows. Sections 3 to 8 are numbered 2 to 7 again, as first published; links to the old
+  addresses still work.
+- 2026-12-11: Table 11 adds 21Fruits' ESP32-P4 figure for SHRINCS stateless signing,
+  posted on Delving Bitcoin on 2026-12-10 [59].
+- 2026-12-11: the SHRINCS draft is also bitcoin/bips pull request #2407 (2026-12-10). Our
+  SHRINCS code was checked against its reference code too, with the same result (section
+  3.8, footnote [3], and methods).
 
 ## Appendix: methods
 
@@ -1805,15 +2241,43 @@ and the RP2350, and only in the one-core build on the Pi Zero 2 W.
   SHA-256 for secp256k1. Each library keeps its default protections against timing attacks
   (`harness/common/op_ecc.c`).
 - **The current SHRINCS draft** (github.com/SHRINCS/shrincs-bip, commit e03720b; outputs
-  checked again at 6717352): the stateful path is this benchmark's own C code
-  (`harness/common/shrincs_bip/shrincs_sf.c`), because the SHRINCS project's C library so
-  far covers only the one-time signatures at the tree's leaves. The stateless path is
-  slhdsa-c from the Jade fork with the draft's parameters. Run x signs with state counter
-  101x modulo the key's number of signatures, so the runs are spread over the tree; the
-  context is empty (`harness/common/op_shrincs_bip.c`).
+  checked again at 6717352 and against commit 7bfbd44 of bitcoin/bips pull request #2407,
+  whose reference code equals the draft repository's at 4a01ad5): the stateful path is
+  this benchmark's own C code (`harness/common/shrincs_bip/shrincs_sf.c`), because the
+  SHRINCS project's C library so far covers only the one-time signatures at the tree's
+  leaves. The stateless path is slhdsa-c from the Jade fork with the draft's parameters.
+  Run x signs with state counter 101x modulo the key's number of signatures, so the runs
+  are spread over the tree; the context is empty (`harness/common/op_shrincs_bip.c`).
 - **Inputs:** run x uses the 32-byte input x (big-endian) as message or key-generation
   seed, as in the first round. Lattice signing uses the key pair generated from input 0,
   with an empty context string.
+
+### Optimized code
+
+- **Where it is:** build options of the benchmark harness, all off by default, on top of
+  each board's level-3 options. Blockstream's two-core code paths stay compiled out.
+  `scripts/r7_build_all.sh` makes every board's optimized builds and lists their options.
+- **Pi boards:** a signer of our own (`harness/linux/x_slh/`) stands in for slhdsa-c's
+  signing function for SHA-256 parameter sets with n = 16; verification is slhdsa-c's.
+  Threads share the tree work, and the output does not depend on their number. The Pi
+  Zero's GPU code is in `harness/linux/x_gpu/`.
+- **ESP32-S3 and RP2350:** a hook in the harness's hash-based code routes F, H, PRF, the
+  WOTS+ chains, and the public-key compression to code that drives the SHA-256 hardware
+  directly.
+- **The top tree's leaves:** slhdsa-c's `slh_keygen_internal()` returns them and
+  `slh_sign()` accepts them. The harness computes them once per key, outside the timed
+  call, and checks them against the public root.
+- **P-521 on the ESP32-S3:** mbedTLS 3.6.6 functions replaced through the linker's
+  `--wrap` option and through the group's reduction pointer.
+- **ESP32-P4, and the Pi Zero with the progress bar:** the prototype application [52]
+  [56].
+- **Notes on each board's changes:** `docs/knowledge/pi-zero-2w-neon-sha256-lanes.md`,
+  `pi-zero-w-videocore-qpu-access.md`, `videocore-iv-qpu-sha256-runtime.md`,
+  `esp32-s3-sha-unit-pipelining.md`, `rp2350-sha256-accelerator-slh-dsa-hashes.md`, and
+  `mbedtls-p521-inversion-and-comb-split.md`.
+- **Safeguards:** each board's level-3 settings. The prototype application on the ESP32-P4
+  keeps ESP-IDF's hardware stack guard and FreeRTOS's stack canary on, as the benchmark
+  builds do, and has no compiler stack protector, which MicroPython cannot use [46].
 
 ### Timing
 
@@ -1843,8 +2307,8 @@ and the RP2350, and only in the one-core build on the Pi Zero 2 W.
 
 ### How the runs were done
 
-The measurements were made in six rounds. The tables name a round only where they compare
-rounds or come from the first.
+The measurements were made in seven rounds. The tables name a round only where they
+compare rounds or come from the first.
 
 - **First round:** the hash-based schemes on the Pi Zero, the ESP32-P4, and the ESP32-S3
   at every level, plus the builds for the cost of safeguards (Tables 21a and 21b) and
@@ -1870,6 +2334,11 @@ rounds or come from the first.
 - **Fifth round:** the elliptic curves, on all five boards, printing times to 1 µs.
 - **Sixth round:** the current SHRINCS draft on one core, printing times to 1 µs: n=100
   for signing with the tree in memory and for stateful verification, n=10 for the rest.
+- **Seventh round:** optimized code (section 3.9) on the Pi Zero 2 W, the Pi Zero, the
+  ESP32-S3, and the RP2350, printing times to 1 µs, and the RP2350's elliptic-curve build
+  with wolfSSL's table in SRAM, which counts as a fifth-round level-3 build. The
+  ESP32-P4's optimized figures, and the Pi Zero's with the progress bar, come from a
+  prototype application, not from the benchmark harness [52] [56].
 
 ### Expected values
 
@@ -1911,7 +2380,13 @@ rounds or come from the first.
   build with it byte for byte: keys for all five trees, 1,000 stateful signatures (100 for
   each tree, with the tree in memory and rebuilt), and whole stateless signatures.
   `scripts/check_sbip.py` then compares every board output with the host's: 20,562 of
-  20,562 rows pass.
+  20,562 rows pass. The same check passes against the reference code of bitcoin/bips pull
+  request #2407 (commit 7bfbd44), with the draft repository's test vectors at 4a01ad5,
+  since the pull request carries none.
+- Correctness, seventh round: every SHRINCS signature from an optimized build equals the
+  host's reference output for the same input and passes the unmodified verifier (740
+  signatures), and every P-521 output from the optimized ESP32-S3 builds equals the fifth
+  round's for the same input (400 outputs) [54].
 - Independent verification (host only, with `scripts/slh_dsa_openssl_verify.py`,
   `scripts/fips205_sha2_check.py`, `scripts/shrincs_cpp_verify.py`,
   `scripts/xmss_fixed_key_check.c`, and `scripts/check_mldsa_openssl.py`):
@@ -1974,3 +2449,6 @@ rounds or come from the first.
     `docs/knowledge/shrincs-draft-stateful-implementation-notes.md`
   - RP2350 port: `docs/knowledge/rp2350-pico-sdk-freertos-porting-traps.md` and
     `docs/knowledge/rp2350-unattended-fault-recovery.md`
+  - a toolchain trap that the ESP32-S3's optimized builds check for (with
+    `scripts/x_s3_check_entry.sh`):
+    `docs/knowledge/xtensa-symbol-before-entry-after-gcc-clone.md`

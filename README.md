@@ -1,10 +1,10 @@
 # Post-quantum signature benchmarks on SeedSigner-class hardware
 
 Timings of post-quantum signature schemes, and of the elliptic curves proposed or used
-alongside them, on five boards. The report leads with SHRINCS, from the [SHRINCS and P-521
-proposal](https://delvingbitcoin.org/t/design-for-a-bitcoin-cryptography-upgrade/3338) for
-Bitcoin: its stateless signing beside published figures for hardware wallets, then all of
-the proposal's signatures on the five boards.
+alongside them, on five boards. The report leads with the signatures of the [SHRINCS and
+P-521 proposal](https://delvingbitcoin.org/t/design-for-a-bitcoin-cryptography-upgrade/3338)
+for Bitcoin: how long each takes to sign on the five boards, then SHRINCS stateless signing
+beside published figures for hardware wallets.
 
 - Hash-based schemes: SLH-DSA-SHA2-128s, SPHINCS+ 2^40 (the parameters of the current
   SHRINCS draft's stateless path), an earlier SHRINCS design (B and L), and XMSS 2^10,
@@ -14,6 +14,9 @@ the proposal's signatures on the five boards.
 - Elliptic curves: P-521 (mbedTLS, wolfSSL, and OpenSSL) and secp256k1 (libsecp256k1 and
   mbedTLS).
 - Lattice schemes: ML-DSA (mldsa-native) and FN-DSA (c-fn-dsa).
+- Optimized code for SHRINCS stateless signing on all five boards and for P-521 signing on
+  two: the signing code changed for speed, with the same signatures byte for byte (sections
+  2.2 and 3.9 of the report).
 
 Boards:
 
@@ -54,9 +57,13 @@ results have not been independently reviewed.
 
 Devices in `summary.csv`: `pi0w` (the Pi Zero), `pi02w`, `esp32p4`, `esp32s3`, `rp2350`,
 and `jade-s3` (Blockstream's Jade firmware timed on the ESP32-S3 board); rounds `r1` to
-`r6`. Round `r5` is the elliptic curves, with one row per build tried; its `variant`
+`r7`. Round `r5` is the elliptic curves, with one row per build tried; its `variant`
 column names the build. Round `r6` is the current SHRINCS draft; its `parameter_set`
-column names the stateful tree (U for UXMSS or B for BXMSS, then the depth).
+column names the stateful tree (U for UXMSS or B for BXMSS, then the depth). Round `r7` is
+optimized code, with `level` set to `optimized`; its ESP32-P4 rows, and the Pi Zero's row
+with the progress bar, come from a prototype signing application
+([seedsigner-p2mr-prototype](https://github.com/kdmukAI-bot/seedsigner-p2mr-prototype)),
+not from this harness.
 
 ## Reproduction
 
@@ -86,17 +93,25 @@ Build the benchmark:
 - Elliptic curves, every board: `scripts/r5_build_all.sh`, which lists each build's
   options.
 - The current SHRINCS draft, every board: `scripts/r6_build_all.sh`.
+- Optimized code, every board that runs it in this harness: `scripts/r7_build_all.sh`,
+  which lists each build's options. The options, all off by default: `XSLH`, `XCHAIN`,
+  `XBLOCK`, `XGPU`, and `TOP_LEAVES` in `harness/linux/Makefile` (Pi boards);
+  `PQB_SLH_COMPRESS=hwchain`, `PQB_HWCHAIN`, `PQB_HWC_*`, `PQB_TOP_LEAVES`, and
+  `PQB_P521_*` in `harness/esp-idf/main/CMakeLists.txt` (ESP32-S3); and
+  `PQB_SLH_COMPRESS=xrp`, `PQB_XRP_DC`, and `PQB_TOP_LEAVES` in
+  `harness/pico/CMakeLists.txt` (RP2350). The `scripts/x_*` scripts run them and check
+  their outputs.
 
 The run plans, queues, and capture scripts for each round are in `scripts/`; they write
-their logs under `results/raw/<device>/<round>/` (ignored by git), with devices `pi0w`,
+their logs under `results/raw/` (ignored by git), by board and round, with devices `pi0w`,
 `pi02w`, `esp32p4`, `esp32s3`, `rp2350`, and `host` (the x86-64 reference outputs the
 correctness check compares against). The methods page describes timing, inputs, levels,
 and the correctness checks.
 
-The generator keeps the figures of rounds 1 to 4 as compiled and computes rounds 5 and 6
-from their logs, after checking every output against the host's (`scripts/check_ecc.py`
-and `scripts/check_sbip.py`). The version that computed rounds 1 to 4 from their logs is
-in the history, at commit 4ed185d.
+The generator keeps the figures of rounds 1 to 4 as compiled and computes rounds 5 to 7
+from their logs, after checking every output against the host's (`scripts/check_ecc.py`,
+`scripts/check_sbip.py`, and, for round 7, `scripts/report/round7.py` itself). The version
+that computed rounds 1 to 4 from their logs is in the history, at commit 4ed185d.
 
 ```
 .venv/bin/python -I scripts/report/fill.py

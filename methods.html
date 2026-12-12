@@ -12,10 +12,12 @@
 <meta property="og:image" content="https://kdmukai-bot.github.io/post-quantum-signature-benchmarks/assets/social-card.jpg">
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
-<meta property="og:image:alt" content="Bar chart: sHRINCS stateless signing speed relative to the Jade Plus (approximate). Pi Zero 2 W +22x; Pi Zero +11x; COLDCARD Mk4/Mk5/Q +9.5x; ESP32-P4 +8.9x; ESP32-S3 +7.5x; RP2350 +5.6x; Jade Plus 1.0x; Trezor Safe 3/5/7 −1.2x; BitBox02 Nova −1.8x; Ledger Nano gen5/S+ −2.2x.">
+<meta property="og:image:alt" content="Bar chart: sHRINCS stateless signing time with hardware-accelerated hashing, seconds
+(shorter is faster). Pi Zero 2 W 0.225 s; Pi Zero 0.380 s; ESP32-P4 1.55 s; ESP32-S3 2.09 s; RP2350 2.61 s; COLDCARD Mk4/Mk5/Q 4.55 s.">
 <meta name="twitter:card" content="summary_large_image">
 <meta name="twitter:image" content="https://kdmukai-bot.github.io/post-quantum-signature-benchmarks/assets/social-card.jpg">
-<meta name="twitter:image:alt" content="Bar chart: sHRINCS stateless signing speed relative to the Jade Plus (approximate). Pi Zero 2 W +22x; Pi Zero +11x; COLDCARD Mk4/Mk5/Q +9.5x; ESP32-P4 +8.9x; ESP32-S3 +7.5x; RP2350 +5.6x; Jade Plus 1.0x; Trezor Safe 3/5/7 −1.2x; BitBox02 Nova −1.8x; Ledger Nano gen5/S+ −2.2x.">
+<meta name="twitter:image:alt" content="Bar chart: sHRINCS stateless signing time with hardware-accelerated hashing, seconds
+(shorter is faster). Pi Zero 2 W 0.225 s; Pi Zero 0.380 s; ESP32-P4 1.55 s; ESP32-S3 2.09 s; RP2350 2.61 s; COLDCARD Mk4/Mk5/Q 4.55 s.">
 <link rel="stylesheet" href="assets/fonts.css">
 <link rel="stylesheet" href="assets/series.css">
 <style>
@@ -35,15 +37,14 @@
 .tablewrap.summary td.child{ padding-left:2rem; }
 .tablewrap.summary td.num{ font-family:var(--sans); font-size:1.4rem; font-weight:700;
   color:var(--ink); font-variant-numeric:tabular-nums; }
-:root{ --gain:#00875a; --loss:#d64545; }
-@media (prefers-color-scheme:dark){ :root:not([data-theme="light"]){ --gain:#1fa37f;
-  --loss:#e35d5d; } }
-:root[data-theme="dark"]{ --gain:#1fa37f; --loss:#e35d5d; }
 .cbars{ margin:1.6rem 0; }
 .cbar-title{ font-family:var(--sans); font-size:1.12rem; font-weight:700; line-height:1.35;
   color:var(--ink); padding:.7rem .75rem .65rem; background:var(--raised);
   border-top:3px solid var(--accent); }
 .cbar-grid{ display:grid; grid-template-columns:max-content 1fr; }
+/* Tables 1b and 1c share one label width, so their zero lines align. */
+@media (min-width:561px){
+  .cbars .cbar-grid{ grid-template-columns:minmax(16rem, max-content) 1fr; } }
 .cbar-row{ display:contents; }
 .cbar-name, .cbar-plot{ border-bottom:1px solid var(--rule); }
 .cbar-name{ padding:.55rem .75rem; font-size:1.04rem; line-height:1.3; white-space:nowrap;
@@ -60,75 +61,30 @@
   .cbar-plot{ min-height:2.3rem; }
 }
 .cbar{ position:absolute; top:50%; height:20px; margin-top:-10px; }
-.cbar.up{ background:var(--gain); border-radius:0 4px 4px 0; }
-.cbar.down{ background:var(--loss); border-radius:4px 0 0 4px; }
-.cbar-break{ position:absolute; top:-4px; bottom:-4px; width:6px; margin-left:-3px;
-  background:var(--ground); transform:skewX(-24deg); }
-.cbar-val, .cbar-dir{ position:absolute; top:50%; transform:translateY(-50%);
+.cbar.ours, .cbar.other{ border-radius:0 4px 4px 0; min-width:2px; }
+.cbar.ours{ background:var(--b1); }
+.cbar.other{ background:var(--faint); }
+.cbar-key{ display:flex; flex-wrap:wrap; gap:.2rem 1.4rem; font-size:.88rem;
+  color:var(--ink); margin:.1rem 0 .7rem; }
+.cbar-key span{ white-space:nowrap; }
+.cbar-key i{ display:inline-block; width:.75rem; height:.75rem; border-radius:2px;
+  margin-right:.4rem; vertical-align:-.06rem; }
+.cbar-key i.ours{ background:var(--b1); }
+.cbar-key i.other{ background:var(--faint); }
+.cbar-val{ position:absolute; top:50%; transform:translateY(-50%);
   white-space:nowrap; }
 .cbar-val{ font-weight:700; font-size:1.12rem; color:var(--ink);
   font-variant-numeric:tabular-nums; }
 .cbar-val.muted{ font-weight:400; color:var(--muted); font-size:1rem; }
-.cbar-dir{ font-size:.82rem; color:var(--muted); }
-.cbar-note{ font-size:.82rem; color:var(--muted); margin:.6rem 0 .3rem; }
+.cbar-ghead{ grid-column:1 / -1; padding:.9rem .75rem .35rem; font-size:.94rem;
+  font-weight:650; color:var(--ink); border-bottom:1px solid var(--rule); }
+.cbar-gnote{ margin-left:.5rem; font-size:.84rem; font-weight:400; color:var(--muted); }
 .cbar-table summary{ cursor:pointer; font-size:.86rem; color:var(--muted); }
-/* Table A's column charts. Board colors: checked for color-blind separation between
-   neighbors on both grounds; position, labels, and the table carry identity too. */
-:root{ --b1:#257de0; --b2:#f47230; --b3:#00b894; --b4:#f2a600; --b5:#ee7fac; }
-@media (prefers-color-scheme:dark){ :root:not([data-theme="light"]){ --b1:#338ced;
-  --b2:#e76624; --b3:#00a888; --b4:#d28e05; --b5:#e24d8b; } }
-:root[data-theme="dark"]{ --b1:#338ced; --b2:#e76624; --b3:#00a888; --b4:#d28e05;
-  --b5:#e24d8b; }
+/* Our boards' color in the bar charts, light and dark. */
+:root{ --b1:#257de0; }
+@media (prefers-color-scheme:dark){ :root:not([data-theme="light"]){ --b1:#338ced; } }
+:root[data-theme="dark"]{ --b1:#338ced; }
 .whole{ white-space:nowrap; }
-.gcols{ margin:1.6rem 0; }
-.gcol-how{ font-size:.92rem; color:var(--muted); margin:.8rem 0 0; }
-.gcol-head{ display:flex; flex-wrap:wrap; align-items:baseline; gap:.3rem 1.6rem;
-  margin:1.7rem 0 1.5rem; }
-.gcol-name{ font-size:1.12rem; font-weight:700; color:var(--ink); }
-.gcol-key{ display:flex; flex-wrap:wrap; gap:.2rem 1rem; font-size:.88rem;
-  color:var(--ink); }
-.gcol-key span{ white-space:nowrap; }
-.gcol-key i{ display:inline-block; width:.75rem; height:.75rem; border-radius:2px;
-  margin-right:.4rem; vertical-align:-.06rem; }
-.gcol-panels{ display:flex; gap:1.2rem; }
-.gcol-panel{ flex:var(--n) 1 3.4rem; min-width:0; }
-.gcol-unit{ font-size:.92rem; font-weight:650; color:var(--ink); margin:0 0 1.4rem; }
-.gcol-grid{ display:grid; grid-template-columns:repeat(var(--n),1fr); padding-left:3.4rem; }
-.gcol-plot{ position:relative; height:17rem; display:flex; justify-content:center; gap:2px;
-  padding:0 .3rem; }
-.gcol-line{ position:absolute; left:0; right:0; border-top:1px solid var(--rule); }
-.gcol-line.base{ border-top-color:var(--ink); }
-.gcol-line b{ display:none; position:absolute; right:calc(100% + .5rem); top:0;
-  transform:translateY(-50%); white-space:nowrap; font-weight:400; font-size:.8rem;
-  color:var(--muted); font-variant-numeric:tabular-nums; }
-.gcol-group:first-child .gcol-line b{ display:block; }
-.gcol-slot{ position:relative; flex:0 1 17px; min-width:0; }
-.gcol-bar{ position:absolute; left:0; right:0; bottom:0; min-height:2px;
-  border-radius:4px 4px 0 0; }
-.gcol-val{ position:absolute; left:50%; transform:translateX(-50%); padding-bottom:.15rem;
-  white-space:nowrap; font-size:.8rem; font-weight:650; line-height:1.1; color:var(--ink); }
-/* A group's first column: its label reaches left, clear of the next column. */
-.gcol-val.first{ left:auto; right:0; transform:none; }
-.gcol-slot::after{ content:attr(data-tip); display:none; position:absolute; z-index:2;
-  left:50%; bottom:calc(var(--h) + 1.3rem); transform:translateX(-50%); padding:.3rem .55rem;
-  white-space:nowrap; font-size:.84rem; line-height:1.3; color:var(--ground);
-  background:var(--ink); border-radius:4px; pointer-events:none; }
-.gcol-slot:hover::after{ display:block; }
-.gcol-slot:hover .gcol-bar{ filter:brightness(1.12); }
-.gcol-label{ padding:.5rem .4rem 0; font-size:.88rem; line-height:1.3; text-align:center;
-  text-wrap:balance; color:var(--ink); }
-.gcols .cbar-table{ margin-top:1.6rem; }
-@media (max-width:1080px){
-  .gcol-panels{ flex-direction:column; gap:2.2rem; }
-  .gcol-panel{ flex:none; }
-}
-@media (max-width:700px){
-  .gcol-grid{ grid-template-columns:repeat(2,1fr); row-gap:2.2rem; padding-left:3.2rem; }
-  .gcol-plot{ height:12rem; padding:0 .2rem; }
-  .gcol-group:nth-child(2n+1) .gcol-line b{ display:block; }
-  .gcol-val{ font-size:.7rem; }
-  .gcol-label{ font-size:.8rem; padding:.4rem .2rem 0; }
-}
 .tablewrap.summary td.num.up{ color:var(--pass); }
 .tablewrap.summary td.num.down{ color:var(--accent); }
 .tablewrap.summary th{ font-size:1rem; }
@@ -155,7 +111,7 @@ hr.footnotes-sep{ border:0; border-top:1px solid var(--rule); margin:3rem 0 1rem
   <p class="eyebrow">Benchmark &middot; Post-quantum signatures on signing-device hardware</p>
   <h1>Methods: Post-quantum signature benchmarks on SeedSigner-class hardware</h1>
   <dl class="meta">
-    <div><dt>Updated</dt><dd>2026-12-10</dd></div>
+    <div><dt>Updated</dt><dd>2026-12-11</dd></div>
     <div><dt>Revision</dt><dd><span data-deploy-rev>working copy</span></dd></div>
     <div><dt>Pages</dt><dd><a href="index.html">Results</a> &middot; <a href="methods.html">Methods</a></dd></div>
   </dl>
@@ -169,6 +125,7 @@ hr.footnotes-sep{ border:0; border-top:1px solid var(--rule); margin:3rem 0 1rem
     <li><a href="#safeguard-settings">Safeguard settings</a></li>
     <li><a href="#levels">Levels</a></li>
     <li><a href="#implementations-and-inputs">Implementations and inputs</a></li>
+    <li><a href="#optimized-code">Optimized code</a></li>
     <li><a href="#timing">Timing</a></li>
     <li><a href="#how-the-runs-were-done">How the runs were done</a></li>
     <li><a href="#expected-values">Expected values</a></li>
@@ -290,17 +247,45 @@ over a digest of the input, computed outside the timed call: SHA-512 for P-521 a
 SHA-256 for secp256k1. Each library keeps its default protections against timing attacks
 (<code>harness/common/op_ecc.c</code>).</li>
 <li><strong>The current SHRINCS draft</strong> (github.com/SHRINCS/shrincs-bip, commit e03720b; outputs
-checked again at 6717352): the stateful path is this benchmark's own C code
-(<code>harness/common/shrincs_bip/shrincs_sf.c</code>), because the SHRINCS project's C library so
-far covers only the one-time signatures at the tree's leaves. The stateless path is
-slhdsa-c from the Jade fork with the draft's parameters. Run x signs with state counter
-101x modulo the key's number of signatures, so the runs are spread over the tree; the
-context is empty (<code>harness/common/op_shrincs_bip.c</code>).</li>
+checked again at 6717352 and against commit 7bfbd44 of bitcoin/bips pull request #2407,
+whose reference code equals the draft repository's at 4a01ad5): the stateful path is
+this benchmark's own C code (<code>harness/common/shrincs_bip/shrincs_sf.c</code>), because the
+SHRINCS project's C library so far covers only the one-time signatures at the tree's
+leaves. The stateless path is slhdsa-c from the Jade fork with the draft's parameters.
+Run x signs with state counter 101x modulo the key's number of signatures, so the runs
+are spread over the tree; the context is empty (<code>harness/common/op_shrincs_bip.c</code>).</li>
 <li><strong>Inputs:</strong> run x uses the 32-byte input x (big-endian) as message or key-generation
 seed, as in the first round. Lattice signing uses the key pair generated from input 0,
 with an empty context string.</li>
 </ul>
-<h2 id="timing"><a class="anchor" href="#timing"><span class="num">4</span>Timing</a></h2>
+<h2 id="optimized-code"><a class="anchor" href="#optimized-code"><span class="num">4</span>Optimized code</a></h2>
+<ul>
+<li><strong>Where it is:</strong> build options of the benchmark harness, all off by default, on top of
+each board's level-3 options. Blockstream's two-core code paths stay compiled out.
+<code>scripts/r7_build_all.sh</code> makes every board's optimized builds and lists their options.</li>
+<li><strong>Pi boards:</strong> a signer of our own (<code>harness/linux/x_slh/</code>) stands in for slhdsa-c's
+signing function for SHA-256 parameter sets with n = 16; verification is slhdsa-c's.
+Threads share the tree work, and the output does not depend on their number. The Pi
+Zero's GPU code is in <code>harness/linux/x_gpu/</code>.</li>
+<li><strong>ESP32-S3 and RP2350:</strong> a hook in the harness's hash-based code routes F, H, PRF, the
+WOTS+ chains, and the public-key compression to code that drives the SHA-256 hardware
+directly.</li>
+<li><strong>The top tree's leaves:</strong> slhdsa-c's <code>slh_keygen_internal()</code> returns them and
+<code>slh_sign()</code> accepts them. The harness computes them once per key, outside the timed
+call, and checks them against the public root.</li>
+<li><strong>P-521 on the ESP32-S3:</strong> mbedTLS 3.6.6 functions replaced through the linker's
+<code>--wrap</code> option and through the group's reduction pointer.</li>
+<li><strong>ESP32-P4, and the Pi Zero with the progress bar:</strong> the prototype application <a class="fnref" href="index.html#fn-52">[52]</a>
+<a class="fnref" href="index.html#fn-56">[56]</a>.</li>
+<li><strong>Notes on each board's changes:</strong> <code>docs/knowledge/pi-zero-2w-neon-sha256-lanes.md</code>,
+<code>pi-zero-w-videocore-qpu-access.md</code>, <code>videocore-iv-qpu-sha256-runtime.md</code>,
+<code>esp32-s3-sha-unit-pipelining.md</code>, <code>rp2350-sha256-accelerator-slh-dsa-hashes.md</code>, and
+<code>mbedtls-p521-inversion-and-comb-split.md</code>.</li>
+<li><strong>Safeguards:</strong> each board's level-3 settings. The prototype application on the ESP32-P4
+keeps ESP-IDF's hardware stack guard and FreeRTOS's stack canary on, as the benchmark
+builds do, and has no compiler stack protector, which MicroPython cannot use <a class="fnref" href="index.html#fn-46">[46]</a>.</li>
+</ul>
+<h2 id="timing"><a class="anchor" href="#timing"><span class="num">5</span>Timing</a></h2>
 <ul>
 <li><strong>Clocks:</strong> the Pi boards read <code>CLOCK_MONOTONIC</code> for wall time and
 <code>CLOCK_PROCESS_CPUTIME_ID</code> for the process's CPU time; the ESP32 boards read
@@ -326,9 +311,9 @@ WOTS+C at two layers, so it pauses about twice as often, a smaller share of its 
 longer time; SHRINCS-B's grinding at swn=2040 needs too few attempts to pause more than
 once.</li>
 </ul>
-<h2 id="how-the-runs-were-done"><a class="anchor" href="#how-the-runs-were-done"><span class="num">5</span>How the runs were done</a></h2>
-<p>The measurements were made in six rounds. The tables name a round only where they compare
-rounds or come from the first.</p>
+<h2 id="how-the-runs-were-done"><a class="anchor" href="#how-the-runs-were-done"><span class="num">6</span>How the runs were done</a></h2>
+<p>The measurements were made in seven rounds. The tables name a round only where they
+compare rounds or come from the first.</p>
 <ul>
 <li><strong>First round:</strong> the hash-based schemes on the Pi Zero, the ESP32-P4, and the ESP32-S3
 at every level, plus the builds for the cost of safeguards (Tables 21a and 21b) and
@@ -354,8 +339,13 @@ within 1%): the difference is time taken by other processes during some runs.</l
 <li><strong>Fifth round:</strong> the elliptic curves, on all five boards, printing times to 1 µs.</li>
 <li><strong>Sixth round:</strong> the current SHRINCS draft on one core, printing times to 1 µs: n=100
 for signing with the tree in memory and for stateful verification, n=10 for the rest.</li>
+<li><strong>Seventh round:</strong> optimized code (section 3.9) on the Pi Zero 2 W, the Pi Zero, the
+ESP32-S3, and the RP2350, printing times to 1 µs, and the RP2350's elliptic-curve build
+with wolfSSL's table in SRAM, which counts as a fifth-round level-3 build. The
+ESP32-P4's optimized figures, and the Pi Zero's with the progress bar, come from a
+prototype application, not from the benchmark harness <a class="fnref" href="index.html#fn-52">[52]</a> <a class="fnref" href="index.html#fn-56">[56]</a>.</li>
 </ul>
-<h2 id="expected-values"><a class="anchor" href="#expected-values"><span class="num">6</span>Expected values</a></h2>
+<h2 id="expected-values"><a class="anchor" href="#expected-values"><span class="num">7</span>Expected values</a></h2>
 <ul>
 <li>SHRINCS-L stateful signing at swn=140: messages 0 to 9 need 1,923,081 WOTS+C attempts on
 average against the expectation of 6,218,398, so a plain mean over them is not an
@@ -369,7 +359,7 @@ coefficients are in <a href="results/derived/stateless_fit.csv"><code>results/de
 <li>ML-DSA signing: the method is in footnote <a class="fnref" href="index.html#fn-34">[34]</a> on the results page; per-fit coefficients
 are in <a href="results/derived/mldsa_fit.csv"><code>results/derived/mldsa_fit.csv</code></a>.</li>
 </ul>
-<h2 id="correctness-and-independent-verification"><a class="anchor" href="#correctness-and-independent-verification"><span class="num">7</span>Correctness and independent verification</a></h2>
+<h2 id="correctness-and-independent-verification"><a class="anchor" href="#correctness-and-independent-verification"><span class="num">8</span>Correctness and independent verification</a></h2>
 <ul>
 <li>Correctness, first round: every one-core output matches the Pi Zero level 2 output byte
 for byte (Pi Zero: four other first-round runs, 4,436 rows; ESP32: 32 job sets, 904
@@ -395,7 +385,13 @@ draft's own code reproduces the draft's published test vectors, then compares ou
 build with it byte for byte: keys for all five trees, 1,000 stateful signatures (100 for
 each tree, with the tree in memory and rebuilt), and whole stateless signatures.
 <code>scripts/check_sbip.py</code> then compares every board output with the host's: 20,562 of
-20,562 rows pass.</li>
+20,562 rows pass. The same check passes against the reference code of bitcoin/bips pull
+request #2407 (commit 7bfbd44), with the draft repository's test vectors at 4a01ad5,
+since the pull request carries none.</li>
+<li>Correctness, seventh round: every SHRINCS signature from an optimized build equals the
+host's reference output for the same input and passes the unmodified verifier (740
+signatures), and every P-521 output from the optimized ESP32-S3 builds equals the fifth
+round's for the same input (400 outputs) <a class="fnref" href="index.html#fn-54">[54]</a>.</li>
 <li>Independent verification (host only, with <code>scripts/slh_dsa_openssl_verify.py</code>,
 <code>scripts/fips205_sha2_check.py</code>, <code>scripts/shrincs_cpp_verify.py</code>,
 <code>scripts/xmss_fixed_key_check.c</code>, and <code>scripts/check_mldsa_openssl.py</code>):
@@ -430,7 +426,7 @@ floating point and with the emulation the boards use.</li>
 Jade's verifier (its verified column reads 1, against -1 in the first round); its output
 bytes are unchanged.</li>
 </ul>
-<h2 id="other-notes"><a class="anchor" href="#other-notes"><span class="num">8</span>Other notes</a></h2>
+<h2 id="other-notes"><a class="anchor" href="#other-notes"><span class="num">9</span>Other notes</a></h2>
 <ul>
 <li>Pi Zero level 1, swn=140 (first round): run 19 lost 5.0 s of wall time to other
 processes (wall time minus CPU time). Excluding it moves the expected value by 0.2%, so
@@ -462,6 +458,9 @@ Jade's SHRINCS port): <code>docs/knowledge/jade-hbs-benchmark-notes.md</code></l
 <code>docs/knowledge/shrincs-draft-stateful-implementation-notes.md</code></li>
 <li>RP2350 port: <code>docs/knowledge/rp2350-pico-sdk-freertos-porting-traps.md</code> and
 <code>docs/knowledge/rp2350-unattended-fault-recovery.md</code></li>
+<li>a toolchain trap that the ESP32-S3's optimized builds check for (with
+<code>scripts/x_s3_check_entry.sh</code>):
+<code>docs/knowledge/xtensa-symbol-before-entry-after-gcc-clone.md</code></li>
 </ul>
 </li>
 </ul>

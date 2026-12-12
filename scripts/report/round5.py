@@ -1,9 +1,11 @@
-"""Round 5 (elliptic curves) for the report: reads the round's captures, picks the
-figure for each level, and builds Table A, Tables 23 to 26b, the round's summary.csv rows,
-and the figures quoted in the text. Table A sets the round's figures beside the SPHINCS+
-2^40 figures of rounds 2 to 4 (the stateless path of the SHRINCS draft), read from
-results/summary.csv, and round 6's figures for the stateful path (round6.py, which fill.py
-sets as Round5.round6).
+"""Round 5 (elliptic curves) for the report: reads the round's captures, picks the figure
+for each level, and builds Tables 1a and 1d to 1g (section 1's charts: each signature's
+typical signing time, stateful SHRINCS and P-521 signing, and each signature's typical
+verification and key generation time), Tables 23 to 26b, Table 34, the round's summary.csv
+rows, and the figures quoted in the text. Table 34 sets the round's figures beside the
+SPHINCS+ 2^40 figures of rounds 2 to 4 (the stateless path of the SHRINCS draft), read
+from results/summary.csv, and round 6's figures for the stateful path (round6.py, which
+fill.py sets as Round5.round6).
 
 Captures:
   results/raw/r5/<p4|s3|rp2350>-[r5-]ecc-<build>-ecc-n100-<time>.log   one per build
@@ -18,7 +20,8 @@ Levels (all figures are means of runs 0 to 99, one core):
      included
 
 Placeholders filled in draft_template.md (OP is a key of OPS, DEV a key of DEVICES):
-  {{r5.tableA}}, {{r5.table23}} ... {{r5.table26b}}  the tables
+  {{r5.table1a}}, {{r5.table1d}} ... {{r5.table1g}}, {{r5.table23}} ... {{r5.table26b}},
+  {{r5.table34}}                      the tables
   {{r5.ms DEV LEVEL OP}}              the table's figure to three significant figures
   {{r5.ms3 DEV OP}}                   the same at level 3 with its unit, for Table 2
   {{r5.range LEVEL OP}}               the smallest and largest of the five boards' figures
@@ -27,10 +30,13 @@ Placeholders filled in draft_template.md (OP is a key of OPS, DEV a key of DEVIC
   {{r5.ratios LEVEL OP / LEVEL OP}}   the smallest and largest ratio over the five boards
   {{r5.share OP}}                     the largest share of a hybrid signature's time, over
                                       the five boards, that OP takes (percent)
-  {{r5.rpram}}                        the sum of Table 26b's RAM figures, each once (KB)
+  {{r5.rpram}}                        the RAM of SHRINCS and of each library a level-3
+                                      figure uses, each once (KB)
+  {{r5.rplibs}}                       those libraries, in words
 """
 import csv
 import glob
+import math
 import os
 import re
 import statistics
@@ -100,8 +106,15 @@ def seconds(x):
             f"{numfmt.rsig(f'{x * 1e3:.6f}')} ms")
 
 
+def typical(xs):
+    """A typical board's figure: the geometric mean of the boards' figures, which no one
+    board dominates."""
+    return math.exp(sum(math.log(x) for x in xs) / len(xs))
+
+
 def rp_ram():
-    """The RAM (bytes) that the RP2350's fastest builds spend on each part's code and tables."""
+    """The RAM (bytes) that the RP2350's fastest builds spend on each part's code and
+    tables."""
     with open(RP_RAM_CSV) as f:
         return dict((r["part"], int(r["ram_bytes"])) for r in csv.DictReader(f)
                     if r["part"] != "harness")
@@ -192,13 +205,14 @@ def check(files):
 
 class Round5:
     round6 = None
+    round7 = None
 
     def __init__(self, compiled):
         """compiled: the summary.csv rows of the earlier rounds."""
         self.cells, self.files = load()
         check(self.files)
-        # Level-3 one-core seconds of the SHRINCS draft's stateless path, by device and op;
-        # the latest round that timed the operation supplies the published figure.
+        # Level-3 one-core seconds of the SHRINCS draft's stateless path, by device and
+        # op; the latest round that timed the operation supplies the published figure.
         self.shrincs = {}
         for r in sorted(compiled, key=lambda r: r["round"]):
             if (r["scheme"], r["level"], r["safeguards"], r["cores"]) == (
@@ -225,7 +239,88 @@ class Round5:
 
     # Tables
 
-    def tableA(self):
+    def table1a(self):
+        """Each signature's typical signing time on our five boards, in ms, as a ranked
+        chart: the geometric mean of the boards' times, so that no one board dominates.
+        Each signature in its fastest measured setup: SHRINCS stateless signing with
+        optimized code (Table 1b), the others at level 3 on one core, as they were not
+        optimized."""
+        devs = list(DEVICES)
+        ms = {
+            "SHRINCS, stateless, optimized code":
+                typical([self.round7.get(d, "top").value * 1e3 for d in devs]),
+            "SHRINCS, stateful, tree rebuilt":
+                typical([self.round6.get(d, 3, "sign_u255").value for d in devs]),
+            "SHRINCS, stateful, tree in memory":
+                typical([self.round6.get(d, 3, "signk_u255").value for d in devs]),
+            "P-521": typical([self.need(d, 3, "p521_sign").mean for d in devs]),
+            "secp256k1, for comparison":
+                typical([self.need(d, 3, "k1_schnorr_sign").mean for d in devs]),
+        }
+        out = ["| Signature | Typical signing time, ms [60] |", "|---|---|"]
+        for name, v in sorted(ms.items(), key=lambda kv: kv[1]):
+            out.append(f"| {name} | {numfmt.rsig(f'{v:.6f}')} |")
+        return "\n".join(out)
+
+    def table1f(self):
+        """Each signature's typical verification time on our five boards, level 3, one
+        core, as a ranked chart."""
+        return self.typical_chart("verification", {
+            "SHRINCS, stateful, largest signature": ("r6", "verify_last"),
+            "SHRINCS, stateless": ("hbs", "verify"),
+            "P-521": ("ecc", "p521_verify"),
+            "secp256k1, for comparison": ("ecc", "k1_schnorr_verify"),
+        })
+
+    def table1g(self):
+        """Each signature's typical key generation time on our five boards, level 3, one
+        core, as a ranked chart."""
+        return self.typical_chart("key generation", {
+            "SHRINCS, stateful and stateless parts": ("r6", "keygen_u255"),
+            "SHRINCS, stateless part alone": ("hbs", "keygen"),
+            "P-521": ("ecc", "p521_keygen"),
+            "secp256k1, for comparison": ("ecc", "k1_keygen"),
+        })
+
+    def typical_chart(self, what, rows):
+        """A ranked chart of typical times at level 3, one core, each with its unit. rows:
+        label -> (source, key): r6 for round 6's stateful figures (ms), hbs for the
+        stateless figures (s), ecc for this round's (ms)."""
+        devs = list(DEVICES)
+        secs = dict()
+        for label, (src, key) in rows.items():
+            if src == "r6":
+                xs = [self.round6.get(d, 3, key).value / 1e3 for d in devs]
+            elif src == "hbs":
+                xs = [self.shrincs[d, key] for d in devs]
+            else:
+                xs = [self.need(d, 3, key).mean / 1e3 for d in devs]
+            secs[label] = typical(xs)
+        out = [f"| Signature | Typical {what} time [61] |", "|---|---|"]
+        for label, v in sorted(secs.items(), key=lambda kv: kv[1]):
+            out.append(f"| {label} | {seconds(v)} |")
+        return "\n".join(out)
+
+    def table1d(self):
+        """Stateful SHRINCS signing at level 3, one core, in ms, as a ranked chart in two
+        groups: with the key's tree in memory, and with the tree computed again first."""
+        out = ["| Device | Signing time, ms |", "|---|---|"]
+        for label, op in (("Tree in memory", "signk_u255"), ("Tree rebuilt", "sign_u255")):
+            out.append(f"| **{label}** |  |")
+            found = dict((DEVICES[d][0], self.round6.get(d, 3, op)) for d in DEVICES)
+            for name, c in sorted(found.items(), key=lambda kv: kv[1].value if kv[1] else 1e9):
+                out.append(f"| {name} | {numfmt.rsig(f'{c.value:.6f}') if c else 'pending'} |")
+        return "\n".join(out)
+
+    def table1e(self):
+        """P-521 (ECDSA) signing at level 3, one core, in ms, as a ranked chart."""
+        ms = dict((DEVICES[d][0], self.need(d, 3, "p521_sign").mean) for d in DEVICES)
+        out = ["| Device | Signing time, ms |", "|---|---|"]
+        for name, v in sorted(ms.items(), key=lambda kv: kv[1]):
+            out.append(f"| {name} | {numfmt.rsig(f'{v:.6f}')} |")
+        return "\n".join(out)
+
+    def table34(self):
         devs = list(DEVICES)
         out = ["| Signature | " + " | ".join(DEVICES[d][0] for d in devs) + " |",
                "|---" * (len(devs) + 1) + "|"]
@@ -246,6 +341,9 @@ class Round5:
         stateful("SHRINCS, stateful, tree in memory", "signk_u255")
         stateful("SHRINCS, stateful, tree rebuilt", "sign_u255")
         row("SHRINCS, stateless [3]", lambda d: self.shrincs[d, "sign"])
+        if self.round7:
+            out.append("| SHRINCS, stateless, optimized code, all cores [58] | "
+                       f"{self.round7.row()} |")
         row("P-521", lambda d: ecc(d, "p521_sign"))
         row("SHRINCS, stateless, + P-521 (sum)", lambda d: self.shrincs[d, "sign"] + ecc(d, "p521_sign"))
         row("secp256k1, for comparison", lambda d: ecc(d, "k1_schnorr_sign"))
@@ -370,6 +468,18 @@ class Round5:
 
     # Figures in the text
 
+    def rpram(self):
+        """The RAM (bytes) of the RP2350's level-3 builds' code and tables: SHRINCS and
+        each library that a level-3 figure of Table 23 uses, once; and those libraries in
+        words."""
+        ram = rp_ram()
+        keys = [k for k in OPS if not k.startswith("mbed_")]
+        libs = sorted(set(self.need("rp2350", 3, k).lib for k in keys))
+        names = [LIBS[lib][0] for lib in libs]
+        words = (" and ".join(names) if len(names) < 3 else
+                 ", ".join(names[:-1]) + ", and " + names[-1])
+        return ram["hash-based"] + sum(ram[lib] for lib in libs), words
+
     def ms(self, dev, level, key):
         return numfmt.rsig(self.need(dev, int(level), key).text())
 
@@ -407,7 +517,9 @@ class Round5:
             if name == "lib":
                 return LIBS[self.need(args[0], 3, args[1]).lib][0]
             if name == "rpram":
-                return f"{sum(rp_ram().values()) / 1024:.0f}"
+                return f"{self.rpram()[0] / 1024:.0f}"
+            if name == "rplibs":
+                return self.rpram()[1]
             if name == "share":
                 return self.share(*args)
             if name in ("times", "ratios"):

@@ -5,7 +5,7 @@ assets/fonts.css.
 
 It also writes assets/social-card.html, the source of the share preview image
 (assets/social-card.jpg, rendered by scripts/report/social_card.py), from the same chart
-data as Table 1, and puts Open Graph and Twitter card tags on both pages.
+data as Table 1b, and puts Open Graph and Twitter card tags on both pages.
 
 Run from the repository root, after fill.py:
     .venv/bin/python -I scripts/report/build_pages.py
@@ -23,19 +23,20 @@ from mdit_py_plugins.footnote import footnote_plugin
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))  # python -I leaves it out
 import numfmt  # noqa: E402
+from round6 import WALLETS  # noqa: E402
 
 ROOT = Path(__file__).resolve().parents[2]
 # The published site, for the share tags, which need absolute URLs.
 SITE_URL = "https://kdmukai-bot.github.io/post-quantum-signature-benchmarks/"
 CARD_IMAGE = "assets/social-card.jpg"
 CARD_SRC = ROOT / "assets" / "social-card.html"
-# Table 1's chart as summary_chart drew it, for the share card and its alt text.
+# Table 1b's chart as summary_chart drew it, for the share card and its alt text.
 CARD = dict()
 SRC = ROOT / "results" / "combined_draft.md"
 OUT = ROOT / "index.html"
 # The masthead's Updated date: bump it with every substantive change to the published
 # pages, in the same edit as its entry in the corrections section.
-UPDATED = "2026-12-10"
+UPDATED = "2026-12-11"
 
 # The part break goes before the first second-level heading that matches this pattern:
 # everything above it is for a general reader, everything below it is detail to check.
@@ -73,15 +74,14 @@ EXTRA_CSS = """
 .tablewrap.summary td.child{ padding-left:2rem; }
 .tablewrap.summary td.num{ font-family:var(--sans); font-size:1.4rem; font-weight:700;
   color:var(--ink); font-variant-numeric:tabular-nums; }
-:root{ --gain:#00875a; --loss:#d64545; }
-@media (prefers-color-scheme:dark){ :root:not([data-theme="light"]){ --gain:#1fa37f;
-  --loss:#e35d5d; } }
-:root[data-theme="dark"]{ --gain:#1fa37f; --loss:#e35d5d; }
 .cbars{ margin:1.6rem 0; }
 .cbar-title{ font-family:var(--sans); font-size:1.12rem; font-weight:700; line-height:1.35;
   color:var(--ink); padding:.7rem .75rem .65rem; background:var(--raised);
   border-top:3px solid var(--accent); }
 .cbar-grid{ display:grid; grid-template-columns:max-content 1fr; }
+/* Tables 1b and 1c share one label width, so their zero lines align. */
+@media (min-width:561px){
+  .cbars .cbar-grid{ grid-template-columns:minmax(16rem, max-content) 1fr; } }
 .cbar-row{ display:contents; }
 .cbar-name, .cbar-plot{ border-bottom:1px solid var(--rule); }
 .cbar-name{ padding:.55rem .75rem; font-size:1.04rem; line-height:1.3; white-space:nowrap;
@@ -98,75 +98,30 @@ EXTRA_CSS = """
   .cbar-plot{ min-height:2.3rem; }
 }
 .cbar{ position:absolute; top:50%; height:20px; margin-top:-10px; }
-.cbar.up{ background:var(--gain); border-radius:0 4px 4px 0; }
-.cbar.down{ background:var(--loss); border-radius:4px 0 0 4px; }
-.cbar-break{ position:absolute; top:-4px; bottom:-4px; width:6px; margin-left:-3px;
-  background:var(--ground); transform:skewX(-24deg); }
-.cbar-val, .cbar-dir{ position:absolute; top:50%; transform:translateY(-50%);
+.cbar.ours, .cbar.other{ border-radius:0 4px 4px 0; min-width:2px; }
+.cbar.ours{ background:var(--b1); }
+.cbar.other{ background:var(--faint); }
+.cbar-key{ display:flex; flex-wrap:wrap; gap:.2rem 1.4rem; font-size:.88rem;
+  color:var(--ink); margin:.1rem 0 .7rem; }
+.cbar-key span{ white-space:nowrap; }
+.cbar-key i{ display:inline-block; width:.75rem; height:.75rem; border-radius:2px;
+  margin-right:.4rem; vertical-align:-.06rem; }
+.cbar-key i.ours{ background:var(--b1); }
+.cbar-key i.other{ background:var(--faint); }
+.cbar-val{ position:absolute; top:50%; transform:translateY(-50%);
   white-space:nowrap; }
 .cbar-val{ font-weight:700; font-size:1.12rem; color:var(--ink);
   font-variant-numeric:tabular-nums; }
 .cbar-val.muted{ font-weight:400; color:var(--muted); font-size:1rem; }
-.cbar-dir{ font-size:.82rem; color:var(--muted); }
-.cbar-note{ font-size:.82rem; color:var(--muted); margin:.6rem 0 .3rem; }
+.cbar-ghead{ grid-column:1 / -1; padding:.9rem .75rem .35rem; font-size:.94rem;
+  font-weight:650; color:var(--ink); border-bottom:1px solid var(--rule); }
+.cbar-gnote{ margin-left:.5rem; font-size:.84rem; font-weight:400; color:var(--muted); }
 .cbar-table summary{ cursor:pointer; font-size:.86rem; color:var(--muted); }
-/* Table A's column charts. Board colors: checked for color-blind separation between
-   neighbors on both grounds; position, labels, and the table carry identity too. */
-:root{ --b1:#257de0; --b2:#f47230; --b3:#00b894; --b4:#f2a600; --b5:#ee7fac; }
-@media (prefers-color-scheme:dark){ :root:not([data-theme="light"]){ --b1:#338ced;
-  --b2:#e76624; --b3:#00a888; --b4:#d28e05; --b5:#e24d8b; } }
-:root[data-theme="dark"]{ --b1:#338ced; --b2:#e76624; --b3:#00a888; --b4:#d28e05;
-  --b5:#e24d8b; }
+/* Our boards' color in the bar charts, light and dark. */
+:root{ --b1:#257de0; }
+@media (prefers-color-scheme:dark){ :root:not([data-theme="light"]){ --b1:#338ced; } }
+:root[data-theme="dark"]{ --b1:#338ced; }
 .whole{ white-space:nowrap; }
-.gcols{ margin:1.6rem 0; }
-.gcol-how{ font-size:.92rem; color:var(--muted); margin:.8rem 0 0; }
-.gcol-head{ display:flex; flex-wrap:wrap; align-items:baseline; gap:.3rem 1.6rem;
-  margin:1.7rem 0 1.5rem; }
-.gcol-name{ font-size:1.12rem; font-weight:700; color:var(--ink); }
-.gcol-key{ display:flex; flex-wrap:wrap; gap:.2rem 1rem; font-size:.88rem;
-  color:var(--ink); }
-.gcol-key span{ white-space:nowrap; }
-.gcol-key i{ display:inline-block; width:.75rem; height:.75rem; border-radius:2px;
-  margin-right:.4rem; vertical-align:-.06rem; }
-.gcol-panels{ display:flex; gap:1.2rem; }
-.gcol-panel{ flex:var(--n) 1 3.4rem; min-width:0; }
-.gcol-unit{ font-size:.92rem; font-weight:650; color:var(--ink); margin:0 0 1.4rem; }
-.gcol-grid{ display:grid; grid-template-columns:repeat(var(--n),1fr); padding-left:3.4rem; }
-.gcol-plot{ position:relative; height:17rem; display:flex; justify-content:center; gap:2px;
-  padding:0 .3rem; }
-.gcol-line{ position:absolute; left:0; right:0; border-top:1px solid var(--rule); }
-.gcol-line.base{ border-top-color:var(--ink); }
-.gcol-line b{ display:none; position:absolute; right:calc(100% + .5rem); top:0;
-  transform:translateY(-50%); white-space:nowrap; font-weight:400; font-size:.8rem;
-  color:var(--muted); font-variant-numeric:tabular-nums; }
-.gcol-group:first-child .gcol-line b{ display:block; }
-.gcol-slot{ position:relative; flex:0 1 17px; min-width:0; }
-.gcol-bar{ position:absolute; left:0; right:0; bottom:0; min-height:2px;
-  border-radius:4px 4px 0 0; }
-.gcol-val{ position:absolute; left:50%; transform:translateX(-50%); padding-bottom:.15rem;
-  white-space:nowrap; font-size:.8rem; font-weight:650; line-height:1.1; color:var(--ink); }
-/* A group's first column: its label reaches left, clear of the next column. */
-.gcol-val.first{ left:auto; right:0; transform:none; }
-.gcol-slot::after{ content:attr(data-tip); display:none; position:absolute; z-index:2;
-  left:50%; bottom:calc(var(--h) + 1.3rem); transform:translateX(-50%); padding:.3rem .55rem;
-  white-space:nowrap; font-size:.84rem; line-height:1.3; color:var(--ground);
-  background:var(--ink); border-radius:4px; pointer-events:none; }
-.gcol-slot:hover::after{ display:block; }
-.gcol-slot:hover .gcol-bar{ filter:brightness(1.12); }
-.gcol-label{ padding:.5rem .4rem 0; font-size:.88rem; line-height:1.3; text-align:center;
-  text-wrap:balance; color:var(--ink); }
-.gcols .cbar-table{ margin-top:1.6rem; }
-@media (max-width:1080px){
-  .gcol-panels{ flex-direction:column; gap:2.2rem; }
-  .gcol-panel{ flex:none; }
-}
-@media (max-width:700px){
-  .gcol-grid{ grid-template-columns:repeat(2,1fr); row-gap:2.2rem; padding-left:3.2rem; }
-  .gcol-plot{ height:12rem; padding:0 .2rem; }
-  .gcol-group:nth-child(2n+1) .gcol-line b{ display:block; }
-  .gcol-val{ font-size:.7rem; }
-  .gcol-label{ font-size:.8rem; padding:.4rem .2rem 0; }
-}
 .tablewrap.summary td.num.up{ color:var(--pass); }
 .tablewrap.summary td.num.down{ color:var(--accent); }
 .tablewrap.summary th{ font-size:1rem; }
@@ -359,8 +314,8 @@ def render(md_text):
 
         out = ["<table>"]
         cap = re.search(r"<caption>(.*?)</caption>", t, re.S)
-        # Table 1 is the summary ranking for casual readers: drawn as a chart.
-        summary = bool(cap and re.match(r"\s*Table 1\.", strip_tags(cap.group(1))))
+        # Tables 1a to 1g are the summary rankings for casual readers: drawn as charts.
+        summary = bool(cap and re.match(r"\s*Table 1[a-g]\.", strip_tags(cap.group(1))))
         if cap:
             out.append(f"<caption>{cap.group(1)}</caption>")
         if head:
@@ -389,8 +344,6 @@ def render(md_text):
         table_html = f'<div class="{cls}">' + "\n".join(out) + "</div>"
         if summary:
             return summary_chart(cap.group(1), heads, rows, is_group, table_html)
-        if cap and re.match(r"\s*Table A\.", strip_tags(cap.group(1))):
-            return column_charts(cap.group(1), heads, rows, is_group, table_html)
         return table_html
 
     # Table titles: a paragraph that is only a bold "Table X. ..."
@@ -404,174 +357,98 @@ def render(md_text):
 
 
 def summary_chart(title, heads, rows, is_group, table_html):
-    """Table 1 as a diverging bar chart: one row per device, a vertical
-    line at the baseline (1.0x), faster devices as green bars growing right, slower ones as
-    red bars growing left. The scale is linear: a bar runs from 1.0x to its value, so
-    "+13x" is twelve units long and "-2.1x" is 1.1 units long, the same units on both
-    sides. A bar far longer than the next longest (the Pi Zero 2 W) is cut short with a
-    break mark and a one-line note. Every value is printed at its bar's tip in text color;
-    the table stays available behind a disclosure for screen readers and copying.
+    """Tables 1a to 1g as horizontal bar charts of time: one row per device or signature,
+    in the table's order (fastest first), each bar starting at zero on a linear scale, so
+    bar lengths match the printed times. A value carries its own unit ("24.3 ms",
+    "1.00 s") or takes the one the value column's heading names (", ms", otherwise
+    seconds). A group row of the table becomes a heading across the chart. A group whose
+    longest bar is under a tenth of the chart's longest gets its own scale, on which that
+    bar spans a quarter of the width, and its heading says so. Our results and the
+    hardware wallets' get one color each, named in a key above the bars when a chart has
+    both. No bar is cut short: a bar too short to see is a finding, and its value is
+    printed. Every value is printed at its bar's tip in text color; the table stays
+    available behind a disclosure for screen readers and copying. Table 1b also goes on
+    the share card.
 
-    Bar geometry is CSS calc, so the value labels keep fixed room at both ends at any
-    width: --pl and --pr hold the labels, --u is one unit of the scale, --x0 is the line."""
+    Bar geometry is CSS calc, so the value labels keep fixed room at the right at any
+    width: --pr holds the labels, --u is the plot's width, --x0 is the zero line."""
+    wallet_names = set(WALLETS.values())
+
+    def plain(name):
+        return re.sub(r"\s*\[\d+\]$", "", strip_tags(name)).strip()
+
+    unit = "ms" if len(heads) > 1 and re.search(r",\s*ms\b", strip_tags(heads[1][1])) else "s"
     items = []
     for r in rows:
-        if is_group(r) or len(r) < 2:
+        if is_group(r):
+            items.append(dict(name=r[0][1], kind="group", w=0.0, val=""))
+            continue
+        if len(r) < 2:
             continue
         name, val = r[0][1], strip_tags(r[1][1]).strip()
-        m = re.match(r"^([+−-]?)\s*([\d.]+)x$", val)
+        m = re.fullmatch(r"([\d.,]+)\s*(ms|s)?", val)
         if not m:
             items.append(dict(name=name, kind="pending", w=0.0, val=val))
             continue
-        n = float(m.group(2))
-        kind = "up" if m.group(1) == "+" else "down" if m.group(1) in "−-" and m.group(1) else "base"
-        items.append(dict(name=name, kind=kind, w=n - 1 if kind != "base" else 0.0, val=val))
-    # Cut the longest bar short when it is over 1.5 times the next longest, so it does not
-    # squeeze every other bar: it is drawn a quarter longer than the next one, with the
-    # break mark midway along that extra length.
-    bars = sorted([it for it in items if it["kind"] in ("up", "down")], key=lambda it: -it["w"])
-    cut = None
-    if len(bars) > 1 and bars[0]["w"] > 1.5 * bars[1]["w"]:
-        cut = bars[0]
-        cut["drawn"] = bars[1]["w"] * 1.25
-        cut["brk"] = bars[1]["w"] * 1.125
+        secs = float(m.group(1).replace(",", ""))
+        if m.group(2):
+            secs /= 1e3 if m.group(2) == "ms" else 1
+        else:
+            val = f"{val} {unit}"
+        kind = "other" if plain(name) in wallet_names else "ours"
+        items.append(dict(name=name, kind=kind, w=secs, val=val))
+    span = max([it["w"] for it in items] or [1.0])
+    # Each bar's length as a share of the plot's width, on its group's scale.
+    runs = [[]]
     for it in items:
-        it.setdefault("drawn", it["w"])
-    reach_up = max([it["drawn"] for it in items if it["kind"] == "up"] or [0.0])
-    reach_down = max([it["drawn"] for it in items if it["kind"] == "down"] or [0.0])
-    span = reach_up + reach_down
+        if it["kind"] == "group":
+            runs.append([])
+        runs[-1].append(it)
+    for run in runs:
+        top = max([it["w"] for it in run if it["kind"] in ("ours", "other")] or [0.0])
+        own = 0 < top < span / 10
+        for it in run:
+            it["frac"] = it["w"] / top * 0.25 if own else it["w"] / span
+            it["own"] = own
 
     def u(x):
         return f"var(--u) * {x:.4f}"
 
-    def plain(name):
-        return re.sub(r"\s*\(baseline\)$", "", strip_tags(name))
-
-    base_name = plain(next((it["name"] for it in items if it["kind"] == "base"), "the baseline"))
     marks = " ".join(re.findall(r'<a class="fnref"[^>]*>\[\d+\]</a>',
                                 heads[1][1] if len(heads) > 1 else ""))
-    geo = (f"--pl:4.3rem; --pr:3.8rem; --u:calc((100% - var(--pl) - var(--pr)) / {span:.4f}); "
-           f"--x0:calc(var(--pl) + {u(reach_down)})")
+    geo = "--pl:0rem; --pr:4.6rem; --u:calc(100% - var(--pl) - var(--pr)); --x0:var(--pl)"
+    kinds = set(it["kind"] for it in items)
+    key = ""
+    if "ours" in kinds and "other" in kinds:
+        others = sum(1 for it in items if it["kind"] == "other")
+        wallets = ("Hardware wallets, published figures" if others > 1 else
+                   "Hardware wallet, published figure")
+        key = ('<p class="cbar-key"><span><i class="ours"></i>SeedSigner ecosystem boards, '
+               f'optimized code</span><span><i class="other"></i>{wallets}</span></p>')
     out = [f'<figure class="cbars" style="{geo}">',
            f'<figcaption class="cbar-title">{title}{" " + marks if marks else ""}</figcaption>',
-           '<div class="cbar-grid">',
-           '<div class="cbar-row cbar-axis" aria-hidden="true"><div class="cbar-name"></div>'
-           '<div class="cbar-plot">'
-           '<span class="cbar-dir" style="right:calc(100% - var(--x0) + .5rem)">'
-           "&larr; slower</span>"
-           '<span class="cbar-dir" style="left:calc(var(--x0) + .5rem)">faster &rarr;</span>'
-           "</div></div>"]
+           key, '<div class="cbar-grid">']
     for it in items:
-        who, kind, val, d = plain(it["name"]), it["kind"], it["val"], it["drawn"]
-        note = " (bar cut short to fit)" if it is cut else ""
-        if kind in ("up", "down"):
-            tip = (f"{who}: {val[1:]} as fast as the {base_name}{note}" if kind == "up" else
-                   f"{who}: takes {val[1:]} as long as the {base_name}{note}")
-            brk = ""
-            if it is cut:
-                at = it["brk"] / d * 100 if kind == "up" else 100 - it["brk"] / d * 100
-                brk = f'<span class="cbar-break" style="left:{at:.2f}%"></span>'
-            side = "left" if kind == "up" else "right"
-            anchor = "var(--x0)" if kind == "up" else "calc(100% - var(--x0))"
-            plot = (f'<span class="cbar {kind}" style="{side}:{anchor};width:calc({u(d)})" '
-                    f'title="{html.escape(tip)}">{brk}</span>'
-                    f'<span class="cbar-val" style="{side}:calc({anchor} + {u(d)} + .45rem)">'
-                    f"{val}</span>")
+        who, kind, val, f = plain(it["name"]), it["kind"], it["val"], it["frac"]
+        if kind == "group":
+            note = ' <span class="cbar-gnote">own scale</span>' if it["own"] else ""
+            out.append(f'<div class="cbar-ghead">{it["name"]}{note}</div>')
+            continue
+        if kind == "pending":
+            plot = f'<span class="cbar-val muted" style="left:calc(var(--x0) + .45rem)">{val}</span>'
         else:
-            cls = "cbar-val muted" if kind == "pending" else "cbar-val"
-            plot = f'<span class="{cls}" style="left:calc(var(--x0) + .45rem)">{val}</span>'
+            plot = (f'<span class="cbar {kind}" style="left:var(--x0);width:calc({u(f)})" '
+                    f'title="{html.escape(f"{who}: {val}")}"></span>'
+                    f'<span class="cbar-val" style="left:calc(var(--x0) + {u(f)} + .45rem)">'
+                    f"{val}</span>")
         out.append(f'<div class="cbar-row"><div class="cbar-name"><span>{it["name"]}</span>'
                    f'</div><div class="cbar-plot">{plot}</div></div>')
     out.append("</div>")
-    CARD.update(title=strip_tags(title), geo=geo, grid="\n".join(out[2:]),
-                items=[(re.sub(r"\s*\[\d+\]", "", plain(it["name"])), it["val"])
-                       for it in items])
-    if cut:
-        out.append(f'<p class="cbar-note">The {plain(cut["name"])} bar is cut short to fit.</p>')
+    if re.match(r"\s*Table 1b\.", strip_tags(title)):
+        CARD.update(title=strip_tags(title), geo=geo, grid="\n".join(out[2:]),
+                    items=[(plain(it["name"]), it["val"]) for it in items
+                           if it["kind"] != "group"])
     out.append(f"<details class=\"cbar-table\"><summary>Show as a table</summary>{table_html}"
-               "</details>")
-    out.append("</figure>")
-    return "\n".join(out)
-
-
-def column_charts(title, heads, rows, is_group, table_html):
-    """Table A as column charts, one per row group (signing, verification, key generation):
-    a group of columns per signature, one column per board, always in the table's order and
-    in the board's color. The table stays available behind a disclosure.
-
-    Scales are linear and start at zero, so a column's height matches its number. Signatures
-    whose slowest board takes a second or more would flatten the others, so they get a chart
-    of their own, in seconds, beside the one in milliseconds. A column too short to see is
-    drawn 2px high. The fastest and the slowest board of each group have their values
-    printed, as a range where the columns are very short; the others show theirs on hover."""
-    boards = [strip_tags(h[1]) for h in heads[1:]]
-
-    def ms(text):
-        m = re.match(r"^([\d.,]+) (ms|s)$", text)
-        return float(m.group(1).replace(",", "")) * (1000 if m.group(2) == "s" else 1)
-
-    def ticks(top):
-        """Round steps from zero to at least top."""
-        power = 10 ** math.floor(math.log10(top / 4))
-        step = next(s * power for s in (1, 2, 2.5, 5, 10) if top / (s * power) <= 6)
-        return [k * step for k in range(math.ceil(top / step) + 1)]
-
-    def panel(groups, unit):
-        """One chart: groups of (label, milliseconds per board), drawn in the unit."""
-        div = 1000 if unit == "s" else 1
-        marks = ticks(max(x for _, xs in groups for x in xs) / div)
-        lines = "".join(
-            f'<span class="gcol-line{"" if v else " base"}" '
-            f'style="bottom:{v / marks[-1] * 100:.3f}%"><b>{v:g} {unit}</b></span>' for v in marks)
-        out = ['<div class="gcol-grid">']
-        for label, xs in groups:
-            nums = [numfmt.rsig(f"{x / div:.6f}") for x in xs]
-            lo, hi = xs.index(min(xs)), xs.index(max(xs))
-            # Columns this short leave no room for two labels side by side: one range.
-            flat = xs[hi] / div < .06 * marks[-1]
-            ends = () if flat else (lo, hi)
-            slots = []
-            for i, x in enumerate(xs):
-                h = f"{x / div / marks[-1] * 100:.3f}%"
-                text = f"{nums[i]} {unit}"
-                cls = "gcol-val first" if i == 0 else "gcol-val"
-                shown = (f'<span class="{cls}" style="bottom:{h}">{text}</span>'
-                         if i in ends else "")
-                slots.append(f'<span class="gcol-slot" style="--h:{h}" '
-                             f'data-tip="{html.escape(boards[i])}: {text}">'
-                             f'<span class="gcol-bar" style="height:{h};'
-                             f'background:var(--b{i + 1})"></span>{shown}</span>')
-            if flat:
-                slots.append(f'<span class="gcol-val" style="bottom:calc('
-                             f'{xs[hi] / div / marks[-1] * 100:.3f}% + 2px)">'
-                             f"{nums[lo]} to {nums[hi]} {unit}</span>")
-            out.append(f'<div class="gcol-group"><div class="gcol-plot" aria-hidden="true">'
-                       f'{lines}{"".join(slots)}</div><div class="gcol-label">{label}</div></div>')
-        return "\n".join(out) + "</div>"
-
-    charts = []
-    for r in rows:
-        if is_group(r):
-            charts.append((strip_tags(r[0][1]), []))
-        else:
-            charts[-1][1].append((r[0][1], [ms(strip_tags(c[1]).strip()) for c in r[1:]]))
-    key = "".join(f'<span><i style="background:var(--b{i})"></i>{b}</span>'
-                  for i, b in enumerate(boards, 1))
-    out = ['<figure class="gcols">', f'<figcaption class="cbar-title">{title}</figcaption>',
-           '<p class="gcol-how">Shorter columns are faster. Results that reach a second are in '
-           "a chart of their own, with its own scale.</p>"]
-    for name, groups in charts:
-        out.append(f'<div class="gcol-head"><span class="gcol-name">{name}</span>'
-                   f'<span class="gcol-key">{key}</span></div>')
-        fast = [g for g in groups if max(g[1]) < 1000]
-        slow = [g for g in groups if max(g[1]) >= 1000]
-        out.append('<div class="gcol-panels">')
-        for part, unit, words in ((fast, "ms", "In milliseconds"), (slow, "s", "In seconds")):
-            if part:
-                out.append(f'<div class="gcol-panel" style="--n:{len(part)}">'
-                           f'<p class="gcol-unit">{words}</p>{panel(part, unit)}</div>')
-        out.append("</div>")
-    out.append(f'<details class="cbar-table"><summary>Show as a table</summary>{table_html}'
                "</details>")
     out.append("</figure>")
     return "\n".join(out)
@@ -676,7 +553,7 @@ body::before{ content:""; position:absolute; left:0; top:0; bottom:0; width:8px;
   background:var(--accent); }
 h1{ font-size:50px; line-height:1.04; letter-spacing:-.015em; font-weight:650;
   margin:0 0 16px; text-wrap:balance; }
-.cbars{ margin:0; align-self:center; --pl:84px; --pr:76px; }
+.cbars{ margin:0; align-self:center; --pl:0px; --pr:110px; }
 .chart-label{ font-size:23px; font-weight:600; color:var(--muted); margin:0 0 4px; }
 .cbar-name{ font-size:21px; padding:0 22px 0 0; }
 .cbar-plot{ min-height:32px; }
@@ -684,7 +561,7 @@ h1{ font-size:50px; line-height:1.04; letter-spacing:-.015em; font-weight:650;
 .cbar-row:last-child > *{ border-bottom:0; }
 .cbar{ height:18px; margin-top:-9px; }
 .cbar-val{ font-size:22px; }
-.cbar-dir{ font-size:19px; }
+.cbar-key{ font-size:19px; margin:2px 0 10px; }
 .foot{ display:flex; justify-content:space-between; align-items:baseline;
   border-top:1px solid var(--rule); padding-top:12px; margin-top:10px;
   font-family:var(--mono); font-size:19px; color:var(--muted); }
@@ -693,8 +570,8 @@ h1{ font-size:50px; line-height:1.04; letter-spacing:-.015em; font-weight:650;
 
 
 def social_card_html(page_title, n_boards):
-    """assets/social-card.html: the page title, then Table 1's chart under the chart's own
-    title, with a footer giving the board count and the site address. Dark by default;
+    """assets/social-card.html: the page title, then Table 1b's chart under the chart's
+    own title, with a footer giving the board count and the site address. Dark by default;
     ?theme=light renders the light version from the same file, and ?scale=2 renders it at
     twice the size."""
     chart_title = re.sub(r"^Table \S+\.\s*", "", CARD["title"])
@@ -704,7 +581,7 @@ def social_card_html(page_title, n_boards):
     host, path = SITE_URL.split("://", 1)[1].rstrip("/").split("/", 1)
     return f"""<!doctype html>
 <!-- Source of assets/social-card.jpg (1200x630), written by scripts/report/build_pages.py
-     from Table 1's chart; render it with scripts/report/social_card.py. -->
+     from Table 1b's chart; render it with scripts/report/social_card.py. -->
 <html lang="en" data-theme="dark">
 <head>
 <meta charset="utf-8">
@@ -786,15 +663,19 @@ def cross_link(body, own_ids, other_ids, other_page, aliases):
 
 
 def keep_old_addresses(body):
-    """Links to the sections as first published keep working: sections 3 to 8 were 2 to 7
-    (2026-12-09), and the comparison with hardware wallets had another title. Applied after
-    the report's own links are checked, so that a link to an old number is still caught."""
+    """Links to earlier addresses keep working. From 2026-12-09 to 2026-12-11 the proposal
+    had its own section 2 and sections 2 to 7 were numbered 3 to 8; they are numbered as
+    first published again, and the proposal's results are in section 1, from "How the
+    signatures compare" on. The comparison with hardware wallets also had another title.
+    Applied after the report's own links are checked, so that a link to an old number is
+    still caught."""
     renamed = {"shrincs-signing-compared-with-hardware-wallets":
-               "seedsigners-current-and-future-hardware-signs-in-seconds"}
+               "seedsigners-current-and-future-hardware-signs-in-seconds",
+               "how-the-signatures-compare": "2-benchmarking-the-shrincs-and-p-521-proposal"}
 
     def add(m):
         new = m.group(2)
-        old = renamed.get(new) or (f"{int(new[0]) - 1}{new[1:]}" if new[0] in "345678" else "")
+        old = renamed.get(new) or (f"{int(new[0]) + 1}{new[1:]}" if new[0] in "234567" else "")
         return (f'<span id="{old}"></span>' if old else "") + m.group(0)
     return re.sub(r'<(h[23]) id="([^"]+)"', add, body)
 
