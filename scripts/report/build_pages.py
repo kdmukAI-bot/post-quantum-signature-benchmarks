@@ -5,12 +5,13 @@ assets/fonts.css.
 
 It also writes assets/social-card.html, the source of the share preview image
 (assets/social-card.jpg, rendered by scripts/report/social_card.py), from the same chart
-data as Table 1b, and puts Open Graph and Twitter card tags on both pages.
+data as Table 1a, and puts Open Graph and Twitter card tags on both pages.
 
 Run from the repository root, after fill.py:
     .venv/bin/python -I scripts/report/build_pages.py
 """
 
+import hashlib
 import html
 import math
 import posixpath
@@ -30,7 +31,10 @@ ROOT = Path(__file__).resolve().parents[2]
 SITE_URL = "https://kdmukai-bot.github.io/post-quantum-signature-benchmarks/"
 CARD_IMAGE = "assets/social-card.jpg"
 CARD_SRC = ROOT / "assets" / "social-card.html"
-# Table 1b's chart as summary_chart drew it, for the share card and its alt text.
+# The share card's table (owner, 2026-12-12: Table 1a, each signature's typical time, in
+# place of Table 1b), and its chart as summary_chart drew it, for the card and its alt
+# text.
+CARD_TABLE = "1a"
 CARD = dict()
 SRC = ROOT / "results" / "combined_draft.md"
 OUT = ROOT / "index.html"
@@ -405,9 +409,9 @@ def summary_chart(title, heads, rows, is_group, table_html, steps=False):
     the other signing devices' get one color each, named in a key above the bars when a
     chart has both. No bar is cut short: a bar too short to see is a finding, and its
     value is printed. Every value is printed at its bar's tip in text color; the table
-    stays available behind a disclosure for screen readers and copying. Table 1b also goes
-    on the share card. A third column headed "Setup" (Tables 2a to 2e) goes on a second
-    line under each label.
+    stays available behind a disclosure for screen readers and copying. CARD_TABLE's chart
+    also goes on the share card. A third column headed "Setup" (Tables 2a to 2e) goes on a
+    second line under each label.
 
     Bar geometry is CSS calc, so the value labels keep fixed room at the right at any
     width: --pr holds the labels, --u is the plot's width, --x0 is the zero line.
@@ -499,8 +503,9 @@ def summary_chart(title, heads, rows, is_group, table_html, steps=False):
         out.append(f'<div class="cbar-row"><div class="cbar-name"><span>{it["name"]}</span>'
                    f'</div><div class="cbar-plot">{plot}</div></div>')
     out.append("</div>")
-    if re.match(r"\s*Table 1b\.", strip_tags(title)):
-        CARD.update(title=strip_tags(title), geo=geo, grid="\n".join(out[2:]),
+    if re.match(rf"\s*Table {CARD_TABLE}\.", strip_tags(title)):
+        CARD.update(title=" ".join(strip_tags(title).split()), geo=geo,
+                    grid="\n".join(out[2:]),
                     items=[(plain(it["name"]), it["val"]) for it in items
                            if it["kind"] != "group"])
     out.append(f"<details class=\"cbar-table\"><summary>Show as a table</summary>{table_html}"
@@ -528,10 +533,12 @@ def toc_html(toc, labels=None):
     return "\n".join(out)
 
 
-def share_tags(title, description, url, alt):
+def share_tags(title, description, url, alt, version):
     """Open Graph and Twitter card tags: the page's title and description, and the share
-    card image (1200x630) with its alt text."""
-    image = SITE_URL + CARD_IMAGE
+    card image (1200x630) with its alt text. The image address carries a version, a hash
+    of the card's source, so that sites which cache preview images by address fetch the
+    new card whenever it changes."""
+    image = f"{SITE_URL}{CARD_IMAGE}?v={version}"
     tags = [("name", "description", description), ("property", "og:type", "article"),
             ("property", "og:title", title), ("property", "og:description", description),
             ("property", "og:url", url), ("property", "og:image", image),
@@ -625,7 +632,7 @@ h1{ font-size:50px; line-height:1.04; letter-spacing:-.015em; font-weight:650;
 
 
 def social_card_html(page_title, n_boards):
-    """assets/social-card.html: the page title, then Table 1b's chart under the chart's
+    """assets/social-card.html: the page title, then CARD_TABLE's chart under the chart's
     own title, with a footer giving the board count and the site address. Dark by default;
     ?theme=light renders the light version from the same file, and ?scale=2 renders it at
     twice the size."""
@@ -636,7 +643,7 @@ def social_card_html(page_title, n_boards):
     host, path = SITE_URL.split("://", 1)[1].rstrip("/").split("/", 1)
     return f"""<!doctype html>
 <!-- Source of assets/social-card.jpg (1200x630), written by scripts/report/build_pages.py
-     from Table 1b's chart; render it with scripts/report/social_card.py. -->
+     from Table {CARD_TABLE}'s chart; render it with scripts/report/social_card.py. -->
 <html lang="en" data-theme="dark">
 <head>
 <meta charset="utf-8">
@@ -809,15 +816,17 @@ def main():
     m_desc = ("How the post-quantum signature benchmarks were built, run, timed, and "
               "checked.")
     kept, lost = keep_old_addresses(body)
+    card = social_card_html(title, n)
+    version = hashlib.sha256(card.encode()).hexdigest()[:10]
     OUT.write_text(page(title, standfirst, kept, toc, meta, prov,
                         {1: "Summary", 2: "Detail"},
-                        share_tags(title, desc, SITE_URL, alt)))
+                        share_tags(title, desc, SITE_URL, alt, version)))
     m_meta = [("Updated", updated), ("Revision", rev), ("Pages", pages)]
     m_full = f"{m_title}: {title}"
     (OUT.parent / "methods.html").write_text(
         page(m_full, "", m_body, m_toc, m_meta, prov,
-             share=share_tags(m_full, m_desc, SITE_URL + "methods.html", alt)))
-    CARD_SRC.write_text(social_card_html(title, n))
+             share=share_tags(m_full, m_desc, SITE_URL + "methods.html", alt, version)))
+    CARD_SRC.write_text(card)
     unresolved = sorted(set(
         re.findall(r'href="#([^"]+)"', body)) - ids) + sorted(set(
         re.findall(r'href="#([^"]+)"', m_body)) - m_ids)

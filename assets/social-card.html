@@ -1,6 +1,6 @@
 <!doctype html>
 <!-- Source of assets/social-card.jpg (1200x630), written by scripts/report/build_pages.py
-     from Table 1b's chart; render it with scripts/report/social_card.py. -->
+     from Table 1a's chart; render it with scripts/report/social_card.py. -->
 <html lang="en" data-theme="dark">
 <head>
 <meta charset="utf-8">
@@ -152,16 +152,14 @@ h1{ font-size:50px; line-height:1.04; letter-spacing:-.015em; font-weight:650;
 <body>
 <h1>Post-quantum signature benchmarks on SeedSigner-class hardware</h1>
 <figure class="cbars" style="--u:calc(100% - var(--pl) - var(--pr)); --x0:var(--pl)">
-<p class="chart-label">SHRINCS stateless signing time with hardware-accelerated hashing, seconds
-(shorter is faster)</p>
-<p class="cbar-key"><span><i class="ours"></i>SeedSigner ecosystem boards, optimized code</span><span><i class="other"></i>Other signing device, published figure</span></p>
+<p class="chart-label">Typical signing time on our five boards, by signature, ms (shorter is faster)</p>
+
 <div class="cbar-grid">
-<div class="cbar-row"><div class="cbar-name"><span>Pi Zero 2 W</span></div><div class="cbar-plot"><span class="cbar ours" style="left:var(--x0);width:calc(var(--u) * 0.0495)" title="Pi Zero 2 W: 0.225 s"></span><span class="cbar-val" style="left:calc(var(--x0) + var(--u) * 0.0495 + .45rem)">0.225 s</span></div></div>
-<div class="cbar-row"><div class="cbar-name"><span>Pi Zero</span></div><div class="cbar-plot"><span class="cbar ours" style="left:var(--x0);width:calc(var(--u) * 0.0835)" title="Pi Zero: 0.380 s"></span><span class="cbar-val" style="left:calc(var(--x0) + var(--u) * 0.0835 + .45rem)">0.380 s</span></div></div>
-<div class="cbar-row"><div class="cbar-name"><span>ESP32-P4</span></div><div class="cbar-plot"><span class="cbar ours" style="left:var(--x0);width:calc(var(--u) * 0.3407)" title="ESP32-P4: 1.55 s"></span><span class="cbar-val" style="left:calc(var(--x0) + var(--u) * 0.3407 + .45rem)">1.55 s</span></div></div>
-<div class="cbar-row"><div class="cbar-name"><span>ESP32-S3</span></div><div class="cbar-plot"><span class="cbar ours" style="left:var(--x0);width:calc(var(--u) * 0.4593)" title="ESP32-S3: 2.09 s"></span><span class="cbar-val" style="left:calc(var(--x0) + var(--u) * 0.4593 + .45rem)">2.09 s</span></div></div>
-<div class="cbar-row"><div class="cbar-name"><span>RP2350</span></div><div class="cbar-plot"><span class="cbar ours" style="left:var(--x0);width:calc(var(--u) * 0.5736)" title="RP2350: 2.61 s"></span><span class="cbar-val" style="left:calc(var(--x0) + var(--u) * 0.5736 + .45rem)">2.61 s</span></div></div>
-<div class="cbar-row"><div class="cbar-name"><span>COLDCARD Mk4/Mk5/Q</span></div><div class="cbar-plot"><span class="cbar other" style="left:var(--x0);width:calc(var(--u) * 1.0000)" title="COLDCARD Mk4/Mk5/Q: 4.55 s"></span><span class="cbar-val" style="left:calc(var(--x0) + var(--u) * 1.0000 + .45rem)">4.55 s</span></div></div>
+<div class="cbar-row"><div class="cbar-name"><span>SHRINCS, stateful, tree in memory</span></div><div class="cbar-plot"><span class="cbar ours" style="left:var(--x0);width:calc(var(--u) * 0.0008)" title="SHRINCS, stateful, tree in memory: 0.767 ms"></span><span class="cbar-val" style="left:calc(var(--x0) + var(--u) * 0.0008 + .45rem)">0.767 ms</span></div></div>
+<div class="cbar-row"><div class="cbar-name"><span>secp256k1, for comparison</span></div><div class="cbar-plot"><span class="cbar ours" style="left:var(--x0);width:calc(var(--u) * 0.0019)" title="secp256k1, for comparison: 1.77 ms"></span><span class="cbar-val" style="left:calc(var(--x0) + var(--u) * 0.0019 + .45rem)">1.77 ms</span></div></div>
+<div class="cbar-row"><div class="cbar-name"><span>P-521</span></div><div class="cbar-plot"><span class="cbar ours" style="left:var(--x0);width:calc(var(--u) * 0.0368)" title="P-521: 34.5 ms"></span><span class="cbar-val" style="left:calc(var(--x0) + var(--u) * 0.0368 + .45rem)">34.5 ms</span></div></div>
+<div class="cbar-row"><div class="cbar-name"><span>SHRINCS, stateful, tree rebuilt</span></div><div class="cbar-plot"><span class="cbar ours" style="left:var(--x0);width:calc(var(--u) * 0.2967)" title="SHRINCS, stateful, tree rebuilt: 278 ms"></span><span class="cbar-val" style="left:calc(var(--x0) + var(--u) * 0.2967 + .45rem)">278 ms</span></div></div>
+<div class="cbar-row"><div class="cbar-name"><span>SHRINCS, stateless, optimized code</span></div><div class="cbar-plot"><span class="cbar ours" style="left:var(--x0);width:calc(var(--u) * 1.0000)" title="SHRINCS, stateless, optimized code: 937 ms"></span><span class="cbar-val" style="left:calc(var(--x0) + var(--u) * 1.0000 + .45rem)">937 ms</span></div></div>
 </div>
 </figure>
 <div class="foot"><span>Benchmark &middot; 5 boards</span><span><b>kdmukai-bot.github.io/</b>post-quantum-signature-benchmarks</span></div>
