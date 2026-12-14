@@ -9,13 +9,13 @@
 <meta property="og:title" content="Post-quantum signature benchmarks on SeedSigner-class hardware">
 <meta property="og:description" content="Post-quantum signature schemes timed on five boards in the SeedSigner ecosystem and compared with published figures for other signing devices.">
 <meta property="og:url" content="https://kdmukai-bot.github.io/post-quantum-signature-benchmarks/">
-<meta property="og:image" content="https://kdmukai-bot.github.io/post-quantum-signature-benchmarks/assets/social-card.jpg?v=de0baefcdf">
+<meta property="og:image" content="https://kdmukai-bot.github.io/post-quantum-signature-benchmarks/assets/social-card.jpg?v=e9d101d52b">
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
-<meta property="og:image:alt" content="Bar chart: typical signing time on our five boards, by signature, ms (shorter is faster). SHRINCS, stateful, tree in memory 0.767 ms; secp256k1, for comparison 1.77 ms; P-521 34.5 ms; SHRINCS, stateful, tree rebuilt 278 ms; SHRINCS, stateless, optimized code 937 ms.">
+<meta property="og:image:alt" content="Bar chart: typical signing time on our five boards, by signature, ms (shorter is faster). SHRINCS, stateful, tree in memory 0.767 ms; secp256k1, for comparison 1.77 ms; P-521 34.5 ms; SHRINCS, stateful, tree rebuilt, optimized code 78.9 ms; SHRINCS, stateless, optimized code 937 ms.">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="twitter:image" content="https://kdmukai-bot.github.io/post-quantum-signature-benchmarks/assets/social-card.jpg?v=de0baefcdf">
-<meta name="twitter:image:alt" content="Bar chart: typical signing time on our five boards, by signature, ms (shorter is faster). SHRINCS, stateful, tree in memory 0.767 ms; secp256k1, for comparison 1.77 ms; P-521 34.5 ms; SHRINCS, stateful, tree rebuilt 278 ms; SHRINCS, stateless, optimized code 937 ms.">
+<meta name="twitter:image" content="https://kdmukai-bot.github.io/post-quantum-signature-benchmarks/assets/social-card.jpg?v=e9d101d52b">
+<meta name="twitter:image:alt" content="Bar chart: typical signing time on our five boards, by signature, ms (shorter is faster). SHRINCS, stateful, tree in memory 0.767 ms; secp256k1, for comparison 1.77 ms; P-521 34.5 ms; SHRINCS, stateful, tree rebuilt, optimized code 78.9 ms; SHRINCS, stateless, optimized code 937 ms.">
 <link rel="stylesheet" href="assets/fonts.css">
 <link rel="stylesheet" href="assets/series.css">
 <style>
@@ -138,7 +138,7 @@ hr.footnotes-sep{ border:0; border-top:1px solid var(--rule); margin:3rem 0 1rem
   <p class="eyebrow">Benchmark &middot; Post-quantum signatures on signing-device hardware</p>
   <h1>Post-quantum signature benchmarks on SeedSigner-class hardware</h1>
   <dl class="meta">
-    <div><dt>Updated</dt><dd>2026-12-12</dd></div>
+    <div><dt>Updated</dt><dd>2026-12-13</dd></div>
     <div><dt>Revision</dt><dd><span data-deploy-rev>working copy</span></dd></div>
     <div><dt>Boards</dt><dd>5</dd></div>
     <div><dt>Pages</dt><dd><a href="index.html">Results</a> &middot; <a href="methods.html">Methods</a></dd></div>
@@ -193,7 +193,7 @@ faster) <a class="fnref" href="#fn-60">[60]</a></figcaption>
 <div class="cbar-row"><div class="cbar-name"><span>SHRINCS, stateful, tree in memory</span></div><div class="cbar-plot"><span class="cbar ours" style="left:var(--x0);width:calc(var(--u) * 0.0008)" title="SHRINCS, stateful, tree in memory: 0.767 ms"></span><span class="cbar-val" style="left:calc(var(--x0) + var(--u) * 0.0008 + .45rem)">0.767 ms</span></div></div>
 <div class="cbar-row"><div class="cbar-name"><span>secp256k1, for comparison</span></div><div class="cbar-plot"><span class="cbar ours" style="left:var(--x0);width:calc(var(--u) * 0.0019)" title="secp256k1, for comparison: 1.77 ms"></span><span class="cbar-val" style="left:calc(var(--x0) + var(--u) * 0.0019 + .45rem)">1.77 ms</span></div></div>
 <div class="cbar-row"><div class="cbar-name"><span>P-521</span></div><div class="cbar-plot"><span class="cbar ours" style="left:var(--x0);width:calc(var(--u) * 0.0368)" title="P-521: 34.5 ms"></span><span class="cbar-val" style="left:calc(var(--x0) + var(--u) * 0.0368 + .45rem)">34.5 ms</span></div></div>
-<div class="cbar-row"><div class="cbar-name"><span>SHRINCS, stateful, tree rebuilt</span></div><div class="cbar-plot"><span class="cbar ours" style="left:var(--x0);width:calc(var(--u) * 0.2967)" title="SHRINCS, stateful, tree rebuilt: 278 ms"></span><span class="cbar-val" style="left:calc(var(--x0) + var(--u) * 0.2967 + .45rem)">278 ms</span></div></div>
+<div class="cbar-row"><div class="cbar-name"><span>SHRINCS, stateful, tree rebuilt, optimized code</span></div><div class="cbar-plot"><span class="cbar ours" style="left:var(--x0);width:calc(var(--u) * 0.0842)" title="SHRINCS, stateful, tree rebuilt, optimized code: 78.9 ms"></span><span class="cbar-val" style="left:calc(var(--x0) + var(--u) * 0.0842 + .45rem)">78.9 ms</span></div></div>
 <div class="cbar-row"><div class="cbar-name"><span>SHRINCS, stateless, optimized code</span></div><div class="cbar-plot"><span class="cbar ours" style="left:var(--x0);width:calc(var(--u) * 1.0000)" title="SHRINCS, stateless, optimized code: 937 ms"></span><span class="cbar-val" style="left:calc(var(--x0) + var(--u) * 1.0000 + .45rem)">937 ms</span></div></div>
 </div>
 <details class="cbar-table"><summary>Show as a table</summary><div class="tablewrap summary"><table>
@@ -219,8 +219,8 @@ faster)</caption>
 <td class="num">34.5</td>
 </tr>
 <tr>
-<td><span class="nw">SHRINCS,</span> <span class="nw">stateful,</span> <span class="nw">tree rebuilt</span></td>
-<td class="num">278</td>
+<td><span class="nw">SHRINCS,</span> <span class="nw">stateful,</span> <span class="nw">tree rebuilt,</span> <span class="nw">optimized code</span></td>
+<td class="num">78.9</td>
 </tr>
 <tr>
 <td><span class="nw">SHRINCS,</span> <span class="nw">stateless,</span> <span class="nw">optimized code</span></td>
@@ -460,8 +460,9 @@ the same algorithm as SHRINCS stateless signing and different parameters.</li>
 recommends for most uses. With the tree rebuilt, the signer first computes the key's tree
 again, because it was not kept in memory. The P-521 figures time ECDSA: as of 2026-12-09
 the design does not say which signature algorithm it would use. Optimized code signs P-521
-in 46.1 ms on one ESP32-S3 core (section 4.3). In the hybrid, P-521 takes at most 1.9% of
-the signing time at level 3.</p>
+in 46.1 ms on one ESP32-S3 core, and stateful SHRINCS with the tree rebuilt in 20.8 to 228
+ms on all cores (section 4.3). In the hybrid, P-521 takes at most 1.9% of the signing time
+at level 3.</p>
 <h3 id="verification-and-key-generation"><a class="anchor" href="#verification-and-key-generation">Verification and key generation</a></h3>
 <p>Tables 1f and 1g compare the signatures' verification and key generation the same way, at
 level 3 on one core.</p>
@@ -547,7 +548,7 @@ faster)</caption>
 4.4</a>). The full results, with run counts and
 every measured figure, are in <a href="#4-detailed-results">section 4</a>: <a href="#41-elliptic-curves-p-521-and-secp256k1">section
 4.1</a> for the elliptic curves, <a href="#42-stateful-shrincs-the-current-draft">section
-4.2</a> for stateful SHRINCS, and <a href="#43-optimized-code-stateless-shrincs-and-p-521">section
+4.2</a> for stateful SHRINCS, and <a href="#43-optimized-code-shrincs-and-p-521">section
 4.3</a> for optimized code.</p>
 <span id="3-boards-and-levels"></span><h2 id="2-boards-and-levels"><a class="anchor" href="#2-boards-and-levels"><span class="num">2</span>Boards and levels</a></h2>
 <h3 id="what-was-tested"><a class="anchor" href="#what-was-tested">What was tested</a></h3>
@@ -889,7 +890,7 @@ portable C.</li>
 <div class="cbar-row"><div class="cbar-name"><span>Level 2: the SHA unit, through ESP-IDF's driver <span class="cbar-sub">3.0 times as fast as the step before</span></span></div><div class="cbar-plot"><span class="cbar ours" style="left:var(--x0);width:calc(var(--u) * 0.3379)" title="Level 2: the SHA unit, through ESP-IDF&#x27;s driver 3.0 times as fast as the step before: 6.42 s"></span><span class="cbar-val" style="left:calc(var(--x0) + var(--u) * 0.3379 + .45rem)">6.42 s</span></div></div>
 <div class="cbar-row"><div class="cbar-name"><span>Level 3: the SHA unit's registers directly; IRAM; larger caches; <span class="whole">-O3</span> <span class="cbar-sub">1.3 times as fast as the step before</span></span></div><div class="cbar-plot"><span class="cbar ours" style="left:var(--x0);width:calc(var(--u) * 0.2574)" title="Level 3: the SHA unit&#x27;s registers directly; IRAM; larger caches; -O3 1.3 times as fast as the step before: 4.89 s"></span><span class="cbar-val" style="left:calc(var(--x0) + var(--u) * 0.2574 + .45rem)">4.89 s</span></div></div>
 <div class="cbar-ghead"><strong>Optimized code: the same signatures <a class="fnref" href="#fn-54">[54]</a></strong></div>
-<div class="cbar-row"><div class="cbar-name"><span>One core, still screen <a class="fnref" href="#fn-52">[52]</a> <span class="cbar-sub">2.3 times as fast as the step before</span></span></div><div class="cbar-plot"><span class="cbar ours" style="left:var(--x0);width:calc(var(--u) * 0.1126)" title="One core, still screen [52] 2.3 times as fast as the step before: 2.14 s"></span><span class="cbar-val" style="left:calc(var(--x0) + var(--u) * 0.1126 + .45rem)">2.14 s</span></div></div>
+<div class="cbar-row"><div class="cbar-name"><span>One core <span class="cbar-sub">2.3 times as fast as the step before</span></span></div><div class="cbar-plot"><span class="cbar ours" style="left:var(--x0);width:calc(var(--u) * 0.1121)" title="One core 2.3 times as fast as the step before: 2.13 s"></span><span class="cbar-val" style="left:calc(var(--x0) + var(--u) * 0.1121 + .45rem)">2.13 s</span></div></div>
 <div class="cbar-row"><div class="cbar-name"><span>Two cores, live progress bar <a class="fnref" href="#fn-58">[58]</a> <span class="cbar-sub">1.4 times as fast as the step before</span></span></div><div class="cbar-plot"><span class="cbar ours" style="left:var(--x0);width:calc(var(--u) * 0.0816)" title="Two cores, live progress bar [58] 1.4 times as fast as the step before: 1.55 s"></span><span class="cbar-val" style="left:calc(var(--x0) + var(--u) * 0.0816 + .45rem)">1.55 s</span></div></div>
 </div>
 <details class="cbar-table"><summary>Show as a table</summary><div class="tablewrap"><table>
@@ -922,8 +923,8 @@ portable C.</li>
 <tr class="gap" aria-hidden="true"><td colspan="3"></td></tr>
 <tr class="group"><td colspan="3"><strong>Optimized code: the same signatures <a class="fnref" href="#fn-54">[54]</a></strong></td></tr>
 <tr>
-<td class="child"><span class="nw">One core,</span> <span class="nw">still screen</span><span class="fnwrap"> <a class="fnref" href="#fn-52">[52]</a></span></td>
-<td class="num">2.14</td>
+<td class="child"><span class="nw">One core</span></td>
+<td class="num">2.13</td>
 <td class="num">2.3</td>
 </tr>
 <tr>
@@ -950,10 +951,10 @@ word first and then storing them takes 7% off signing. A chain step costs 531 cy
 128-bit vector unit (the PIE) computes four SHA-256 compressions at once, at 1,280
 cycles each against 4,150 for portable C. It takes FORS and then groups of four
 hypertree leaves, about 30% of the hashes. Two cores sign in 36% less time than one.</li>
-<li><strong>The progress bar:</strong> on two cores, signing takes 1.38 s on a still screen and 1.55 s
-with the bar.</li>
-<li><strong>Measured in the prototype application,</strong> which runs MicroPython, not in the benchmark
-harness <a class="fnref" href="#fn-52">[52]</a>.</li>
+<li><strong>Measured in the benchmark harness,</strong> which runs the signing code of a prototype
+signing application <a class="fnref" href="#fn-52">[52]</a>.</li>
+<li><strong>The progress bar:</strong> in that application, signing on two cores takes 1.38 s on a still
+screen and 1.55 s with the bar.</li>
 <li><strong>P-521 signing:</strong> at level 3, wolfSSL with its code in internal RAM signs ECDSA in 58.7
 ms, against 170 ms for mbedTLS in portable C. The prototype application signs Schnorr
 signatures over P-521 instead <a class="fnref" href="#fn-53">[53]</a>, with optimized code: mbedTLS's inversion,
@@ -1143,7 +1144,7 @@ proposal's signatures (shorter is faster)</figcaption>
 <div class="cbar-row"><div class="cbar-name"><span>secp256k1, for comparison <span class="cbar-sub">Schnorr (BIP340), level 3, one core</span></span></div><div class="cbar-plot"><span class="cbar ours" style="left:var(--x0);width:calc(var(--u) * 0.0016)" title="secp256k1, for comparison Schnorr (BIP340), level 3, one core: 0.351 ms"></span><span class="cbar-val" style="left:calc(var(--x0) + var(--u) * 0.0016 + .45rem)">0.351 ms</span></div></div>
 <div class="cbar-row"><div class="cbar-name"><span>SHRINCS, stateful, tree in memory <span class="cbar-sub">level 3, one core</span></span></div><div class="cbar-plot"><span class="cbar ours" style="left:var(--x0);width:calc(var(--u) * 0.0016)" title="SHRINCS, stateful, tree in memory level 3, one core: 0.357 ms"></span><span class="cbar-val" style="left:calc(var(--x0) + var(--u) * 0.0016 + .45rem)">0.357 ms</span></div></div>
 <div class="cbar-row"><div class="cbar-name"><span>P-521 <span class="cbar-sub">ECDSA, level 3, one core</span></span></div><div class="cbar-plot"><span class="cbar ours" style="left:var(--x0);width:calc(var(--u) * 0.0346)" title="P-521 ECDSA, level 3, one core: 7.79 ms"></span><span class="cbar-val" style="left:calc(var(--x0) + var(--u) * 0.0346 + .45rem)">7.79 ms</span></div></div>
-<div class="cbar-row"><div class="cbar-name"><span>SHRINCS, stateful, tree rebuilt <span class="cbar-sub">level 3, one core</span></span></div><div class="cbar-plot"><span class="cbar ours" style="left:var(--x0);width:calc(var(--u) * 0.6000)" title="SHRINCS, stateful, tree rebuilt level 3, one core: 135 ms"></span><span class="cbar-val" style="left:calc(var(--x0) + var(--u) * 0.6000 + .45rem)">135 ms</span></div></div>
+<div class="cbar-row"><div class="cbar-name"><span>SHRINCS, stateful, tree rebuilt <span class="cbar-sub">optimized code, four threads</span></span></div><div class="cbar-plot"><span class="cbar ours" style="left:var(--x0);width:calc(var(--u) * 0.0924)" title="SHRINCS, stateful, tree rebuilt optimized code, four threads: 20.8 ms"></span><span class="cbar-val" style="left:calc(var(--x0) + var(--u) * 0.0924 + .45rem)">20.8 ms</span></div></div>
 <div class="cbar-row"><div class="cbar-name"><span>SHRINCS, stateless <span class="cbar-sub">optimized code, four threads, live progress bar&nbsp;<a class="fnref" href="#fn-58">[58]</a></span></span></div><div class="cbar-plot"><span class="cbar ours" style="left:var(--x0);width:calc(var(--u) * 1.0000)" title="SHRINCS, stateless optimized code, four threads, live progress bar: 225 ms"></span><span class="cbar-val" style="left:calc(var(--x0) + var(--u) * 1.0000 + .45rem)">225 ms</span></div></div>
 </div>
 <details class="cbar-table"><summary>Show as a table</summary><div class="tablewrap summary"><table>
@@ -1174,8 +1175,8 @@ proposal's signatures (shorter is faster)</caption>
 </tr>
 <tr>
 <td><span class="nw">SHRINCS,</span> <span class="nw">stateful,</span> <span class="nw">tree rebuilt</span></td>
-<td class="num">135 ms</td>
-<td><span class="nw">level 3,</span> <span class="nw">one core</span></td>
+<td class="num">20.8 ms</td>
+<td><span class="nw">optimized code,</span> <span class="nw">four threads</span></td>
 </tr>
 <tr>
 <td><span class="nw">SHRINCS,</span> <span class="nw">stateless</span></td>
@@ -1193,7 +1194,7 @@ signatures (shorter is faster)</figcaption>
 <div class="cbar-row"><div class="cbar-name"><span>SHRINCS, stateful, tree in memory <span class="cbar-sub">level 3, one core</span></span></div><div class="cbar-plot"><span class="cbar ours" style="left:var(--x0);width:calc(var(--u) * 0.0020)" title="SHRINCS, stateful, tree in memory level 3, one core: 0.751 ms"></span><span class="cbar-val" style="left:calc(var(--x0) + var(--u) * 0.0020 + .45rem)">0.751 ms</span></div></div>
 <div class="cbar-row"><div class="cbar-name"><span>secp256k1, for comparison <span class="cbar-sub">Schnorr (BIP340), level 3, one core</span></span></div><div class="cbar-plot"><span class="cbar ours" style="left:var(--x0);width:calc(var(--u) * 0.0028)" title="secp256k1, for comparison Schnorr (BIP340), level 3, one core: 1.06 ms"></span><span class="cbar-val" style="left:calc(var(--x0) + var(--u) * 0.0028 + .45rem)">1.06 ms</span></div></div>
 <div class="cbar-row"><div class="cbar-name"><span>P-521 <span class="cbar-sub">ECDSA, level 3, one core</span></span></div><div class="cbar-plot"><span class="cbar ours" style="left:var(--x0);width:calc(var(--u) * 0.0426)" title="P-521 ECDSA, level 3, one core: 16.2 ms"></span><span class="cbar-val" style="left:calc(var(--x0) + var(--u) * 0.0426 + .45rem)">16.2 ms</span></div></div>
-<div class="cbar-row"><div class="cbar-name"><span>SHRINCS, stateful, tree rebuilt <span class="cbar-sub">level 3, one core</span></span></div><div class="cbar-plot"><span class="cbar ours" style="left:var(--x0);width:calc(var(--u) * 0.7105)" title="SHRINCS, stateful, tree rebuilt level 3, one core: 270 ms"></span><span class="cbar-val" style="left:calc(var(--x0) + var(--u) * 0.7105 + .45rem)">270 ms</span></div></div>
+<div class="cbar-row"><div class="cbar-name"><span>SHRINCS, stateful, tree rebuilt <span class="cbar-sub">optimized code, with the GPU</span></span></div><div class="cbar-plot"><span class="cbar ours" style="left:var(--x0);width:calc(var(--u) * 0.0761)" title="SHRINCS, stateful, tree rebuilt optimized code, with the GPU: 28.9 ms"></span><span class="cbar-val" style="left:calc(var(--x0) + var(--u) * 0.0761 + .45rem)">28.9 ms</span></div></div>
 <div class="cbar-row"><div class="cbar-name"><span>SHRINCS, stateless <span class="cbar-sub">optimized code, with the GPU, live progress bar&nbsp;<a class="fnref" href="#fn-56">[56]</a>&nbsp;<a class="fnref" href="#fn-58">[58]</a></span></span></div><div class="cbar-plot"><span class="cbar ours" style="left:var(--x0);width:calc(var(--u) * 1.0000)" title="SHRINCS, stateless optimized code, with the GPU, live progress bar [56]: 380 ms"></span><span class="cbar-val" style="left:calc(var(--x0) + var(--u) * 1.0000 + .45rem)">380 ms</span></div></div>
 </div>
 <details class="cbar-table"><summary>Show as a table</summary><div class="tablewrap summary"><table>
@@ -1224,8 +1225,8 @@ signatures (shorter is faster)</caption>
 </tr>
 <tr>
 <td><span class="nw">SHRINCS,</span> <span class="nw">stateful,</span> <span class="nw">tree rebuilt</span></td>
-<td class="num">270 ms</td>
-<td><span class="nw">level 3,</span> <span class="nw">one core</span></td>
+<td class="num">28.9 ms</td>
+<td><span class="nw">optimized code,</span> <span class="nw">with the GPU</span></td>
 </tr>
 <tr>
 <td><span class="nw">SHRINCS,</span> <span class="nw">stateless</span></td>
@@ -1243,7 +1244,7 @@ signatures (shorter is faster)</caption>
 <div class="cbar-row"><div class="cbar-name"><span>SHRINCS, stateful, tree in memory <span class="cbar-sub">level 3, one core</span></span></div><div class="cbar-plot"><span class="cbar ours" style="left:var(--x0);width:calc(var(--u) * 0.0006)" title="SHRINCS, stateful, tree in memory level 3, one core: 0.868 ms"></span><span class="cbar-val" style="left:calc(var(--x0) + var(--u) * 0.0006 + .45rem)">0.868 ms</span></div></div>
 <div class="cbar-row"><div class="cbar-name"><span>secp256k1, for comparison <span class="cbar-sub">Schnorr (BIP340), level 3, one core</span></span></div><div class="cbar-plot"><span class="cbar ours" style="left:var(--x0);width:calc(var(--u) * 0.0013)" title="secp256k1, for comparison Schnorr (BIP340), level 3, one core: 1.99 ms"></span><span class="cbar-val" style="left:calc(var(--x0) + var(--u) * 0.0013 + .45rem)">1.99 ms</span></div></div>
 <div class="cbar-row"><div class="cbar-name"><span>P-521 <span class="cbar-sub">ECDSA, level 3, one core</span></span></div><div class="cbar-plot"><span class="cbar ours" style="left:var(--x0);width:calc(var(--u) * 0.0379)" title="P-521 ECDSA, level 3, one core: 58.7 ms"></span><span class="cbar-val" style="left:calc(var(--x0) + var(--u) * 0.0379 + .45rem)">58.7 ms</span></div></div>
-<div class="cbar-row"><div class="cbar-name"><span>SHRINCS, stateful, tree rebuilt <span class="cbar-sub">level 3, one core</span></span></div><div class="cbar-plot"><span class="cbar ours" style="left:var(--x0);width:calc(var(--u) * 0.2039)" title="SHRINCS, stateful, tree rebuilt level 3, one core: 316 ms"></span><span class="cbar-val" style="left:calc(var(--x0) + var(--u) * 0.2039 + .45rem)">316 ms</span></div></div>
+<div class="cbar-row"><div class="cbar-name"><span>SHRINCS, stateful, tree rebuilt <span class="cbar-sub">optimized code, two cores</span></span></div><div class="cbar-plot"><span class="cbar ours" style="left:var(--x0);width:calc(var(--u) * 0.0819)" title="SHRINCS, stateful, tree rebuilt optimized code, two cores: 127 ms"></span><span class="cbar-val" style="left:calc(var(--x0) + var(--u) * 0.0819 + .45rem)">127 ms</span></div></div>
 <div class="cbar-row"><div class="cbar-name"><span>SHRINCS, stateless <span class="cbar-sub">optimized code, two cores, live progress bar&nbsp;<a class="fnref" href="#fn-52">[52]</a>&nbsp;<a class="fnref" href="#fn-58">[58]</a></span></span></div><div class="cbar-plot"><span class="cbar ours" style="left:var(--x0);width:calc(var(--u) * 1.0000)" title="SHRINCS, stateless optimized code, two cores, live progress bar [52]: 1.55 s"></span><span class="cbar-val" style="left:calc(var(--x0) + var(--u) * 1.0000 + .45rem)">1.55 s</span></div></div>
 </div>
 <details class="cbar-table"><summary>Show as a table</summary><div class="tablewrap summary"><table>
@@ -1274,8 +1275,8 @@ signatures (shorter is faster)</caption>
 </tr>
 <tr>
 <td><span class="nw">SHRINCS,</span> <span class="nw">stateful,</span> <span class="nw">tree rebuilt</span></td>
-<td class="num">316 ms</td>
-<td><span class="nw">level 3,</span> <span class="nw">one core</span></td>
+<td class="num">127 ms</td>
+<td><span class="nw">optimized code,</span> <span class="nw">two cores</span></td>
 </tr>
 <tr>
 <td><span class="nw">SHRINCS,</span> <span class="nw">stateless</span></td>
@@ -1293,7 +1294,7 @@ signatures (shorter is faster)</caption>
 <div class="cbar-row"><div class="cbar-name"><span>SHRINCS, stateful, tree in memory <span class="cbar-sub">level 3, one core</span></span></div><div class="cbar-plot"><span class="cbar ours" style="left:var(--x0);width:calc(var(--u) * 0.0004)" title="SHRINCS, stateful, tree in memory level 3, one core: 0.928 ms"></span><span class="cbar-val" style="left:calc(var(--x0) + var(--u) * 0.0004 + .45rem)">0.928 ms</span></div></div>
 <div class="cbar-row"><div class="cbar-name"><span>secp256k1, for comparison <span class="cbar-sub">Schnorr (BIP340), level 3, one core</span></span></div><div class="cbar-plot"><span class="cbar ours" style="left:var(--x0);width:calc(var(--u) * 0.0027)" title="secp256k1, for comparison Schnorr (BIP340), level 3, one core: 5.62 ms"></span><span class="cbar-val" style="left:calc(var(--x0) + var(--u) * 0.0027 + .45rem)">5.62 ms</span></div></div>
 <div class="cbar-row"><div class="cbar-name"><span>P-521 <span class="cbar-sub">ECDSA, optimized code, two cores</span></span></div><div class="cbar-plot"><span class="cbar ours" style="left:var(--x0);width:calc(var(--u) * 0.0156)" title="P-521 ECDSA, optimized code, two cores: 32.5 ms"></span><span class="cbar-val" style="left:calc(var(--x0) + var(--u) * 0.0156 + .45rem)">32.5 ms</span></div></div>
-<div class="cbar-row"><div class="cbar-name"><span>SHRINCS, stateful, tree rebuilt <span class="cbar-sub">level 3, one core</span></span></div><div class="cbar-plot"><span class="cbar ours" style="left:var(--x0);width:calc(var(--u) * 0.1574)" title="SHRINCS, stateful, tree rebuilt level 3, one core: 329 ms"></span><span class="cbar-val" style="left:calc(var(--x0) + var(--u) * 0.1574 + .45rem)">329 ms</span></div></div>
+<div class="cbar-row"><div class="cbar-name"><span>SHRINCS, stateful, tree rebuilt <span class="cbar-sub">optimized code, two cores</span></span></div><div class="cbar-plot"><span class="cbar ours" style="left:var(--x0);width:calc(var(--u) * 0.0837)" title="SHRINCS, stateful, tree rebuilt optimized code, two cores: 175 ms"></span><span class="cbar-val" style="left:calc(var(--x0) + var(--u) * 0.0837 + .45rem)">175 ms</span></div></div>
 <div class="cbar-row"><div class="cbar-name"><span>SHRINCS, stateless <span class="cbar-sub">optimized code, two cores, no display</span></span></div><div class="cbar-plot"><span class="cbar ours" style="left:var(--x0);width:calc(var(--u) * 1.0000)" title="SHRINCS, stateless optimized code, two cores, no display: 2.09 s"></span><span class="cbar-val" style="left:calc(var(--x0) + var(--u) * 1.0000 + .45rem)">2.09 s</span></div></div>
 </div>
 <details class="cbar-table"><summary>Show as a table</summary><div class="tablewrap summary"><table>
@@ -1324,8 +1325,8 @@ signatures (shorter is faster)</caption>
 </tr>
 <tr>
 <td><span class="nw">SHRINCS,</span> <span class="nw">stateful,</span> <span class="nw">tree rebuilt</span></td>
-<td class="num">329 ms</td>
-<td><span class="nw">level 3,</span> <span class="nw">one core</span></td>
+<td class="num">175 ms</td>
+<td><span class="nw">optimized code,</span> <span class="nw">two cores</span></td>
 </tr>
 <tr>
 <td><span class="nw">SHRINCS,</span> <span class="nw">stateless</span></td>
@@ -1343,7 +1344,7 @@ signatures (shorter is faster)</figcaption>
 <div class="cbar-row"><div class="cbar-name"><span>SHRINCS, stateful, tree in memory <span class="cbar-sub">level 3, one core</span></span></div><div class="cbar-plot"><span class="cbar ours" style="left:var(--x0);width:calc(var(--u) * 0.0005)" title="SHRINCS, stateful, tree in memory level 3, one core: 1.23 ms"></span><span class="cbar-val" style="left:calc(var(--x0) + var(--u) * 0.0005 + .45rem)">1.23 ms</span></div></div>
 <div class="cbar-row"><div class="cbar-name"><span>secp256k1, for comparison <span class="cbar-sub">Schnorr (BIP340), level 3, one core</span></span></div><div class="cbar-plot"><span class="cbar ours" style="left:var(--x0);width:calc(var(--u) * 0.0016)" title="secp256k1, for comparison Schnorr (BIP340), level 3, one core: 4.18 ms"></span><span class="cbar-val" style="left:calc(var(--x0) + var(--u) * 0.0016 + .45rem)">4.18 ms</span></div></div>
 <div class="cbar-row"><div class="cbar-name"><span>P-521 <span class="cbar-sub">ECDSA, level 3, one core</span></span></div><div class="cbar-plot"><span class="cbar ours" style="left:var(--x0);width:calc(var(--u) * 0.0238)" title="P-521 ECDSA, level 3, one core: 62.0 ms"></span><span class="cbar-val" style="left:calc(var(--x0) + var(--u) * 0.0238 + .45rem)">62.0 ms</span></div></div>
-<div class="cbar-row"><div class="cbar-name"><span>SHRINCS, stateful, tree rebuilt <span class="cbar-sub">level 3, one core</span></span></div><div class="cbar-plot"><span class="cbar ours" style="left:var(--x0);width:calc(var(--u) * 0.1690)" title="SHRINCS, stateful, tree rebuilt level 3, one core: 441 ms"></span><span class="cbar-val" style="left:calc(var(--x0) + var(--u) * 0.1690 + .45rem)">441 ms</span></div></div>
+<div class="cbar-row"><div class="cbar-name"><span>SHRINCS, stateful, tree rebuilt <span class="cbar-sub">optimized code, two cores</span></span></div><div class="cbar-plot"><span class="cbar ours" style="left:var(--x0);width:calc(var(--u) * 0.0874)" title="SHRINCS, stateful, tree rebuilt optimized code, two cores: 228 ms"></span><span class="cbar-val" style="left:calc(var(--x0) + var(--u) * 0.0874 + .45rem)">228 ms</span></div></div>
 <div class="cbar-row"><div class="cbar-name"><span>SHRINCS, stateless <span class="cbar-sub">optimized code, two cores, no display</span></span></div><div class="cbar-plot"><span class="cbar ours" style="left:var(--x0);width:calc(var(--u) * 1.0000)" title="SHRINCS, stateless optimized code, two cores, no display: 2.61 s"></span><span class="cbar-val" style="left:calc(var(--x0) + var(--u) * 1.0000 + .45rem)">2.61 s</span></div></div>
 </div>
 <details class="cbar-table"><summary>Show as a table</summary><div class="tablewrap summary"><table>
@@ -1374,8 +1375,8 @@ signatures (shorter is faster)</caption>
 </tr>
 <tr>
 <td><span class="nw">SHRINCS,</span> <span class="nw">stateful,</span> <span class="nw">tree rebuilt</span></td>
-<td class="num">441 ms</td>
-<td><span class="nw">level 3,</span> <span class="nw">one core</span></td>
+<td class="num">228 ms</td>
+<td><span class="nw">optimized code,</span> <span class="nw">two cores</span></td>
 </tr>
 <tr>
 <td><span class="nw">SHRINCS,</span> <span class="nw">stateless</span></td>
@@ -1393,9 +1394,10 @@ kept in memory.</li>
 of 2026-12-09). The ESP32-P4 prototype signs Schnorr signatures over P-521 instead <a class="fnref" href="#fn-53">[53]</a>,
 with optimized code, in 53.3 ms on two cores, including about 25 ms to verify each
 signature before returning it (Table 10).</li>
-<li><strong>Every figure with its run count:</strong> Table 8 for SHRINCS stateless signing, Table 6 for
-stateful SHRINCS, Table 3 for P-521 at each level, Table 34 for secp256k1, and Table 10
-for P-521 with optimized code. How each board reached its stateless time is in <a href="#3-optimizations-by-board">section
+<li><strong>Every figure with its run count:</strong> Table 8a for SHRINCS stateless signing, Table 6 for
+stateful SHRINCS, Table 8b for key generation and stateful signing with optimized code,
+Table 3 for P-521 at each level, Table 34 for secp256k1, and Table 10 for P-521 with
+optimized code. How each board reached its stateless time is in <a href="#3-optimizations-by-board">section
 3</a>.</li>
 </ul>
 <span id="37-elliptic-curves-p-521-and-secp256k1"></span><span id="47-elliptic-curves-p-521-and-secp256k1"></span><h3 id="41-elliptic-curves-p-521-and-secp256k1"><a class="anchor" href="#41-elliptic-curves-p-521-and-secp256k1">4.1 Elliptic curves: P-521 and secp256k1</a></h3>
@@ -1958,6 +1960,8 @@ over 100 messages; the others are means <a class="fnref" href="#fn-49">[49]</a>.
 <li><strong>Keeping the tree costs one build:</strong> building the whole tree, to keep it in memory,
 takes within 2% of signing with the tree rebuilt, so the table does not repeat it; those
 figures are in summary.csv.</li>
+<li><strong>Optimized code</strong> signs with the tree rebuilt in 20.8 to 228 ms on all cores (section
+4.3, Table 8b).</li>
 </ul>
 <div class="tablewrap wide"><table>
 <caption>Table 7. SHRINCS peak stack and heap, bytes: level 3, one core (UXMSS, depth 255)</caption>
@@ -2047,14 +2051,16 @@ figures are in summary.csv.</li>
 <p>The heap holds the signature, in a buffer for the largest one (4,619 bytes stateful, 5,777
 stateless), and, where the tree is kept, its 8,160 bytes. The stack and heap used to load
 the key beforehand are not counted.</p>
-<span id="39-optimized-code-stateless-shrincs-and-p-521"></span><span id="49-optimized-code-stateless-shrincs-and-p-521"></span><h3 id="43-optimized-code-stateless-shrincs-and-p-521"><a class="anchor" href="#43-optimized-code-stateless-shrincs-and-p-521">4.3 Optimized code: stateless SHRINCS and P-521</a></h3>
-<p>Optimized code changes the signing code for SHRINCS stateless signing on all five boards
-and for P-521 signing on two. Every signature equals the unmodified code's, byte for byte
-<a class="fnref" href="#fn-54">[54]</a>. Each board keeps its level-3 safeguards. The changes were not analyzed for side
-channels <a class="fnref" href="#fn-55">[55]</a>. <a href="#3-optimizations-by-board">Section 3</a> gives each board's steps and what
-changed in each; this section gives the full figures and the detail, by kind of change.</p>
+<span id="39-optimized-code-stateless-shrincs-and-p-521"></span><span id="43-optimized-code-stateless-shrincs-and-p-521"></span><span id="49-optimized-code-stateless-shrincs-and-p-521"></span><h3 id="43-optimized-code-shrincs-and-p-521"><a class="anchor" href="#43-optimized-code-shrincs-and-p-521">4.3 Optimized code: SHRINCS and P-521</a></h3>
+<p>Optimized code changes the code for SHRINCS stateless signing and key generation, and for
+the stateful path's key generation and signing with the tree rebuilt, on all five boards,
+and for P-521 signing on two. Every signature and key equals the unmodified code's, byte
+for byte <a class="fnref" href="#fn-54">[54]</a>. Each board keeps its level-3 safeguards. The changes were not analyzed for
+side channels <a class="fnref" href="#fn-55">[55]</a>. <a href="#3-optimizations-by-board">Section 3</a> gives each board's steps and
+what changed in each; this section gives the full figures and the detail, by kind of
+change.</p>
 <div class="tablewrap wide"><table>
-<caption>Table 8. SHRINCS stateless signing on five boards: level 3 and optimized code, mean
+<caption>Table 8a. SHRINCS stateless signing on five boards: level 3 and optimized code, mean
 seconds</caption>
 <thead>
 <tr>
@@ -2083,8 +2089,8 @@ seconds</caption>
 <tr>
 <td><span class="nw">ESP32-P4</span><span class="fnwrap"> <a class="fnref" href="#fn-52">[52]</a></span></td>
 <td class="num">4.89</td>
-<td class="num">2.14</td>
-<td class="num">1.38 (two cores)</td>
+<td class="num">2.13</td>
+<td class="num">1.36 (two cores)</td>
 <td class="num">1.55</td>
 </tr>
 <tr>
@@ -2105,15 +2111,13 @@ seconds</caption>
 </table></div>
 <ul>
 <li><strong>One core and all cores:</strong> no display, as at level 3. Means of 100 signatures over
-inputs 0 to 99 on the Pi boards, and of 10 over inputs 0 to 9 on the ESP32-S3 and the
-RP2350. The ESP32-P4's figures come from a prototype application, with a still screen
-<a class="fnref" href="#fn-52">[52]</a>.</li>
+inputs 0 to 99 on the Pi boards, and of 10 over inputs 0 to 9 on the ESP32-P4, the
+ESP32-S3, and the RP2350.</li>
 <li><strong>With a live progress bar:</strong> the setup SeedSigner would ship. The bar is redrawn about
 10 times a second while the board signs on all of its cores, the Pi Zero with its GPU
 <a class="fnref" href="#fn-58">[58]</a>.</li>
-<li><strong>Key generation</strong> runs through the same hashing code on the ESP32-P4, ESP32-S3, and
-RP2350: 0.395, 0.432, and 0.589 s on one core, against 0.794, 0.938, and 1.24 s at level
-3. On the Pi boards, key generation is level 3's.</li>
+<li><strong>Key generation and stateful signing with the tree rebuilt</strong> use the same code and
+cores: Table 8b.</li>
 </ul>
 <p><strong>Where the signing time goes.</strong> A stateless signature takes about 1.71 million SHA-256
 compressions <a class="fnref" href="#fn-57">[57]</a>, and on every board nearly all of the signing time is spent in them:</p>
@@ -2156,7 +2160,7 @@ same time. Table 9 gives the result per hash on one core.</p>
 <td><span class="nw">ESP32-P4</span></td>
 <td class="num">400 MHz</td>
 <td class="num">1,140</td>
-<td class="num">604</td>
+<td class="num">602</td>
 </tr>
 <tr>
 <td><span class="nw">ESP32-S3</span></td>
@@ -2258,6 +2262,130 @@ accelerator. It takes about 312 of the 2,044 leaves, and signing takes 11% less 
 part of each FORS tree, in plain C, about ten times as slowly as the SHA unit. Signing
 takes 7% less time.</li>
 </ul>
+<p><strong>Key generation and the stateful path.</strong> Key generation's stateless part builds the top
+tree: 512 WOTS+ public keys, the leaves that signing keeps <a class="fnref" href="#fn-57">[57]</a>. The stateful part, and
+stateful signing with the tree rebuilt, compute the key's 256 one-time keys (WOTS+C: 32
+chains of 15 steps each, then one hash of the chain ends) and fold them up the tree. These
+keys do not depend on one another, so each board shares them out as it shares the
+hypertree's leaves when it signs, through the same hashing code:</p>
+<ul>
+<li><strong>Pi Zero 2 W:</strong> four threads share the top tree's leaves and the one-time keys.</li>
+<li><strong>Pi Zero:</strong> the GPU computes the chains, with signing's GPU programs: one launch for
+every chain's secret value, then the chain steps, in 8 launches for the top tree and 4
+for the one-time keys. The ARM hashes each key's chain ends as its launch finishes and
+builds the trees. Each launch costs about 1 ms of mailbox call, so fewer launches finish
+sooner, until the ARM has to wait for the GPU: for the one-time keys, 4 launches were
+faster than 1, 2, or 8. On the ARM alone, the chains use the ARM chain code of signing.</li>
+<li><strong>ESP32-P4:</strong> the first core computes one-time keys on the SHA unit, two chains at a
+time, and the second core computes groups of four in the vector unit, as in signing.</li>
+<li><strong>ESP32-S3:</strong> the second core computes whole one-time keys in plain C, from the end of
+the list while the first core works from its start on the SHA unit; for the top tree, it
+computes 3 of each WOTS+ key's 35 chains, as in signing. By our estimate, the stateless
+part is within about 1% of what two cores can reach this way: the first core takes 354
+cycles per compression, close to the SHA unit's floor, and the second core's plain C is
+about a tenth as fast, which gives about 0.394 s. A faster hash on the second core is
+the only larger lever, and one twice as fast would save only about 8%, so none was
+tried. The SHA unit serves one core at a time, so the second core cannot share it.</li>
+<li><strong>RP2350:</strong> the second core computes top-tree leaves and one-time keys in software with
+OpenSSL's SHA-256 assembly, from the end of the list, while the first core works from
+its start on the accelerator, as in signing. The stateless part takes 0.527 s on two
+cores and 0.588 s on one.</li>
+</ul>
+<div class="tablewrap wide"><table>
+<caption>Table 8b. SHRINCS key generation and stateful signing with the tree rebuilt on five
+boards: level 3 and optimized code, ms</caption>
+<thead>
+<tr>
+<th><span class="nw">Operation</span></th>
+<th class="num"><span class="nw">Pi Zero 2</span> <span class="nw">W</span></th>
+<th class="num"><span class="nw">Pi Zero</span></th>
+<th class="num"><span class="nw">ESP32-P4</span></th>
+<th class="num"><span class="nw">ESP32-S3</span></th>
+<th class="num"><span class="nw">RP2350</span></th>
+</tr>
+</thead>
+<tbody>
+<tr class="group"><td colspan="6"><strong>Key generation, stateless part alone</strong></td></tr>
+<tr>
+<td class="child"><span class="nw">Level 3,</span> <span class="nw">one core</span></td>
+<td class="num">323</td>
+<td class="num">656</td>
+<td class="num">794</td>
+<td class="num">938</td>
+<td class="num">1,240</td>
+</tr>
+<tr>
+<td class="child"><span class="nw">Optimized code,</span> <span class="nw">one core</span><span class="fnwrap"> <a class="fnref" href="#fn-62">[62]</a></span></td>
+<td class="num">173</td>
+<td class="num">516</td>
+<td class="num">391</td>
+<td class="num">432</td>
+<td class="num">588</td>
+</tr>
+<tr>
+<td class="child"><span class="nw">Optimized code,</span> <span class="nw">all cores</span><span class="fnwrap"> <a class="fnref" href="#fn-62">[62]</a></span></td>
+<td class="num">44.0</td>
+<td class="num">58.3</td>
+<td class="num">278</td>
+<td class="num">396</td>
+<td class="num">527</td>
+</tr>
+<tr class="gap" aria-hidden="true"><td colspan="6"></td></tr>
+<tr class="group"><td colspan="6"><strong>Key generation, stateful and stateless parts</strong></td></tr>
+<tr>
+<td class="child"><span class="nw">Level 3,</span> <span class="nw">one core</span></td>
+<td class="num">458</td>
+<td class="num">931</td>
+<td class="num">1,110</td>
+<td class="num">1,270</td>
+<td class="num">1,680</td>
+</tr>
+<tr>
+<td class="child"><span class="nw">Optimized code,</span> <span class="nw">one core</span><span class="fnwrap"> <a class="fnref" href="#fn-62">[62]</a></span></td>
+<td class="num">253</td>
+<td class="num">761</td>
+<td class="num">569</td>
+<td class="num">622</td>
+<td class="num">848</td>
+</tr>
+<tr>
+<td class="child"><span class="nw">Optimized code,</span> <span class="nw">all cores</span><span class="fnwrap"> <a class="fnref" href="#fn-62">[62]</a></span></td>
+<td class="num">64.6</td>
+<td class="num">88.1</td>
+<td class="num">404</td>
+<td class="num">571</td>
+<td class="num">753</td>
+</tr>
+<tr class="gap" aria-hidden="true"><td colspan="6"></td></tr>
+<tr class="group"><td colspan="6"><strong>Stateful signing, tree rebuilt</strong></td></tr>
+<tr>
+<td class="child"><span class="nw">Level 3,</span> <span class="nw">one core</span></td>
+<td class="num">135</td>
+<td class="num">270</td>
+<td class="num">316</td>
+<td class="num">329</td>
+<td class="num">441</td>
+</tr>
+<tr>
+<td class="child"><span class="nw">Optimized code,</span> <span class="nw">one core</span><span class="fnwrap"> <a class="fnref" href="#fn-62">[62]</a></span></td>
+<td class="num">79.9</td>
+<td class="num">237</td>
+<td class="num">178</td>
+<td class="num">190</td>
+<td class="num">257</td>
+</tr>
+<tr>
+<td class="child"><span class="nw">Optimized code,</span> <span class="nw">all cores</span><span class="fnwrap"> <a class="fnref" href="#fn-62">[62]</a></span></td>
+<td class="num">20.8</td>
+<td class="num">28.9</td>
+<td class="num">127</td>
+<td class="num">175</td>
+<td class="num">228</td>
+</tr>
+</tbody>
+</table></div>
+<p>Building the whole tree, to keep it in memory, takes within 2% of signing with the tree
+rebuilt, as at level 3; those figures are in summary.csv.</p>
 <p><strong>The progress bar.</strong> SeedSigner shows a progress bar while it signs, redrawn about 10
 times a second <a class="fnref" href="#fn-58">[58]</a>. Drawing it takes processor time from signing:</p>
 <ul>
@@ -2266,7 +2394,8 @@ times a second <a class="fnref" href="#fn-58">[58]</a>. Drawing it takes process
 almost nothing, but three threads take longer than four.</li>
 <li><strong>Pi Zero:</strong> the one ARM core draws the bar too. In the prototype application, signing
 with the GPU takes 0.334 s on a still screen and 0.380 s with the bar.</li>
-<li><strong>ESP32-P4:</strong> 1.38 s on a still screen and 1.55 s with the bar, on two cores.</li>
+<li><strong>ESP32-P4:</strong> in the prototype application <a class="fnref" href="#fn-52">[52]</a>, signing on two cores takes 1.38 s on a
+still screen and 1.55 s with the bar.</li>
 </ul>
 <p><strong>Costs and limits.</strong></p>
 <ul>
@@ -2382,7 +2511,7 @@ takes about 25 ms of the 53 ms on two cores.</li>
 <p>Every timed operation of the signatures in the proposal of section 1, on five boards.</p>
 <div class="tablewrap wide"><table>
 <caption>Table 11. The proposal's signatures on five boards: level 3, one core, except the
-optimized-code row</caption>
+optimized-code rows</caption>
 <thead>
 <tr>
 <th><span class="nw">Signature</span></th>
@@ -2410,6 +2539,14 @@ optimized-code row</caption>
 <td class="num">316 ms</td>
 <td class="num">329 ms</td>
 <td class="num">441 ms</td>
+</tr>
+<tr>
+<td class="child"><span class="nw">SHRINCS,</span> <span class="nw">stateful,</span> <span class="nw">tree rebuilt,</span> <span class="nw">optimized code,</span> <span class="nw">all cores</span><span class="fnwrap"> <a class="fnref" href="#fn-62">[62]</a></span></td>
+<td class="num">20.8 ms</td>
+<td class="num">28.9 ms</td>
+<td class="num">127 ms</td>
+<td class="num">175 ms</td>
+<td class="num">228 ms</td>
 </tr>
 <tr>
 <td class="child"><span class="nw">SHRINCS,</span> <span class="nw">stateless</span><span class="fnwrap"> <a class="fnref" href="#fn-3">[3]</a></span></td>
@@ -2496,12 +2633,28 @@ optimized-code row</caption>
 <td class="num">1.68 s</td>
 </tr>
 <tr>
+<td class="child"><span class="nw">SHRINCS,</span> <span class="nw">stateful and stateless parts,</span> <span class="nw">optimized code,</span> <span class="nw">all cores</span><span class="fnwrap"> <a class="fnref" href="#fn-62">[62]</a></span></td>
+<td class="num">64.6 ms</td>
+<td class="num">88.1 ms</td>
+<td class="num">404 ms</td>
+<td class="num">571 ms</td>
+<td class="num">753 ms</td>
+</tr>
+<tr>
 <td class="child"><span class="nw">SHRINCS,</span> <span class="nw">stateless part alone</span><span class="fnwrap"> <a class="fnref" href="#fn-3">[3]</a></span></td>
 <td class="num">323 ms</td>
 <td class="num">656 ms</td>
 <td class="num">794 ms</td>
 <td class="num">938 ms</td>
 <td class="num">1.24 s</td>
+</tr>
+<tr>
+<td class="child"><span class="nw">SHRINCS,</span> <span class="nw">stateless part alone,</span> <span class="nw">optimized code,</span> <span class="nw">all cores</span><span class="fnwrap"> <a class="fnref" href="#fn-62">[62]</a></span></td>
+<td class="num">44.0 ms</td>
+<td class="num">58.3 ms</td>
+<td class="num">278 ms</td>
+<td class="num">396 ms</td>
+<td class="num">527 ms</td>
 </tr>
 <tr>
 <td class="child"><span class="nw">P-521</span></td>
@@ -2522,9 +2675,11 @@ optimized-code row</caption>
 </tbody>
 </table></div>
 <p>The stateful figures are for a key that signs up to 256 times this way; &quot;tree in memory&quot;
-and &quot;tree rebuilt&quot; are as in Table 1d. The P-521 figures time ECDSA, and the secp256k1
-figures Schnorr signatures (BIP340). The hybrid's figures add two measured times; the
-combination itself was not run.</p>
+and &quot;tree rebuilt&quot; are as in Table 1d. The optimized-code row for stateless signing shows
+each board in the setup it would ship with <a class="fnref" href="#fn-58">[58]</a>; the other optimized-code rows, all cores
+without a display <a class="fnref" href="#fn-62">[62]</a>. The P-521 figures time ECDSA, and the secp256k1 figures Schnorr
+signatures (BIP340). The hybrid's figures add two measured times; the combination itself
+was not run.</p>
 <h2 id="5-other-schemes-and-settings"><a class="anchor" href="#5-other-schemes-and-settings"><span class="num">5</span>Other schemes and settings</a></h2>
 <p>The benchmark timed more than the proposal's signatures, and this section holds the rest:
 the hash-based schemes in Blockstream's Jade code (SLH-DSA-SHA2-128s, SPHINCS+ 2^40,
@@ -7579,7 +7734,7 @@ in Table 1b: the SHA-256 units of the ESP32-P4, ESP32-S3, RP2350, and the COLDCA
 STM32L4S5, the Pi Zero's GPU, and the Pi Zero 2 W's vector instructions (NEON), as its
 chip has no SHA-256 hardware. In Table 1c, Blockstream's code hashes in portable C on
 every device, the Jade Plus included (Table 21's notes). Our boards: optimized code in
-the setup each board would ship with <a class="fnref" href="#fn-58">[58]</a>, from Table 8; chips and clocks in section
+the setup each board would ship with <a class="fnref" href="#fn-58">[58]</a>, from Table 8a; chips and clocks in section
 2.1. With Blockstream's code as published (level 3, one core), they are in section 5.1
 and Table 20. Blockstream's tests: its published averages of 100 executions, timed on
 the host over each device's USB interface, which includes data transfer and any display
@@ -7906,25 +8061,28 @@ average. The expected number is 6.22 million, at which the same speed gives abou
 s, the figure to compare with our boards' expected values. A mean over 100 messages has
 a standard error of about 10%, and that applies to Blockstream's averages in this row
 too.</li>
-<li id="fn-52">[52] The ESP32-P4's optimized-code figures come from a prototype signing application
+<li id="fn-52">[52] The ESP32-P4's optimized code comes from a prototype signing application
 (<a href="https://github.com/kdmukAI-bot/seedsigner-p2mr-prototype">seedsigner-p2mr-prototype</a>),
-not from the benchmark harness. It runs MicroPython 1.27.0 on ESP-IDF v5.5.5, on the
-board of section 2.1 with its display attached, and makes whole SHRINCS stateless
-signatures in the draft's format. Its display task runs on core 0; on one core, signing
-runs on core 1 alone. Signing: one signature per boot, over 3 boots (its
-<code>scripts/time_boots.py</code>), timed from the call in MicroPython to its return, which
-includes the application's verification of the signature. Key generation: one run of its
-<code>scripts/time_ops.py</code>. The application's keys have a stateful tree of depth zero, which
-the current draft does not allow; stateless signing does not depend on it.</li>
+which runs MicroPython 1.27.0 on ESP-IDF v5.5.5 and makes whole SHRINCS stateless
+signatures in the draft's format. The benchmark harness runs the same signing code,
+copied from the application's commit 0b3108b (<code>harness/esp-idf/main/p4/</code>), and gives the
+board's figures with no display, as on the other boards. The figures with a still screen
+and with the progress bar come from the application itself, signing on two cores on the
+board of section 2.1 with its display attached (its display task runs on core 0): one
+signature per boot, over 3 boots (its <code>scripts/time_boots.py</code>), timed from the call in
+MicroPython to its return, which includes the application's verification of the
+signature.</li>
 <li id="fn-53">[53] Schnorr signatures as BIP340 defines them, carried over to P-521, as the SHRINCSnet
 test network's node defines them. No standard defines this scheme. Signing from the
 secret key alone, without the stored public key, takes about 27.2 ms longer on one core
 or two: the time to compute the public key. Medians of 5 runs per boot, over 4 boots, on
 a still screen (the prototype application's <code>scripts/time_p521.py</code>).</li>
 <li id="fn-54">[54] Every optimized-code signature from the benchmark harness equals the unmodified
-code's for the same key and message, byte for byte, and passes slhdsa-c's verifier: 740
-signatures, over all 100 reference messages on the Pi boards and messages 0 to 9 on the
-ESP32-S3 and the RP2350. The ESP32-S3's P-521 outputs equal those of its level-3 mbedTLS
+code's for the same key and message, byte for byte, and passes slhdsa-c's verifier:
+1,100 signatures, over all 100 reference messages on the Pi boards and messages 0 to 9
+on the ESP32-S3 and the RP2350. Its keys, kept trees, and stateful signatures equal the
+unmodified code's for the same inputs, byte for byte (760 outputs), and each stateful
+signature verifies. The ESP32-S3's P-521 outputs equal those of its level-3 mbedTLS
 build for all 100 inputs (400 outputs). The prototype application's keys and stateless
 signatures equal those of the reference code in bitcoin/bips pull request #2407 for four
 keys, and on both the ESP32-P4 and the Pi Zero its keys and signatures equal its desktop
@@ -7946,25 +8104,26 @@ next GPU program.</li>
 </li>
 <li id="fn-56">[56] The Pi Zero reaches its GPU through the firmware's mailbox driver (<code>/dev/vcio</code>,
 kernel option <code>CONFIG_BCM_VCIO</code>), which SeedSigner OS's Pi Zero kernel leaves out. Its
-GPU figures come from a development kernel with that option and the same user space; its
-ARM-only figures, from SeedSigner OS's kernel (the same build took 0.3% less on the
-development kernel). The GPU work uses 3.8 MB of the firmware's 32 MB of GPU memory. The
-figure with the progress bar comes from the prototype application of <a class="fnref" href="#fn-52">[52]</a>, on the Pi
-Zero with its display: 0.380 s is the mean of 9 signatures, three in each of three
-processes (its <code>scripts/pi_timing.py</code>), timed from the call into the signer to its
-return, which includes the application's verification of the signature.</li>
+GPU figures, and its ARM-only key generation and stateful figures, come from a
+development kernel with that option and the same user space; its ARM-only signing
+figures, from SeedSigner OS's kernel (the same build took 0.3% less on the development
+kernel). The GPU work uses 3.8 MB of the firmware's 32 MB of GPU memory. The figure with
+the progress bar comes from the prototype application of <a class="fnref" href="#fn-52">[52]</a>, on the Pi Zero with its
+display: 0.380 s is the mean of 9 signatures, three in each of three processes (its
+<code>scripts/pi_timing.py</code>), timed from the call into the signer to its return, which
+includes the application's verification of the signature.</li>
 <li id="fn-57">[57] The SHRINCS draft's own count of SHA-256 compressions per stateless signature,
 1,707,229 on average (bitcoin/bips pull request #2407). Keeping the top tree's leaves
 removes 512 × 570 = 291,840 of them: per leaf, 35 secret values, 525 chain steps, and 10
 compressions of its WOTS+ public key.</li>
-<li id="fn-58">[58] Table 1b and Table 11's optimized-code row show each board in the setup it would
-ship with. Pi Zero 2 W, Pi Zero, and ESP32-P4: all cores (the Pi Zero with its GPU),
-with SeedSigner's signing screen on the board's display and its progress bar redrawn
-about 10 times a second. On the Pi Zero 2 W, the benchmark harness signed on four
-threads while a second process drew that screen with SeedSigner's LVGL display module,
-at 9.8 frames a second: 300 signatures, inputs 0 to 99 three times, with no throttling
-(at most 70 °C). The Pi Zero and the ESP32-P4: the prototype application <a class="fnref" href="#fn-52">[52]</a> <a class="fnref" href="#fn-56">[56]</a>.
-ESP32-S3 and RP2350, which have no SeedSigner application: both cores, no display.</li>
+<li id="fn-58">[58] Table 1b and Table 11's optimized-code row for stateless signing show each board in
+the setup it would ship with. Pi Zero 2 W, Pi Zero, and ESP32-P4: all cores (the Pi Zero
+with its GPU), with SeedSigner's signing screen on the board's display and its progress
+bar redrawn about 10 times a second. On the Pi Zero 2 W, the benchmark harness signed on
+four threads while a second process drew that screen with SeedSigner's LVGL display
+module, at 9.8 frames a second: 300 signatures, inputs 0 to 99 three times, with no
+throttling (at most 70 °C). The Pi Zero and the ESP32-P4: the prototype application <a class="fnref" href="#fn-52">[52]</a>
+<a class="fnref" href="#fn-56">[56]</a>. ESP32-S3 and RP2350, which have no SeedSigner application: both cores, no display.</li>
 <li id="fn-59">[59] 21Fruits posted this figure on Delving Bitcoin (topic 3338, post 180, 2026-12-10)
 for their own C implementation of the SHRINCS draft
 (<a href="https://github.com/21Fruits/shrincs-c">shrincs-c</a>), which they call unreviewed
@@ -7978,18 +8137,28 @@ software SHA-256 16.0 s (<code>results/published/21fruits-delving_2026-12-10.csv
 fifth root of their product), a typical board's time that no one board's figure
 dominates. Each signature is timed in its fastest measured setup. SHRINCS stateless
 signing: optimized code, in the setup each board would ship with <a class="fnref" href="#fn-58">[58]</a>, from Table 1b.
-The others were not optimized: level 3, one core, stateful SHRINCS from Table 1d, P-521
-(ECDSA) from Table 1e, and secp256k1 Schnorr signatures (BIP340) from Table 11.</li>
+Stateful SHRINCS with the tree rebuilt: optimized code on all cores without a display
+<a class="fnref" href="#fn-62">[62]</a>, from Table 11. The others were not optimized: level 3, one core, stateful SHRINCS
+with the tree in memory from Table 1d, P-521 (ECDSA) from Table 1e, and secp256k1
+Schnorr signatures (BIP340) from Table 11.</li>
 <li id="fn-61">[61] Tables 1f and 1g: for each signature, the geometric mean of our five boards' times,
 as in Table 1a <a class="fnref" href="#fn-60">[60]</a>, at level 3 on one core, from Table 11. Stateful SHRINCS
 verification: the key's largest signature. Stateful SHRINCS key generation makes both
 parts of a key, the stateful tree and the stateless part; the stateless part alone is
-what a signer that only signs statelessly needs.</li>
+what a signer that only signs statelessly needs. Optimized key generation is in Tables
+8b and 11.</li>
+<li id="fn-62">[62] Table 8b, and Table 11's optimized-code rows for key generation and for stateful
+signing with the tree rebuilt: no display. One core: one thread on the Pi Zero 2 W, the
+ARM core alone on the Pi Zero, and the first core on the others. All cores: four threads
+on the Pi Zero 2 W, the Pi Zero with its GPU, and two cores on the others. Means of 100
+runs over inputs 0 to 99 for the stateless part on the Pi boards, and of 10 over inputs
+0 to 9 for the rest, as at level 3.</li>
 </ul>
 <span id="5-not-measured"></span><span id="6-not-measured"></span><h2 id="7-not-measured"><a class="anchor" href="#7-not-measured"><span class="num">7</span>Not measured</a></h2>
 <ul>
-<li><strong>The current SHRINCS draft's stateful path on two cores, or with part of the tree
-kept:</strong> our implementation runs on one core and keeps either every node or none.</li>
+<li><strong>The current SHRINCS draft's stateful path with part of the tree kept, or signing with
+the tree in memory on more than one core:</strong> our implementation keeps either every node
+or none, and signs with the tree in memory on one core.</li>
 <li><strong>Storing the stateful counter:</strong> a signer has to save it before each stateful
 signature. That cost depends on the storage, and no figure here includes it.</li>
 <li><strong>Schnorr signatures over P-521 in the benchmark harness, and the hybrid as one
@@ -8006,10 +8175,10 @@ the ARMv6 Pi Zero, and a native-precision figure would need a second implementat
 <li><strong>The Pi Zero 2 W in 64-bit mode, or Blockstream's code on more than two of its cores:</strong>
 SeedSigner OS runs it in 32-bit mode, and Blockstream's dual-core code assumes one
 helper task. Optimized code runs on four threads (section 4.3).</li>
-<li><strong>Optimized code for the stateful path, and for P-521 on the Pi boards and the RP2350:</strong>
-not attempted. At level 3, stateful SHRINCS signs in 0.357 to 1.23 ms with the key's
-tree in memory, and these boards sign with P-521 in 62.0 ms or less, against seconds for
-stateless SHRINCS.</li>
+<li><strong>Optimized code for stateful signing with the tree in memory, and for P-521 on the Pi
+boards and the RP2350:</strong> not attempted. At level 3, stateful SHRINCS signs in 0.357 to
+1.23 ms with the key's tree in memory, and these boards sign with P-521 in 62.0 ms or
+less, against seconds for stateless SHRINCS.</li>
 <li><strong>Side channels of the optimized code:</strong> no analysis and no timing-leak test <a class="fnref" href="#fn-55">[55]</a>.</li>
 <li><strong>Lattice code in IRAM on the ESP32 boards or in SRAM on the RP2350:</strong> at level 3 the
 lattice code stays in flash, because IRAM placement would compete for internal RAM with
@@ -8116,6 +8285,20 @@ now 34 and 35. Table 34 (published as 23) now shows secp256k1 only, since Table 
 gives P-521's level-3 figures with their libraries, and Table 6 (published as 28)
 leaves out the time to build each tree, which is within 2% of signing with the tree
 rebuilt. Links to the old section addresses still work.</li>
+<li>2026-12-13: optimized key generation, and optimized stateful signing with the tree
+rebuilt, on all five boards (section 4.3 and the new Table 8b; new rows in Table 11).
+Tables 1a and 2a to 2e now take stateful signing with the tree rebuilt from optimized
+code. The ESP32-S3's and RP2350's optimized figures for the stateless part of key
+generation now come from builds that include the stateful code: on two cores, the
+ESP32-S3's moves from 0.398 to 0.396 s (the same code, placed differently), and the
+RP2350's from 0.589 to 0.527 s, because its second core now takes part. The ESP32-P4's
+optimized figures without a display now come from the benchmark harness, which runs the
+prototype application's signing code <a class="fnref" href="#fn-52">[52]</a>, instead of the application on a still screen:
+signing moves from 2.14 to 2.13 s on one core and from 1.38 to 1.36 s on two, and the
+stateless part of key generation from 0.395 to 0.391 s on one core and from 0.285 to
+0.278 s on two. Its figures with the progress bar and its P-521 figures still come from
+the application. Section 4.3 is now &quot;Optimized code: SHRINCS and P-521&quot;, and Table 8 is
+now Table 8a; links to the old section address still work.</li>
 </ul>
 
 

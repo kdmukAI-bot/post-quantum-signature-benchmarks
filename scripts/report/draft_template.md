@@ -85,7 +85,8 @@ The stateful figures are for a key that signs up to 256 times this way, the size
 recommends for most uses. With the tree rebuilt, the signer first computes the key's tree
 again, because it was not kept in memory. The P-521 figures time ECDSA: as of 2026-12-09 the
 design does not say which signature algorithm it would use. Optimized code signs P-521 in
-{{r7.ms esp32s3 one p521_sign}} ms on one ESP32-S3 core (section 4.3). In the hybrid, P-521
+{{r7.ms esp32s3 one p521_sign}} ms on one ESP32-S3 core, and stateful SHRINCS with the tree
+rebuilt in {{r7.fastrange sbip_sign_u255}} ms on all cores (section 4.3). In the hybrid, P-521
 takes at most {{r5.share p521_sign}}% of the signing time at level 3.
 
 ### Verification and key generation
@@ -107,7 +108,7 @@ Each board's figures for every operation, and the hybrid's sums, are in Table 11
 counts and every measured figure, are in [section 4](#4-detailed-results):
 [section 4.1](#41-elliptic-curves-p-521-and-secp256k1) for the elliptic curves,
 [section 4.2](#42-stateful-shrincs-the-current-draft) for stateful SHRINCS, and
-[section 4.3](#43-optimized-code-stateless-shrincs-and-p-521) for optimized code.
+[section 4.3](#43-optimized-code-shrincs-and-p-521) for optimized code.
 
 ## 2. Boards and levels
 
@@ -244,10 +245,10 @@ ESP32-S3 and the ESP32-P4.
   128-bit vector unit (the PIE) computes four SHA-256 compressions at once, at 1,280 cycles
   each against 4,150 for portable C. It takes FORS and then groups of four hypertree leaves,
   about 30% of the hashes. Two cores sign in 36% less time than one.
-- **The progress bar:** on two cores, signing takes {{r7.s esp32p4 all}} s on a still screen
-  and {{r7.s esp32p4 bar}} s with the bar.
-- **Measured in the prototype application,** which runs MicroPython, not in the benchmark
-  harness [52].
+- **Measured in the benchmark harness,** which runs the signing code of a prototype signing
+  application [52].
+- **The progress bar:** in that application, signing on two cores takes
+  {{r7.s esp32p4 appstill}} s on a still screen and {{r7.s esp32p4 bar}} s with the bar.
 - **P-521 signing:** at level 3, wolfSSL with its code in internal RAM signs ECDSA in
   {{r5.ms esp32p4 3 p521_sign}} ms, against {{r5.ms esp32p4 1 p521_sign}} ms for mbedTLS in
   portable C. The prototype application signs Schnorr signatures over P-521 instead [53],
@@ -362,9 +363,9 @@ signatures (shorter is faster)**
   of 2026-12-09). The ESP32-P4 prototype signs Schnorr signatures over P-521 instead [53],
   with optimized code, in {{r7.ms esp32p4 all p521_sign}} ms on two cores, including about
   25 ms to verify each signature before returning it (Table 10).
-- **Every figure with its run count:** Table 8 for SHRINCS stateless signing, Table 6 for
-  stateful SHRINCS, Table 3 for P-521 at each level, Table 34 for secp256k1, and Table 10 for
-P-521 with
+- **Every figure with its run count:** Table 8a for SHRINCS stateless signing, Table 6 for
+  stateful SHRINCS, Table 8b for key generation and stateful signing with optimized code,
+  Table 3 for P-521 at each level, Table 34 for secp256k1, and Table 10 for P-521 with
   optimized code. How each board reached its stateless time is in [section
   3](#3-optimizations-by-board).
 
@@ -477,6 +478,8 @@ each time. Both are timed. A signer could also keep part of the tree; that was n
 - **Keeping the tree costs one build:** building the whole tree, to keep it in memory, takes
   within {{r6.buildgap}}% of signing with the tree rebuilt, so the table does not repeat it;
   those figures are in summary.csv.
+- **Optimized code** signs with the tree rebuilt in {{r7.fastrange sbip_sign_u255}} ms on
+  all cores (section 4.3, Table 8b).
 
 **Table 7. SHRINCS peak stack and heap, bytes: level 3, one core (UXMSS, depth 255)**
 
@@ -486,29 +489,28 @@ The heap holds the signature, in a buffer for the largest one (4,619 bytes state
 stateless), and, where the tree is kept, its 8,160 bytes. The stack and heap used to load the
 key beforehand are not counted.
 
-### 4.3 Optimized code: stateless SHRINCS and P-521
+### 4.3 Optimized code: SHRINCS and P-521
 
-Optimized code changes the signing code for SHRINCS stateless signing on all five boards and
-for P-521 signing on two. Every signature equals the unmodified code's, byte for byte [54].
+Optimized code changes the code for SHRINCS stateless signing and key generation, and for
+the stateful path's key generation and signing with the tree rebuilt, on all five boards,
+and for P-521 signing on two. Every signature and key equals the unmodified code's, byte for
+byte [54].
 Each board keeps its level-3 safeguards. The changes were not analyzed for side channels
 [55]. [Section 3](#3-optimizations-by-board) gives each board's steps and what changed
 in each; this section gives the full figures and the detail, by kind of change.
 
-**Table 8. SHRINCS stateless signing on five boards: level 3 and optimized code, mean
+**Table 8a. SHRINCS stateless signing on five boards: level 3 and optimized code, mean
 seconds**
 
 {{r7.table8}}
 
 - **One core and all cores:** no display, as at level 3. Means of 100 signatures over inputs
-  0 to 99 on the Pi boards, and of 10 over inputs 0 to 9 on the ESP32-S3 and the RP2350. The
-  ESP32-P4's figures come from a prototype application, with a still screen [52].
+  0 to 99 on the Pi boards, and of 10 over inputs 0 to 9 on the ESP32-P4, the ESP32-S3, and
+  the RP2350.
 - **With a live progress bar:** the setup SeedSigner would ship. The bar is redrawn about 10
   times a second while the board signs on all of its cores, the Pi Zero with its GPU [58].
-- **Key generation** runs through the same hashing code on the ESP32-P4, ESP32-S3, and
-  RP2350: {{r7.v esp32p4 one sphincs40_keygen}}, {{r7.v esp32s3 one sphincs40_keygen}}, and
-  {{r7.v rp2350 one sphincs40_keygen}} s on one core, against {{r7.l3 esp32p4 keygen}},
-  {{r7.l3 esp32s3 keygen}}, and {{r7.l3 rp2350 keygen}} s at level 3. On the Pi boards, key
-  generation is level 3's.
+- **Key generation and stateful signing with the tree rebuilt** use the same code and
+  cores: Table 8b.
 
 **Where the signing time goes.** A stateless signature takes about 1.71 million SHA-256
 compressions [57], and on every board nearly all of the signing time is spent in them:
@@ -617,6 +619,44 @@ schedule are computed once per chain, and each step runs rounds 5 to 63 only.
   part of each FORS tree, in plain C, about ten times as slowly as the SHA unit. Signing
   takes 7% less time.
 
+**Key generation and the stateful path.** Key generation's stateless part builds the top
+tree: 512 WOTS+ public keys, the leaves that signing keeps [57]. The stateful part, and
+stateful signing with the tree rebuilt, compute the key's 256 one-time keys (WOTS+C: 32
+chains of 15 steps each, then one hash of the chain ends) and fold them up the tree. These
+keys do not depend on one another, so each board shares them out as it shares the
+hypertree's leaves when it signs, through the same hashing code:
+
+- **Pi Zero 2 W:** four threads share the top tree's leaves and the one-time keys.
+- **Pi Zero:** the GPU computes the chains, with signing's GPU programs: one launch for
+  every chain's secret value, then the chain steps, in 8 launches for the top tree and 4
+  for the one-time keys. The ARM hashes each key's chain ends as its launch finishes and
+  builds the trees. Each launch costs about 1 ms of mailbox call, so fewer launches finish
+  sooner, until the ARM has to wait for the GPU: for the one-time keys, 4 launches were
+  faster than 1, 2, or 8. On the ARM alone, the chains use the ARM chain code of signing.
+- **ESP32-P4:** the first core computes one-time keys on the SHA unit, two chains at a
+  time, and the second core computes groups of four in the vector unit, as in signing.
+- **ESP32-S3:** the second core computes whole one-time keys in plain C, from the end of
+  the list while the first core works from its start on the SHA unit; for the top tree,
+  it computes 3 of each WOTS+ key's 35 chains, as in signing. By our estimate, the
+  stateless part is within about 1% of what two cores can reach this way: the first core
+  takes 354 cycles per compression, close to the SHA unit's floor, and the second core's
+  plain C is about a tenth as fast, which gives about 0.394 s. A faster hash on the second
+  core is the only larger lever, and one twice as fast would save only about 8%, so none
+  was tried. The SHA unit serves one core at a time, so the second core cannot share it.
+- **RP2350:** the second core computes top-tree leaves and one-time keys in software with
+  OpenSSL's SHA-256 assembly, from the end of the list, while the first core works from
+  its start on the accelerator, as in signing. The stateless part takes
+  {{r7.v rp2350 all sphincs40_keygen}} s on two cores and {{r7.v rp2350 one sphincs40_keygen}}
+  s on one.
+
+**Table 8b. SHRINCS key generation and stateful signing with the tree rebuilt on five
+boards: level 3 and optimized code, ms**
+
+{{r5.table8b}}
+
+Building the whole tree, to keep it in memory, takes within {{r7.buildgap}}% of signing with
+the tree rebuilt, as at level 3; those figures are in summary.csv.
+
 **The progress bar.** SeedSigner shows a progress bar while it signs, redrawn about 10 times
 a second [58]. Drawing it takes processor time from signing:
 
@@ -626,8 +666,8 @@ a second [58]. Drawing it takes processor time from signing:
 - **Pi Zero:** the one ARM core draws the bar too. In the prototype application, signing
   with the GPU takes {{r7.s pi0w appstill}} s on a still screen and {{r7.s pi0w bar}} s with
   the bar.
-- **ESP32-P4:** {{r7.s esp32p4 all}} s on a still screen and {{r7.s esp32p4 bar}} s with the
-  bar, on two cores.
+- **ESP32-P4:** in the prototype application [52], signing on two cores takes
+  {{r7.s esp32p4 appstill}} s on a still screen and {{r7.s esp32p4 bar}} s with the bar.
 
 **Costs and limits.**
 
@@ -697,12 +737,14 @@ Level 3 is the fastest library's figure: mbedTLS for signing and wolfSSL for ver
 Every timed operation of the signatures in the proposal of section 1, on five boards.
 
 **Table 11. The proposal's signatures on five boards: level 3, one core, except the
-optimized-code row**
+optimized-code rows**
 
 {{r5.table11}}
 
 The stateful figures are for a key that signs up to 256 times this way; "tree in memory" and
-"tree rebuilt" are as in Table 1d. The P-521 figures time ECDSA, and the secp256k1 figures
+"tree rebuilt" are as in Table 1d. The optimized-code row for stateless signing shows each
+board in the setup it would ship with [58]; the other optimized-code rows, all cores without
+a display [62]. The P-521 figures time ECDSA, and the secp256k1 figures
 Schnorr signatures (BIP340). The hybrid's figures add two measured times; the combination
 itself was not run.
 
@@ -1630,7 +1672,7 @@ curve's fastest code is wider because libsecp256k1 is tuned for its one curve.
   STM32L4S5, the Pi Zero's GPU, and the Pi Zero 2 W's vector instructions (NEON), as its
   chip has no SHA-256 hardware. In Table 1c, Blockstream's code hashes in portable C on
   every device, the Jade Plus included (Table 21's notes). Our boards: optimized
-  code in the setup each board would ship with [58], from Table 8; chips and clocks in
+  code in the setup each board would ship with [58], from Table 8a; chips and clocks in
   section 2.1.
   With Blockstream's code as published (level 3, one core), they are in section 5.1 and
   Table 20. Blockstream's tests: its published averages of 100
@@ -1951,16 +1993,16 @@ curve's fastest code is wider because libsecp256k1 is tuned for its one curve.
   expected number is 6.22 million, at which the same speed gives about 10.4 s, the figure to
   compare with our boards' expected values. A mean over 100 messages has a standard error of
   about 10%, and that applies to Blockstream's averages in this row too.
-- [52] The ESP32-P4's optimized-code figures come from a prototype signing application
+- [52] The ESP32-P4's optimized code comes from a prototype signing application
   ([seedsigner-p2mr-prototype](https://github.com/kdmukAI-bot/seedsigner-p2mr-prototype)),
-  not from the benchmark harness. It runs MicroPython 1.27.0 on ESP-IDF v5.5.5, on the board
-  of section 2.1 with its display attached, and makes whole SHRINCS stateless signatures in
-  the draft's format. Its display task runs on core 0; on one core, signing runs on core 1
-  alone. Signing: one signature per boot, over 3 boots (its `scripts/time_boots.py`), timed
-  from the call in MicroPython to its return, which includes the application's verification
-  of the signature. Key generation: one run of its `scripts/time_ops.py`. The application's
-  keys have a stateful tree of depth zero, which the current draft does not allow;
-  stateless signing does not depend on it.
+  which runs MicroPython 1.27.0 on ESP-IDF v5.5.5 and makes whole SHRINCS stateless
+  signatures in the draft's format. The benchmark harness runs the same signing code, copied
+  from the application's commit 0b3108b (`harness/esp-idf/main/p4/`), and gives the board's
+  figures with no display, as on the other boards. The figures with a still screen and with
+  the progress bar come from the application itself, signing on two cores on the board of
+  section 2.1 with its display attached (its display task runs on core 0): one signature
+  per boot, over 3 boots (its `scripts/time_boots.py`), timed from the call in MicroPython
+  to its return, which includes the application's verification of the signature.
 - [53] Schnorr signatures as BIP340 defines them, carried over to P-521, as the SHRINCSnet
   test network's node defines them. No standard defines this scheme. Signing from the secret
   key alone, without the stored public key, takes about {{r7.ms esp32p4 one p521_pubkey}} ms
@@ -1969,7 +2011,9 @@ curve's fastest code is wider because libsecp256k1 is tuned for its one curve.
 - [54] Every optimized-code signature from the benchmark harness equals the unmodified
   code's for the same key and message, byte for byte, and passes slhdsa-c's verifier:
   {{r7.checked sl}} signatures, over all 100 reference messages on the Pi boards and messages
-  0 to 9 on the ESP32-S3 and the RP2350. The ESP32-S3's P-521 outputs equal those of its
+  0 to 9 on the ESP32-S3 and the RP2350. Its keys, kept trees, and stateful signatures equal
+  the unmodified code's for the same inputs, byte for byte ({{r7.checked keys}} outputs), and
+  each stateful signature verifies. The ESP32-S3's P-521 outputs equal those of its
   level-3 mbedTLS build for all 100 inputs ({{r7.checked p521}} outputs). The prototype
   application's keys and stateless signatures equal those of the reference code in
   bitcoin/bips pull request #2407 for four keys, and on both the ESP32-P4 and the Pi Zero
@@ -1987,10 +2031,10 @@ curve's fastest code is wider because libsecp256k1 is tuned for its one curve.
     zeroed after use. The GPU's registers and caches keep the last values until the next GPU
     program.
 - [56] The Pi Zero reaches its GPU through the firmware's mailbox driver (`/dev/vcio`, kernel
-  option `CONFIG_BCM_VCIO`), which SeedSigner OS's Pi Zero kernel leaves out. Its GPU figures
-  come from a development kernel with that option and the same user space; its ARM-only
-  figures, from SeedSigner OS's kernel (the same build took 0.3% less on the development
-  kernel). The GPU work uses 3.8 MB of the firmware's 32 MB of GPU memory. The figure with
+  option `CONFIG_BCM_VCIO`), which SeedSigner OS's Pi Zero kernel leaves out. Its GPU
+  figures, and its ARM-only key generation and stateful figures, come from a development
+  kernel with that option and the same user space; its ARM-only signing figures, from
+  SeedSigner OS's kernel (the same build took 0.3% less on the development kernel). The GPU work uses 3.8 MB of the firmware's 32 MB of GPU memory. The figure with
   the progress bar comes from the prototype application of [52], on the Pi Zero with its
   display: {{r7.v pi0w bar sphincs40_sign}} s is the mean of 9 signatures, three in each of
   three processes (its `scripts/pi_timing.py`), timed from the call into the signer to its
@@ -1999,8 +2043,8 @@ curve's fastest code is wider because libsecp256k1 is tuned for its one curve.
   1,707,229 on average (bitcoin/bips pull request #2407). Keeping the top tree's leaves removes
   512 × 570 = 291,840 of them: per leaf, 35 secret values, 525 chain steps, and 10
   compressions of its WOTS+ public key.
-- [58] Table 1b and Table 11's optimized-code row show each board in the setup it would ship
-  with. Pi Zero 2 W, Pi Zero, and ESP32-P4: all cores (the Pi Zero with its GPU), with
+- [58] Table 1b and Table 11's optimized-code row for stateless signing show each board in
+  the setup it would ship with. Pi Zero 2 W, Pi Zero, and ESP32-P4: all cores (the Pi Zero with its GPU), with
   SeedSigner's signing screen on the board's display and its progress bar redrawn about 10
   times a second. On the Pi Zero 2 W, the benchmark harness signed on four threads while a
   second process drew that screen with SeedSigner's LVGL display module, at 9.8 frames a
@@ -2019,19 +2063,28 @@ curve's fastest code is wider because libsecp256k1 is tuned for its one curve.
 - [60] Table 1a: for each signature, the geometric mean of our five boards' times (the fifth
   root of their product), a typical board's time that no one board's figure dominates. Each
   signature is timed in its fastest measured setup. SHRINCS stateless signing: optimized
-  code, in the setup each board would ship with [58], from Table 1b. The others were not
-  optimized: level 3, one core, stateful SHRINCS from Table 1d, P-521 (ECDSA) from Table 1e,
-  and secp256k1 Schnorr signatures (BIP340) from Table 11.
+  code, in the setup each board would ship with [58], from Table 1b. Stateful SHRINCS with
+  the tree rebuilt: optimized code on all cores without a display [62], from Table 11. The
+  others were not optimized: level 3, one core, stateful SHRINCS with the tree in memory
+  from Table 1d, P-521 (ECDSA) from Table 1e, and secp256k1 Schnorr signatures (BIP340) from
+  Table 11.
 - [61] Tables 1f and 1g: for each signature, the geometric mean of our five boards' times, as
   in Table 1a [60], at level 3 on one core, from Table 11. Stateful SHRINCS verification: the
   key's largest signature. Stateful SHRINCS key generation makes both parts of a key, the
   stateful tree and the stateless part; the stateless part alone is what a signer that only
-  signs statelessly needs.
+  signs statelessly needs. Optimized key generation is in Tables 8b and 11.
+- [62] Table 8b, and Table 11's optimized-code rows for key generation and for stateful
+  signing with the tree rebuilt: no display. One core: one thread on the Pi Zero 2 W, the
+  ARM core alone on the Pi Zero, and the first core on the others. All cores: four threads
+  on the Pi Zero 2 W, the Pi Zero with its GPU, and two cores on the others. Means of 100
+  runs over inputs 0 to 99 for the stateless part on the Pi boards, and of 10 over inputs 0
+  to 9 for the rest, as at level 3.
 
 ## 7. Not measured
 
-- **The current SHRINCS draft's stateful path on two cores, or with part of the tree kept:**
-  our implementation runs on one core and keeps either every node or none.
+- **The current SHRINCS draft's stateful path with part of the tree kept, or signing with
+  the tree in memory on more than one core:** our implementation keeps either every node or
+  none, and signs with the tree in memory on one core.
 - **Storing the stateful counter:** a signer has to save it before each stateful signature.
   That cost depends on the storage, and no figure here includes it.
 - **Schnorr signatures over P-521 in the benchmark harness, and the hybrid as one
@@ -2048,8 +2101,8 @@ curve's fastest code is wider because libsecp256k1 is tuned for its one curve.
 - **The Pi Zero 2 W in 64-bit mode, or Blockstream's code on more than two of its cores:**
   SeedSigner OS runs it in 32-bit mode, and Blockstream's dual-core code assumes one helper
   task. Optimized code runs on four threads (section 4.3).
-- **Optimized code for the stateful path, and for P-521 on the Pi boards and the RP2350:** not
-  attempted. At level 3, stateful SHRINCS signs in {{r6.range 3 signk_u255}} ms with the
+- **Optimized code for stateful signing with the tree in memory, and for P-521 on the Pi
+  boards and the RP2350:** not attempted. At level 3, stateful SHRINCS signs in {{r6.range 3 signk_u255}} ms with the
   key's tree in memory, and these boards sign with P-521 in {{r5.ms rp2350 3 p521_sign}} ms or
   less, against seconds for stateless SHRINCS.
 - **Side channels of the optimized code:** no analysis and no timing-leak test [55].
@@ -2155,6 +2208,22 @@ No published figure has been corrected for an error. Additions and changes:
   level-3 figures with their libraries, and Table 6 (published as 28) leaves out the time to
   build each tree, which is within {{r6.buildgap}}% of signing with the tree rebuilt. Links
   to the old section addresses still work.
+- 2026-12-13: optimized key generation, and optimized stateful signing with the tree
+  rebuilt, on all five boards (section 4.3 and the new Table 8b; new rows in Table 11).
+  Tables 1a and 2a to 2e now take stateful signing with the tree rebuilt from optimized code.
+  The ESP32-S3's and RP2350's optimized figures for the stateless part of key generation
+  now come from builds that include the stateful code: on two cores, the ESP32-S3's moves
+  from 0.398 to {{r7.fast esp32s3 sphincs40_keygen}} s (the same code, placed differently),
+  and the RP2350's from 0.589 to {{r7.fast rp2350 sphincs40_keygen}} s, because its second
+  core now takes part. The ESP32-P4's optimized figures without a display now come from the
+  benchmark harness, which runs the prototype application's signing code [52], instead of
+  the application on a still screen: signing moves from 2.14 to
+  {{r7.v esp32p4 one sphincs40_sign}} s on one core and from 1.38 to
+  {{r7.v esp32p4 all sphincs40_sign}} s on two, and the stateless part of key generation from
+  0.395 to {{r7.v esp32p4 one sphincs40_keygen}} s on one core and from 0.285 to
+  {{r7.v esp32p4 all sphincs40_keygen}} s on two. Its figures with the progress bar and its P-521
+  figures still come from the application. Section 4.3 is now "Optimized code: SHRINCS and
+  P-521", and Table 8 is now Table 8a; links to the old section address still work.
 
 ## Appendix: methods
 
@@ -2283,21 +2352,37 @@ and the RP2350, and only in the one-core build on the Pi Zero 2 W.
   each board's level-3 options. Blockstream's two-core code paths stay compiled out.
   `scripts/r7_build_all.sh` makes every board's optimized builds and lists their options.
 - **Pi boards:** a signer of our own (`harness/linux/x_slh/`) stands in for slhdsa-c's
-  signing function for SHA-256 parameter sets with n = 16; verification is slhdsa-c's.
+  signing and key generation functions for SHA-256 parameter sets with n = 16;
+  verification is slhdsa-c's.
   Threads share the tree work, and the output does not depend on their number. The Pi
   Zero's GPU code is in `harness/linux/x_gpu/`.
 - **ESP32-S3 and RP2350:** a hook in the harness's hash-based code routes F, H, PRF, the
   WOTS+ chains, and the public-key compression to code that drives the SHA-256 hardware
   directly.
+- **ESP32-P4:** the prototype application's copies of five slhdsa-c files [52] replace the
+  originals in the build (`harness/esp-idf/main/p4/`). They drive the SHA unit through its
+  registers and, on two cores, hash four at a time in the second core's vector unit.
+  `harness/esp-idf/main/sha256_compress_p4.c` connects them to the harness and computes the
+  stateful tree's one-time keys the same way.
+- **The stateful path:** the harness's stateful code (`harness/common/shrincs_bip/`)
+  hands the one-time keys that a tree needs to the board's own function in one call
+  (`PQB_SSF_LEAVES`), which shares them out over the board's cores, threads, or GPU, and
+  then folds them up the tree.
+- **Timing between builds:** except on the ESP32-P4, the signing figures come from builds
+  without the key generation and stateful changes. The builds that add them (`scripts/r7_build_all.sh`)
+  sign the same inputs within {{r7.layout}}% of those figures on the same kernel, with the
+  same signing code placed differently by the linker.
 - **The top tree's leaves:** slhdsa-c's `slh_keygen_internal()` returns them and
   `slh_sign()` accepts them. The harness computes them once per key, outside the timed call,
   and checks them against the public root.
 - **P-521 on the ESP32-S3:** mbedTLS 3.6.6 functions replaced through the linker's `--wrap`
   option and through the group's reduction pointer.
-- **ESP32-P4, and the Pi Zero with the progress bar:** the prototype application [52] [56].
+- **The progress bar on the Pi Zero and the ESP32-P4, and the ESP32-P4's P-521:** the
+  prototype application [52] [53] [56].
 - **Notes on each board's changes:** `docs/knowledge/pi-zero-2w-neon-sha256-lanes.md`,
   `pi-zero-w-videocore-qpu-access.md`, `videocore-iv-qpu-sha256-runtime.md`,
-  `esp32-s3-sha-unit-pipelining.md`, `rp2350-sha256-accelerator-slh-dsa-hashes.md`, and
+  `esp32-p4-optimized-code-in-the-harness.md`, `esp32-s3-sha-unit-pipelining.md`,
+  `rp2350-sha256-accelerator-slh-dsa-hashes.md`, and
   `mbedtls-p521-inversion-and-comb-split.md`.
 - **Safeguards:** each board's level-3 settings. The prototype application on the ESP32-P4
   keeps ESP-IDF's hardware stack guard and FreeRTOS's stack canary on, as the benchmark
@@ -2358,11 +2443,11 @@ rounds or come from the first.
 - **Fifth round:** the elliptic curves, on all five boards, printing times to 1 µs.
 - **Sixth round:** the current SHRINCS draft on one core, printing times to 1 µs: n=100 for
   signing with the tree in memory and for stateful verification, n=10 for the rest.
-- **Seventh round:** optimized code (section 4.3) on the Pi Zero 2 W, the Pi Zero, the
-  ESP32-S3, and the RP2350, printing times to 1 µs, and the RP2350's elliptic-curve build
-  with wolfSSL's table in SRAM, which counts as a fifth-round level-3 build. The ESP32-P4's
-  optimized figures, and the Pi Zero's with the progress bar, come from a prototype
-  application, not from the benchmark harness [52] [56].
+- **Seventh round:** optimized code (section 4.3) on all five boards, printing times to 1
+  µs, and the RP2350's elliptic-curve build with wolfSSL's table in SRAM, which counts as a
+  fifth-round level-3 build. The figures with the progress bar on the Pi Zero and the
+  ESP32-P4, the ESP32-P4's with a still screen, and its P-521 figures come from a prototype
+  application, not from the benchmark harness [52] [53] [56].
 
 ### Expected values
 

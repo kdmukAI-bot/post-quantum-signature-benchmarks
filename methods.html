@@ -9,13 +9,13 @@
 <meta property="og:title" content="Methods: Post-quantum signature benchmarks on SeedSigner-class hardware">
 <meta property="og:description" content="How the post-quantum signature benchmarks were built, run, timed, and checked.">
 <meta property="og:url" content="https://kdmukai-bot.github.io/post-quantum-signature-benchmarks/methods.html">
-<meta property="og:image" content="https://kdmukai-bot.github.io/post-quantum-signature-benchmarks/assets/social-card.jpg?v=de0baefcdf">
+<meta property="og:image" content="https://kdmukai-bot.github.io/post-quantum-signature-benchmarks/assets/social-card.jpg?v=e9d101d52b">
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
-<meta property="og:image:alt" content="Bar chart: typical signing time on our five boards, by signature, ms (shorter is faster). SHRINCS, stateful, tree in memory 0.767 ms; secp256k1, for comparison 1.77 ms; P-521 34.5 ms; SHRINCS, stateful, tree rebuilt 278 ms; SHRINCS, stateless, optimized code 937 ms.">
+<meta property="og:image:alt" content="Bar chart: typical signing time on our five boards, by signature, ms (shorter is faster). SHRINCS, stateful, tree in memory 0.767 ms; secp256k1, for comparison 1.77 ms; P-521 34.5 ms; SHRINCS, stateful, tree rebuilt, optimized code 78.9 ms; SHRINCS, stateless, optimized code 937 ms.">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="twitter:image" content="https://kdmukai-bot.github.io/post-quantum-signature-benchmarks/assets/social-card.jpg?v=de0baefcdf">
-<meta name="twitter:image:alt" content="Bar chart: typical signing time on our five boards, by signature, ms (shorter is faster). SHRINCS, stateful, tree in memory 0.767 ms; secp256k1, for comparison 1.77 ms; P-521 34.5 ms; SHRINCS, stateful, tree rebuilt 278 ms; SHRINCS, stateless, optimized code 937 ms.">
+<meta name="twitter:image" content="https://kdmukai-bot.github.io/post-quantum-signature-benchmarks/assets/social-card.jpg?v=e9d101d52b">
+<meta name="twitter:image:alt" content="Bar chart: typical signing time on our five boards, by signature, ms (shorter is faster). SHRINCS, stateful, tree in memory 0.767 ms; secp256k1, for comparison 1.77 ms; P-521 34.5 ms; SHRINCS, stateful, tree rebuilt, optimized code 78.9 ms; SHRINCS, stateless, optimized code 937 ms.">
 <link rel="stylesheet" href="assets/fonts.css">
 <link rel="stylesheet" href="assets/series.css">
 <style>
@@ -138,7 +138,7 @@ hr.footnotes-sep{ border:0; border-top:1px solid var(--rule); margin:3rem 0 1rem
   <p class="eyebrow">Benchmark &middot; Post-quantum signatures on signing-device hardware</p>
   <h1>Methods: Post-quantum signature benchmarks on SeedSigner-class hardware</h1>
   <dl class="meta">
-    <div><dt>Updated</dt><dd>2026-12-12</dd></div>
+    <div><dt>Updated</dt><dd>2026-12-13</dd></div>
     <div><dt>Revision</dt><dd><span data-deploy-rev>working copy</span></dd></div>
     <div><dt>Pages</dt><dd><a href="index.html">Results</a> &middot; <a href="methods.html">Methods</a></dd></div>
   </dl>
@@ -291,22 +291,36 @@ with an empty context string.</li>
 each board's level-3 options. Blockstream's two-core code paths stay compiled out.
 <code>scripts/r7_build_all.sh</code> makes every board's optimized builds and lists their options.</li>
 <li><strong>Pi boards:</strong> a signer of our own (<code>harness/linux/x_slh/</code>) stands in for slhdsa-c's
-signing function for SHA-256 parameter sets with n = 16; verification is slhdsa-c's.
-Threads share the tree work, and the output does not depend on their number. The Pi
-Zero's GPU code is in <code>harness/linux/x_gpu/</code>.</li>
+signing and key generation functions for SHA-256 parameter sets with n = 16;
+verification is slhdsa-c's. Threads share the tree work, and the output does not depend
+on their number. The Pi Zero's GPU code is in <code>harness/linux/x_gpu/</code>.</li>
 <li><strong>ESP32-S3 and RP2350:</strong> a hook in the harness's hash-based code routes F, H, PRF, the
 WOTS+ chains, and the public-key compression to code that drives the SHA-256 hardware
 directly.</li>
+<li><strong>ESP32-P4:</strong> the prototype application's copies of five slhdsa-c files <a class="fnref" href="index.html#fn-52">[52]</a> replace the
+originals in the build (<code>harness/esp-idf/main/p4/</code>). They drive the SHA unit through its
+registers and, on two cores, hash four at a time in the second core's vector unit.
+<code>harness/esp-idf/main/sha256_compress_p4.c</code> connects them to the harness and computes
+the stateful tree's one-time keys the same way.</li>
+<li><strong>The stateful path:</strong> the harness's stateful code (<code>harness/common/shrincs_bip/</code>) hands
+the one-time keys that a tree needs to the board's own function in one call
+(<code>PQB_SSF_LEAVES</code>), which shares them out over the board's cores, threads, or GPU, and
+then folds them up the tree.</li>
+<li><strong>Timing between builds:</strong> except on the ESP32-P4, the signing figures come from builds
+without the key generation and stateful changes. The builds that add them
+(<code>scripts/r7_build_all.sh</code>) sign the same inputs within 0.6% of those figures on the
+same kernel, with the same signing code placed differently by the linker.</li>
 <li><strong>The top tree's leaves:</strong> slhdsa-c's <code>slh_keygen_internal()</code> returns them and
 <code>slh_sign()</code> accepts them. The harness computes them once per key, outside the timed
 call, and checks them against the public root.</li>
 <li><strong>P-521 on the ESP32-S3:</strong> mbedTLS 3.6.6 functions replaced through the linker's
 <code>--wrap</code> option and through the group's reduction pointer.</li>
-<li><strong>ESP32-P4, and the Pi Zero with the progress bar:</strong> the prototype application <a class="fnref" href="index.html#fn-52">[52]</a>
-<a class="fnref" href="index.html#fn-56">[56]</a>.</li>
+<li><strong>The progress bar on the Pi Zero and the ESP32-P4, and the ESP32-P4's P-521:</strong> the
+prototype application <a class="fnref" href="index.html#fn-52">[52]</a> <a class="fnref" href="index.html#fn-53">[53]</a> <a class="fnref" href="index.html#fn-56">[56]</a>.</li>
 <li><strong>Notes on each board's changes:</strong> <code>docs/knowledge/pi-zero-2w-neon-sha256-lanes.md</code>,
 <code>pi-zero-w-videocore-qpu-access.md</code>, <code>videocore-iv-qpu-sha256-runtime.md</code>,
-<code>esp32-s3-sha-unit-pipelining.md</code>, <code>rp2350-sha256-accelerator-slh-dsa-hashes.md</code>, and
+<code>esp32-p4-optimized-code-in-the-harness.md</code>, <code>esp32-s3-sha-unit-pipelining.md</code>,
+<code>rp2350-sha256-accelerator-slh-dsa-hashes.md</code>, and
 <code>mbedtls-p521-inversion-and-comb-split.md</code>.</li>
 <li><strong>Safeguards:</strong> each board's level-3 settings. The prototype application on the ESP32-P4
 keeps ESP-IDF's hardware stack guard and FreeRTOS's stack canary on, as the benchmark
@@ -366,11 +380,11 @@ within 1%): the difference is time taken by other processes during some runs.</l
 <li><strong>Fifth round:</strong> the elliptic curves, on all five boards, printing times to 1 µs.</li>
 <li><strong>Sixth round:</strong> the current SHRINCS draft on one core, printing times to 1 µs: n=100
 for signing with the tree in memory and for stateful verification, n=10 for the rest.</li>
-<li><strong>Seventh round:</strong> optimized code (section 4.3) on the Pi Zero 2 W, the Pi Zero, the
-ESP32-S3, and the RP2350, printing times to 1 µs, and the RP2350's elliptic-curve build
-with wolfSSL's table in SRAM, which counts as a fifth-round level-3 build. The
-ESP32-P4's optimized figures, and the Pi Zero's with the progress bar, come from a
-prototype application, not from the benchmark harness <a class="fnref" href="index.html#fn-52">[52]</a> <a class="fnref" href="index.html#fn-56">[56]</a>.</li>
+<li><strong>Seventh round:</strong> optimized code (section 4.3) on all five boards, printing times to 1
+µs, and the RP2350's elliptic-curve build with wolfSSL's table in SRAM, which counts as
+a fifth-round level-3 build. The figures with the progress bar on the Pi Zero and the
+ESP32-P4, the ESP32-P4's with a still screen, and its P-521 figures come from a
+prototype application, not from the benchmark harness <a class="fnref" href="index.html#fn-52">[52]</a> <a class="fnref" href="index.html#fn-53">[53]</a> <a class="fnref" href="index.html#fn-56">[56]</a>.</li>
 </ul>
 <h2 id="expected-values"><a class="anchor" href="#expected-values"><span class="num">7</span>Expected values</a></h2>
 <ul>
@@ -416,7 +430,7 @@ each tree, with the tree in memory and rebuilt), and whole stateless signatures.
 request #2407 (commit 7bfbd44), with the draft repository's test vectors at 4a01ad5,
 since the pull request carries none.</li>
 <li>Correctness, seventh round: every SHRINCS signature from an optimized build equals the
-host's reference output for the same input and passes the unmodified verifier (740
+host's reference output for the same input and passes the unmodified verifier (1,100
 signatures), and every P-521 output from the optimized ESP32-S3 builds equals the fifth
 round's for the same input (400 outputs) <a class="fnref" href="index.html#fn-54">[54]</a>.</li>
 <li>Independent verification (host only, with <code>scripts/slh_dsa_openssl_verify.py</code>,

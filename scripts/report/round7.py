@@ -9,22 +9,27 @@ published.
 Captures (results/raw/r7/<device>/):
   pi02w, pi0w   the benchmark harness's CSVs (one row per run)
   esp32s3, rp2350   the benchmark harness's logs (the same rows, among # lines)
-  esp32p4   the prototype application's timing output: ops-*.txt (time_ops.py),
-            *boots*.txt (time_boots.py, one signature per boot and screen), p521-*.log
+  esp32p4   the same logs, and the prototype application's timing output:
+            *boots*.txt (time_boots.py, one signature per boot and screen) and p521-*.log
             (time_p521.py, the median of 5 runs per boot and screen)
+  Signing comes from the captures of the builds named x15, xg, x-final1-tl, x-final2-tl,
+  x-rp-best1, and x-rp-best2; key generation and the stateful operations (KEYS), from
+  those of scripts/r7_build_all.sh's r7 builds, which add the optimized stateful code. The
+  ESP32-P4's r7 builds, which run the prototype's signing code, give all of these.
   pi0w/pi0w-prototype-app-timing.log   the prototype application on the Pi Zero
             (pi_timing.py: three processes, three runs of each case in each)
   host-ref-sphincs40_sign.csv   the unmodified code's signatures for inputs 0 to 99
+  results/raw/r6/reference.csv  (round 6) the same code's outputs for KEYS, inputs 0 to 99
 
 Conditions (the cond argument of the placeholders):
-  one   one core. Pi boards: no display. ESP32-P4: a still screen, its display task on
-        the other core. ESP32-S3 and RP2350: no display.
+  one   one core, no display
   all   all of the board's cores, otherwise as "one"
   gpu   Pi Zero: the WOTS+ chains and FORS leaves on the VideoCore IV GPU, no display
   bar   the setup SeedSigner would ship: all cores (on the Pi Zero, the GPU) while a live
         progress bar is drawn about 10 times a second. Pi Zero 2 W, Pi Zero, ESP32-P4.
   top   "bar" where a board has it, otherwise "all": each board's headline figure
-  appstill   Pi Zero: the prototype application with the GPU on a still screen
+  appstill   the prototype application on a still screen: the Pi Zero with the GPU, the
+             ESP32-P4 on two cores
 
 Placeholders filled in draft_template.md (DEV a key of round5.DEVICES):
   {{r7.table1b}}, {{r7.table1c}}, {{r7.table8}} ... {{r7.table10}}   the tables
@@ -46,10 +51,18 @@ Placeholders filled in draft_template.md (DEV a key of round5.DEVICES):
   {{r7.l3 DEV OP}}              the level-3 one-core stateless figure (OP sign or keygen)
   {{r7.ratio DEV COND / DEV COND}}
                                 the ratio of two signing times, two significant figures
-  {{r7.checked sl|p521}}        the number of outputs checked against the reference
+  {{r7.checked sl|keys|p521}}   the number of outputs checked against the reference:
+                                stateless signatures, KEYS outputs, or P-521 outputs
+  {{r7.fast DEV OP}}            OP's figure on all cores (the Pi Zero: with the GPU), s
+  {{r7.fastrange OP}}           the boards' smallest and largest of these, ms
+  {{r7.buildgap}}               optimized code: building the u255 tree against signing with
+                                it rebuilt, the largest difference, percent
+  {{r7.layout}}                 the r7 builds' signing against the signing captures, the
+                                largest difference, percent
 """
 import csv
 import glob
+import math
 import os
 import re
 import statistics
@@ -57,7 +70,7 @@ import sys
 from pathlib import Path
 
 import numfmt
-from round5 import DEVICES, seconds
+from round5 import DEVICES, seconds, typical
 from round6 import BLOCKSTREAM, COINKITE, wallet_signing
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -71,6 +84,10 @@ CLOCK_MHZ = {"pi02w": 1000, "pi0w": 1000, "esp32p4": 400, "esp32s3": 240, "rp235
 HASHES = 1707229
 HASHES_KEPT = HASHES - 512 * (35 + 525 + 10)
 BAR_BOARDS = ["pi02w", "pi0w", "esp32p4"]
+SIGN = ("sphincs40_sign",)
+# Key generation (the stateless part alone, and both parts with the u255 tree), building
+# the u255 tree to keep it, and stateful signing with the tree rebuilt.
+KEYS = ("sphincs40_keygen", "sbip_keygen_u255", "sbip_tree_u255", "sbip_sign_u255")
 
 
 class Cell:
@@ -125,31 +142,64 @@ def prototype_lines(path, label):
 
 
 def load():
-    """{(device, cond, op): Cell}, and the signature checks: {capture: (equal, total)}."""
-    ref = dict((r["run"], r["sha"]) for r in harness_rows(RAW / "host-ref-sphincs40_sign.csv"))
-    cells, checks = {}, {}
+    """{(device, cond, op): Cell}, the output checks: {capture: (equal, total)}, and the r7
+    builds' own signing cells, {(device, cond): Cell} (see layout())."""
+    ref = dict((("sphincs40_sign", r["run"]), r["sha"])
+               for r in harness_rows(RAW / "host-ref-sphincs40_sign.csv"))
+    ref.update(((r["op"], r["run"]), r["sha"])
+               for r in harness_rows(ROOT / "results" / "raw" / "r6" / "reference.csv")
+               if r["op"] in KEYS)
+    cells, checks, rebuilt = {}, {}, {}
 
-    def harness(dev, cond, pattern, ops=("sphincs40_sign", "sphincs40_keygen")):
+    def harness(dev, cond, pattern, ops, into=None):
+        """Each of ops in the captures matching pattern, every output checked against
+        the unmodified code's for the same input; signatures must also verify."""
         rows = [r for p in one(f"{dev}/{pattern}") for r in harness_rows(p)]
         for op in ops:
             found = [r for r in rows if r["op"] == op]
             if not found:
-                continue
-            if op == "sphincs40_sign":
-                ok = sum(1 for r in found if r["verified"] == "1" and ref.get(r["run"]) == r["sha"])
-                checks[f"{dev}/{pattern}"] = (ok, len(found))
-            cells[dev, cond, op] = Cell([r["wall"] for r in found], "mean", pattern,
-                                        cpu=[r["cpu"] for r in found if r["cpu"] is not None])
+                sys.exit(f"round 7: no {op} rows in {dev}/{pattern}")
+            ok = sum(1 for r in found if ref.get((op, r["run"])) == r["sha"]
+                     and ("_sign" not in op or r["verified"] == "1"))
+            checks[f"{dev}/{pattern} {op}"] = (ok, len(found))
+            (cells if into is None else into)[dev, cond, op] = Cell(
+                [r["wall"] for r in found], "mean", pattern,
+                cpu=[r["cpu"] for r in found if r["cpu"] is not None])
 
-    harness("pi02w", "one", "*-X_THREADS1-*.csv")
-    harness("pi02w", "all", "*-X_THREADS4-*.csv")
-    harness("pi02w", "bar", "*-t4-bar-100-*.csv")
-    harness("pi0w", "one", "pi0w-x15-*-X_THREADS1-*.csv")
-    harness("pi0w", "gpu", "pi0w-gpu-*.csv")
-    harness("esp32s3", "one", "s3-x-final1-tl-*.log")
-    harness("esp32s3", "all", "s3-x-final2-tl-*.log")
-    harness("rp2350", "one", "rp2350-x-rp-best1-*.log")
-    harness("rp2350", "all", "rp2350-x-rp-best2-*.log")
+    harness("pi02w", "one", "pi02w-x15-*-X_THREADS1-*.csv", SIGN)
+    harness("pi02w", "all", "pi02w-x15-*-X_THREADS4-*.csv", SIGN)
+    harness("pi02w", "bar", "*-t4-bar-100-*.csv", SIGN)
+    harness("pi02w", "one", "pi02w-r7-*-X_THREADS1-*.csv", KEYS)
+    harness("pi02w", "all", "pi02w-r7-*-X_THREADS4-*.csv", KEYS)
+    harness("pi0w", "one", "pi0w-x15-*-X_THREADS1-*.csv", SIGN)
+    harness("pi0w", "gpu", "pi0w-gpu-*.csv", SIGN)
+    harness("pi0w", "one", "pi0w-r7-*-chainarm-s*.csv", KEYS)
+    harness("pi0w", "gpu", "pi0w-r7-*-chainarm-xgpu-*.csv", KEYS)
+    harness("esp32s3", "one", "s3-x-final1-tl-*.log", SIGN)
+    harness("esp32s3", "all", "s3-x-final2-tl-*.log", SIGN)
+    harness("esp32s3", "one", "s3-r7-sl1-sbipu-*.log", KEYS)
+    harness("esp32s3", "all", "s3-r7-sl2-sbipu-*.log", KEYS)
+    harness("rp2350", "one", "rp2350-x-rp-best1-*.log", SIGN)
+    harness("rp2350", "all", "rp2350-x-rp-best2-*.log", SIGN)
+    harness("rp2350", "one", "rp2350-r7-sl1-sbipu-*.log", KEYS)
+    harness("rp2350", "all", "rp2350-r7-sl2-sbipu-*.log", KEYS)
+    # The ESP32-P4 has no earlier harness build: its r7 builds give every figure.
+    harness("esp32p4", "one", "p4-r7-sl1-spxk-*.log", SIGN)
+    harness("esp32p4", "all", "p4-r7-sl2-spxk-*.log", SIGN)
+    harness("esp32p4", "one", "p4-r7-sl1-sbipu-*.log", KEYS)
+    harness("esp32p4", "all", "p4-r7-sl2-sbipu-*.log", KEYS)
+    # The r7 builds sign too: their signatures are checked, and their times set against
+    # the signing captures' (layout()). The Pi Zero's ARM build is left out, as its
+    # signing capture ran on another kernel [56].
+    for dev, cond, pattern in (
+            ("pi02w", "one", "pi02w-r7-*-X_THREADS1-*.csv"),
+            ("pi02w", "all", "pi02w-r7-*-X_THREADS4-*.csv"),
+            ("pi0w", "gpu", "pi0w-r7-*-chainarm-xgpu-*.csv"),
+            ("esp32s3", "one", "s3-r7-sl1-spxk-*.log"),
+            ("esp32s3", "all", "s3-r7-sl2-spxk-*.log"),
+            ("rp2350", "one", "rp2350-r7-sl1-sbipsl-*.log"),
+            ("rp2350", "all", "rp2350-r7-sl2-sbipsl-*.log")):
+        harness(dev, cond, pattern, SIGN, into=rebuilt)
 
     # The prototype application on the Pi Zero: SHRINCS on the GPU under the live bar.
     app = one("pi0w/pi0w-prototype-app-timing.log")[0]
@@ -160,17 +210,13 @@ def load():
         r"^\s+shrincs-still-gpu\s+([\d.]+) ms", Path(app).read_text(), re.M)]
     cells["pi0w", "appstill", "sphincs40_sign"] = Cell(vals, "mean", os.path.basename(app))
 
-    # The prototype application on the ESP32-P4.
+    # The prototype application on the ESP32-P4, whose signing code the harness runs:
+    # two cores on a still screen and under the live bar, and its P-521.
     p4 = RAW / "esp32p4"
-    cells["esp32p4", "one", "sphincs40_sign"] = Cell(
-        prototype_lines(p4 / "boots-onecore2.txt", "still"), "mean", "boots-onecore2.txt")
-    cells["esp32p4", "all", "sphincs40_sign"] = Cell(
+    cells["esp32p4", "appstill", "sphincs40_sign"] = Cell(
         prototype_lines(p4 / "boots-twocore2.txt", "still"), "mean", "boots-twocore2.txt")
     cells["esp32p4", "bar", "sphincs40_sign"] = Cell(
         prototype_lines(p4 / "bar10-boots.txt", "bar"), "mean", "bar10-boots.txt")
-    for cond, name in (("one", "ops-onecore2.txt"), ("all", "ops-twocore2.txt")):
-        cells["esp32p4", cond, "sphincs40_keygen"] = Cell(
-            prototype_lines(p4 / name, "keygen"), "mean", name)
     for cond, name in (("one", "p521-fps1.log"), ("all", "p521-fps2.log")):
         for op, label in (("p521_sign", "still sign_kp"), ("p521_verify", "still verify"),
                           ("p521_pubkey", "still pubkey")):
@@ -191,7 +237,7 @@ def load():
     for name, (ok, total) in checks.items():
         if ok != total:
             sys.exit(f"round 7: {name}: {total - ok} of {total} outputs differ from the reference")
-    return cells, checks
+    return cells, checks, rebuilt
 
 
 def three(x):
@@ -238,7 +284,7 @@ class Round7:
         op)."""
         self.level3 = shrincs
         self.levels = levels
-        self.cells, self.checks = load()
+        self.cells, self.checks, self.rebuilt = load()
         self.wallets = wallet_signing()
         print(f"round 7: {sum(t for _, t in self.checks.values())} outputs checked, all equal "
               "to the reference")
@@ -319,8 +365,7 @@ class Round7:
         on one core, then optimized code on one core and in its headline setup."""
         out = [(f"Level {k}: {what}", self.levels[dev, k, "sign"])
                for k, what in enumerate(LEVEL_STEPS[dev], 1)]
-        one = {"pi02w": "One thread", "pi0w": "The ARM core alone",
-               "esp32p4": "One core, still screen [52]"}.get(dev, "One core")
+        one = {"pi02w": "One thread", "pi0w": "The ARM core alone"}.get(dev, "One core")
         out.append((one, self.get(dev, "one").value))
         out.append((TOP_STEPS[dev], self.get(dev, "top").value))
         return out
@@ -392,7 +437,44 @@ class Round7:
         return numfmt.rsig(f"{self.get(*a).value / self.get(*b).value:.6f}", sig=2)
 
     def checked(self, kind):
-        return f"{sum(t for k, (_, t) in self.checks.items() if ('p521' in k) == (kind == 'p521')):,}"
+        def what(key):
+            op = key.split()[-1]
+            return "p521" if "p521" in op else "sl" if op == "sphincs40_sign" else "keys"
+        return f"{sum(t for k, (_, t) in self.checks.items() if what(k) == kind):,}"
+
+    def fast(self, dev, op):
+        """op's cell on all of the board's cores; on the Pi Zero, with its GPU"""
+        return self.cells[dev, "gpu" if dev == "pi0w" else "all", op]
+
+    def layout(self):
+        """The methods page: the largest difference, in percent rounded up to a tenth,
+        between the signing captures and the r7 builds' signing of the same inputs. The
+        signing code is the same; the r7 builds add key generation and stateful code,
+        which moves where the linker places it."""
+        gaps = [abs(c.value / self.cells[dev, cond, op].value - 1)
+                for (dev, cond, op), c in self.rebuilt.items()]
+        return f"{math.ceil(max(gaps) * 1000) / 10:.1f}"
+
+    def buildgap(self):
+        """Building the u255 tree whole, against signing with it rebuilt, with optimized
+        code: the largest difference over the boards and setups, in percent, rounded
+        up"""
+        gaps = [abs(self.cells[d, c, "sbip_tree_u255"].value / sign.value - 1)
+                for (d, c, op), sign in self.cells.items() if op == "sbip_sign_u255"]
+        return str(math.ceil(max(gaps) * 100))
+
+    def fastrange(self, op):
+        """The smallest and largest of the boards' fast() figures for op, in ms"""
+        vs = [self.fast(d, op).value * 1e3 for d in DEVICES]
+        return f"{three(min(vs))} to {three(max(vs))}"
+
+    def typical_ms(self, op):
+        """Table 1a: the geometric mean of the boards' fast() figures for op, in ms"""
+        return typical([self.fast(d, op).value * 1e3 for d in DEVICES])
+
+    def fast_row(self, op):
+        """Table 11's cells for op on all cores (fast()), in seconds"""
+        return [seconds(self.fast(d, op).value) for d in DEVICES]
 
     def faster(self, dev, cond, wallet):
         return numfmt.rsig(f"{self.wallets[wallet] / self.get(dev, cond).value:.6f}", sig=2)
@@ -402,7 +484,7 @@ class Round7:
             name, *args = m.group(1).split()
             if name.startswith("table"):
                 return getattr(self, name)()
-            if name in ("row", "overview", "gains"):
+            if name in ("row", "overview", "gains", "layout", "buildgap"):
                 return getattr(self, name)()
             if name in ("path", "gain"):
                 return getattr(self, name)(*args)
@@ -412,6 +494,10 @@ class Round7:
                 return self.range(*args)
             if name == "speedups":
                 return self.speedups()
+            if name == "fastrange":
+                return self.fastrange(*args)
+            if name == "fast":
+                return three(self.fast(*args).value)
             if name in ("v", "ms", "l3", "checked"):
                 return getattr(self, name)(*args)
             if name == "ratio":
@@ -434,26 +520,32 @@ class Round7:
     # summary.csv
 
     def summary_rows(self, cols):
-        cores = {"one": 1, "all": {"pi02w": 4}, "gpu": 1, "appstill": 1,
+        cores = {"one": 1, "all": {"pi02w": 4}, "gpu": 1, "appstill": {"pi0w": 1},
                  "bar": {"pi02w": 4, "pi0w": 1}}
         what = {"one": "one core", "all": "all cores", "gpu": "VideoCore IV GPU",
                 "bar": "live progress bar, about 10 frames a second",
-                "appstill": "VideoCore IV GPU, still screen"}
+                "appstill": "still screen"}
         rows = []
         for (dev, cond, op), c in sorted(self.cells.items(), key=lambda kv: (
                 list(DEVICES).index(kv[0][0]), kv[0][1], kv[0][2])):
             n = cores[cond] if isinstance(cores[cond], int) else cores[cond].get(dev, 2)
-            app = dev == "esp32p4" or (dev, cond) in (("pi0w", "bar"), ("pi0w", "appstill"))
             p521 = op.startswith("p521")
+            app = cond in ("bar", "appstill") and dev != "pi02w" or dev == "esp32p4" and p521
+            gpu = "VideoCore IV GPU, " if (dev, cond) == ("pi0w", "appstill") else ""
+            sbip = op.startswith("sbip_")
+            # The u255 operations as round 6 names them in summary.csv
+            kind = op.split("_")[1] if sbip else op.split("_")[-1].replace("sphincs40", "")
+            tree = {"sign": "tree-rebuilt; ", "tree": "all-nodes-kept; "}.get(kind, "") if sbip else ""
             row = dict((k, "") for k in cols)
             row.update(
                 round="r7", device=dev, level="optimized", safeguards="default",
                 family="elliptic-curve" if p521 else "hash-based",
-                scheme=("Schnorr (P-521)" if dev == "esp32p4" else "ECDSA") if p521 else "SPHINCS+",
-                parameter_set="P-521" if p521 else "2^40",
+                scheme=(("Schnorr (P-521)" if dev == "esp32p4" else "ECDSA") if p521 else
+                        "SHRINCS (draft)" if sbip else "SPHINCS+"),
+                parameter_set="P-521" if p521 else "U255" if sbip else "2^40",
                 implementation="seedsigner-p2mr-prototype" if app else "this repository",
-                operation=op.split("_")[-1].replace("sphincs40", ""),
-                variant=f"{what[cond]}; {c.source}", cores=n, n=c.n,
+                operation=kind,
+                variant=f"{tree}{gpu}{what[cond]}; {c.source}", cores=n, n=c.n,
                 inputs="prototype" if app else ("0-99" if c.n >= 100 else "0-9"),
                 statistic=c.statistic, value_s=f"{c.value:.6f}",
                 mean_s=f"{statistics.mean(c.values):.6f}",
@@ -461,7 +553,7 @@ class Round7:
                 min_s=f"{min(c.values):.6f}", max_s=f"{max(c.values):.6f}",
                 sd_s=f"{statistics.stdev(c.values):.6f}" if len(c.values) > 1 else "",
                 cpu_mean_s=f"{statistics.mean(c.cpu):.6f}" if c.cpu else "",
-                verified="n/a" if op.endswith(("keygen", "pubkey", "verify")) else "all",
+                verified="all" if "_sign" in op else "n/a",
                 matches_host="n/a" if app else "yes")
             rows.append(row)
         return rows

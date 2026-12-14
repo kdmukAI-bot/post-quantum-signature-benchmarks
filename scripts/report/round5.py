@@ -251,14 +251,15 @@ class Round5:
         """Each signature's typical signing time on our five boards, in ms, as a ranked
         chart: the geometric mean of the boards' times, so that no one board dominates.
         Each signature in its fastest measured setup: SHRINCS stateless signing with
-        optimized code (Table 1b), the others at level 3 on one core, as they were not
+        optimized code (Table 1b), stateful signing with the tree rebuilt with optimized
+        code on all cores (Table 11), the others at level 3 on one core, as they were not
         optimized."""
         devs = list(DEVICES)
         ms = {
             "SHRINCS, stateless, optimized code":
                 typical([self.round7.get(d, "top").value * 1e3 for d in devs]),
-            "SHRINCS, stateful, tree rebuilt":
-                typical([self.round6.get(d, 3, "sign_u255").value for d in devs]),
+            "SHRINCS, stateful, tree rebuilt, optimized code": self.round7.typical_ms(
+                "sbip_sign_u255"),
             "SHRINCS, stateful, tree in memory":
                 typical([self.round6.get(d, 3, "signk_u255").value for d in devs]),
             "P-521": typical([self.need(d, 3, "p521_sign").mean for d in devs]),
@@ -275,8 +276,9 @@ class Round5:
         signatures, as a ranked chart, with the setup that gave each. SHRINCS stateless
         signing with optimized code in the setup the board would ship with (Table 1b);
         P-521 (ECDSA) with optimized code where it is faster than level 3, which leaves
-        out the ESP32-P4 prototype's Schnorr signatures; the rest at level 3 on one core,
-        the fastest build of each, as no other code was optimized."""
+        out the ESP32-P4 prototype's Schnorr signatures; stateful signing with the tree
+        rebuilt with optimized code on all cores (the Pi Zero with its GPU); the rest at
+        level 3 on one core, the fastest build of each, as no other code was optimized."""
         r6, r7 = self.round6, self.round7
         l3 = "level 3, one core"
         p521 = [(self.need(dev, 3, "p521_sign").mean / 1e3, f"ECDSA, {l3}")]
@@ -289,11 +291,12 @@ class Round5:
                  f"optimized code, {r7.setup(dev)}"),
                 ("SHRINCS, stateful, tree in memory",
                  r6.get(dev, 3, "signk_u255").value / 1e3, l3),
-                ("SHRINCS, stateful, tree rebuilt",
-                 r6.get(dev, 3, "sign_u255").value / 1e3, l3),
                 ("P-521",) + min(p521),
                 ("secp256k1, for comparison",
                  self.need(dev, 3, "k1_schnorr_sign").mean / 1e3, f"Schnorr (BIP340), {l3}")]
+        rows.append(("SHRINCS, stateful, tree rebuilt", r7.fast(dev, "sbip_sign_u255").value,
+                     "optimized code, " + ("with the GPU" if dev == "pi0w" else
+                                           "four threads" if dev == "pi02w" else "two cores")))
         out = ["| Signature | Signing time | Setup |", "|---|---|---|"]
         for name, secs, setup in sorted(rows, key=lambda r: r[1]):
             out.append(f"| {name} | {seconds(secs)} | {setup} |")
@@ -374,9 +377,15 @@ class Round5:
         def stateful(label, op):
             out.append(f"| {label} | " + " | ".join(self.round6.rowA(op)) + " |")
 
+        def optimized(label, op):
+            if self.round7:
+                out.append(f"| {label}, optimized code, all cores [62] | " +
+                           " | ".join(self.round7.fast_row(op)) + " |")
+
         group("Signing")
         stateful("SHRINCS, stateful, tree in memory", "signk_u255")
         stateful("SHRINCS, stateful, tree rebuilt", "sign_u255")
+        optimized("SHRINCS, stateful, tree rebuilt", "sbip_sign_u255")
         row("SHRINCS, stateless [3]", lambda d: self.shrincs[d, "sign"])
         if self.round7:
             out.append("| SHRINCS, stateless, optimized code, all cores [58] | "
@@ -391,9 +400,38 @@ class Round5:
         row("secp256k1, for comparison", lambda d: ecc(d, "k1_schnorr_verify"))
         group("Key generation")
         stateful("SHRINCS, stateful and stateless parts", "keygen_u255")
+        optimized("SHRINCS, stateful and stateless parts", "sbip_keygen_u255")
         row("SHRINCS, stateless part alone [3]", lambda d: self.shrincs[d, "keygen"])
+        optimized("SHRINCS, stateless part alone", "sphincs40_keygen")
         row("P-521", lambda d: ecc(d, "p521_keygen"))
         row("secp256k1, for comparison", lambda d: ecc(d, "k1_keygen"))
+        return "\n".join(out)
+
+    def table8b(self):
+        """Section 4.3: SHRINCS key generation and stateful signing with the tree rebuilt,
+        level 3 and optimized code, in ms, each board a column"""
+        devs = list(DEVICES)
+        r6, r7 = self.round6, self.round7
+        out = ["| Operation | " + " | ".join(DEVICES[d][0] for d in devs) + " |",
+               "|---" * (len(devs) + 1) + "|"]
+
+        def ms(secs):
+            return numfmt.rsig(f"{secs * 1e3:.6f}")
+
+        def row(label, values):
+            out.append(f"| {label} | " + " | ".join(ms(v) for v in values) + " |")
+
+        for label, op, level3 in (
+                ("Key generation, stateless part alone", "sphincs40_keygen",
+                 lambda d: self.shrincs[d, "keygen"]),
+                ("Key generation, stateful and stateless parts", "sbip_keygen_u255",
+                 lambda d: r6.get(d, 3, "keygen_u255").value / 1e3),
+                ("Stateful signing, tree rebuilt", "sbip_sign_u255",
+                 lambda d: r6.get(d, 3, "sign_u255").value / 1e3)):
+            out.append(f"| **{label}** |" + "  |" * len(devs))
+            row("Level 3, one core", [level3(d) for d in devs])
+            row("Optimized code, one core [62]", [r7.cells[d, "one", op].value for d in devs])
+            row("Optimized code, all cores [62]", [r7.fast(d, op).value for d in devs])
         return "\n".join(out)
 
     def table34(self):

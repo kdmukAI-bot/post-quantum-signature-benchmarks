@@ -40,7 +40,7 @@ SRC = ROOT / "results" / "combined_draft.md"
 OUT = ROOT / "index.html"
 # The masthead's Updated date: bump it with every substantive change to the published
 # pages, in the same edit as its entry in the corrections section.
-UPDATED = "2026-12-12"
+UPDATED = "2026-12-13"
 
 # The part break goes before the first second-level heading that matches this pattern:
 # everything above it is for a general reader, everything below it is detail to check.
@@ -725,7 +725,7 @@ def cross_link(body, own_ids, other_ids, other_page, aliases):
 
 
 # Every heading address the results page has had as published (the git history of
-# index.html to 2026-12-11), so that a link to any of them keeps working.
+# index.html to 2026-12-13), so that a link to any of them keeps working.
 PUBLISHED_IDS = (
     "1-broad-findings", "2-benchmarking-the-shrincs-and-p-521-proposal",
     "2-boards-and-levels", "21-processors-and-levels", "22-optimized-code",
@@ -737,6 +737,7 @@ PUBLISHED_IDS = (
     "36-reproducibility-cost-of-safeguards-and-jade-firmware-calibration",
     "37-elliptic-curves-p-521-and-secp256k1", "38-stateful-shrincs-the-current-draft",
     "39-optimized-code-stateless-shrincs-and-p-521", "4-detailed-results", "4-footnotes",
+    "43-optimized-code-stateless-shrincs-and-p-521",
     "41-hash-based-signing-and-key-generation",
     "410-the-proposals-signatures-every-operation", "42-verification",
     "43-lattice-schemes", "44-peak-stack-and-heap", "45-two-cores-against-one",
@@ -757,6 +758,10 @@ RENAMED = {
          "shrincs-signing-compared-with-hardware-wallets"),
     "how-the-signatures-compare": ("2-benchmarking-the-shrincs-and-p-521-proposal",),
     "3-optimizations-by-board": ("22-optimized-code", "32-optimized-code"),
+    "43-optimized-code-shrincs-and-p-521":
+        ("39-optimized-code-stateless-shrincs-and-p-521",
+         "43-optimized-code-stateless-shrincs-and-p-521",
+         "49-optimized-code-stateless-shrincs-and-p-521"),
     "can-other-signing-devices-go-faster": ("can-the-wallets-go-faster",),
 }
 
