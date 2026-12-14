@@ -48,7 +48,17 @@ int xs_fors_leaves_impl(uint64_t tree, uint32_t kp, uint32_t g0, uint32_t count,
 int xs_gpu_check(void);
 void xs_gpu_begin(const xs_ctx* c, uint32_t d, uint32_t hp, uint64_t i_tree, int top_cached,
                   uint32_t i_leaf, uint32_t k, uint32_t a);
+/* Key generation: the WOTS+ chains of the top layer's 2^hp leaves (ADRS layer `layer`,
+ * tree 0) */
+void xs_gpu_begin_top(const xs_ctx* c, uint32_t layer, uint32_t hp);
 uint32_t xs_gpu_arm_leaves(uint32_t layer, uint64_t tree, uint32_t first, uint32_t count);
+/* The SHRINCS draft's stateful leaves (slh_fast.c, xs_ssf_leaves()): the chains of count
+ * WOTS+C keys at the positions pos (shrincs_sf.h). Returns 1 if the QPUs took the job;
+ * xs_gpu_wc_ends() then gives leaf i's 32 chain ends, waiting for them, or 0 if the ARM
+ * must compute them. */
+struct ssf_pos;
+int xs_gpu_begin_wc(const xs_ctx* c, uint32_t count, const struct ssf_pos* pos, uint32_t prf_kp);
+int xs_gpu_wc_ends(uint32_t i, uint8_t* ends);
 void xs_gpu_end(void);
 #define XS_GPU_ARM_LEAVES(layer, tree, first, count) xs_gpu_arm_leaves(layer, tree, first, count)
 #else

@@ -93,3 +93,25 @@ Rule: estimate a job set's run time from measured wall times (the queue logs' st
 done lines), not from the sum of its timed rows. In particular, a job list that runs the
 SHRINCS-B self-test n times costs n restores, which can outweigh everything else in the
 list.
+
+## Untimed calls that still need a board's fast path
+
+Some rows call a scheme's code outside the timed section. With `PQB_TOP_LEAVES`,
+`harness/common/op_slh.c` generates the key whose top-layer leaves the signer keeps, and
+`op_shrincs_bip.c` does the same for its stateless key; `op_slh.c` also verifies each
+signature after timing it. On most boards these calls simply run on the build's fast
+SHA-256 code. The ESP32-P4's optimized code (`PQB_SLH_COMPRESS=p4`) is different: its
+SLH-DSA functions drive the SHA unit's registers without checking that the unit is held
+(`harness/esp-idf/main/p4/sha256_hold.h`), so even an untimed call has to hold it.
+
+`pqb_core_begin()` and `pqb_core_end()` already take the unit on that board, but on other
+boards they mark a timed operation and do more than that: the Linux counting shim
+(`harness/linux/shim/sha256_compress_count.c`) counts the compressions between them as
+timed, and the RP2350's two-core code stops core 1's helper in `pqb_core_end()` (profiling
+builds also record cycle stamps in both). Wrapping the untimed calls in them would change
+those counts and stamps. So the untimed calls use their own pair, `pqb_untimed_begin()`
+and `pqb_untimed_end()` (`harness/common/common.c`): weak no-ops everywhere except
+`harness/esp-idf/main/sha256_compress_p4.c`, which takes and releases the unit in them.
+
+Rule: when untimed work must run on a board's fast path, give it its own hook rather than
+borrowing the hooks that bracket the timed section.

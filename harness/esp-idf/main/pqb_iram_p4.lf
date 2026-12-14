@@ -1,0 +1,8 @@
+# PQB_IRAM=1 with PQB_SLH_COMPRESS=p4: the SHA unit's code in IRAM, as the prototype's
+# native/esp32/linker.lf places it (sha2_256, slh_sha2, and slh_dsa are in pqb_iram.lf).
+# The PIE's compressions are in IRAM by their own sections (sha256_pie.S).
+[mapping:pqb_iram_p4]
+archive: libmain.a
+entries:
+    sha256_hardware (noflash)
+    sha256_compress_p4 (noflash)

@@ -47,7 +47,10 @@ entry per lookup.
 unchanged), which makes wolfSSL the faster P-521 signer here (mbedTLS: 144 ms).
 Verification does not change.
 
-`scripts/rp2350_ram.py` reports how much SRAM each library's code takes in the fastest build.
+`scripts/rp2350_ram.py` reports how much SRAM each library's code takes in the fastest
+build. It reads that build's object files (`ecc_all.o` and
+`CMakeFiles/pqb_ecc_parts.dir/`) as well as its ELF, so it needs the whole build folder,
+not just the final outputs.
 
 ## With code in flash, unrelated changes move mbedTLS's times
 

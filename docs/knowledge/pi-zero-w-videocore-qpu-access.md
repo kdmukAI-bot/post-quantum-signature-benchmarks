@@ -17,7 +17,10 @@ Launch, cache, and kernel-shape rules common to both Pi Zero boards are in
 - seedsigner-os builds the armv6 kernel (Pi Zero, Pi Zero W) with
   `CONFIG_BRCM_CHAR_DRIVERS` and `CONFIG_BCM_VCIO` commented out in
   `opt/pi0/board/kernel.config`, and without loadable modules, so the driver cannot be
-  added at run time. The Pi Zero 2 W's `opt/pi02w/board/kernel.config` sets both.
+  added at run time. The Pi Zero 2 W's, Pi 2's, and Pi 4's configs set both, and
+  `CONFIG_BCM2835_DEVGPIOMEM` too. The Pi Zero's three lines were commented out in a
+  2023 pass that trimmed its kernel for image size and boot speed (seedsigner-os
+  3e07138).
 - Turning both on is enough: the device tree already has the `soc/firmware/vcio` node,
   the full `start.elf` answers every QPU call, and no `config.txt` change is needed.
   `CONFIG_BRCM_CHAR_DRIVERS` also builds the other drivers in `drivers/char/broadcom/`

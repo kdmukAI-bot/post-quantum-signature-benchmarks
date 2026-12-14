@@ -1,11 +1,11 @@
 /*
- * Speed exploration: a restructured SLH-DSA signer for the SHA2 parameter sets with
- * n = 16 and lg_w = 4 (SLH-DSA-SHA2-128s and -128f, and SPHINCS+ 2^40, the parameters of
- * the SHRINCS draft's stateless path). It gives the same bytes as slhdsa-c's slh_sign()
- * and stands in for it in builds made with XSLH=1 (harness/linux/Makefile): the build
- * copy of slh_dsa.c is compiled with -Dslh_sign=slh_sign_jade, and this file's
- * slh_sign() calls slh_sign_jade() for any other parameter set. Verification stays
- * slhdsa-c's own.
+ * Speed exploration: a restructured SLH-DSA signer and key generator for the SHA2
+ * parameter sets with n = 16 and lg_w = 4 (SLH-DSA-SHA2-128s and -128f, and SPHINCS+
+ * 2^40, the parameters of the SHRINCS draft's stateless path). It gives the same bytes as
+ * slhdsa-c's slh_sign() and slh_keygen_internal() and stands in for them in builds made
+ * with XSLH=1 (harness/linux/Makefile): the build copy of slh_dsa.c is compiled with
+ * -Dslh_sign=slh_sign_jade and -Dslh_keygen_internal=slh_keygen_internal_jade, and this
+ * file calls those for any other parameter set. Verification stays slhdsa-c's own.
  *
  * Same outputs as FIPS 205 Algorithms 16 to 22 in slhdsa-c; what differs is the order of
  * the work:
@@ -50,6 +50,9 @@ size_t slh_sign_jade(uint8_t* sig, const uint8_t* m, size_t m_sz, const uint8_t*
                      size_t ctx_sz, const uint8_t* sk, const uint8_t* addrnd,
                      const slh_param_t* prm, slh_progress_cb cb, void* ud,
                      const uint8_t* top_leaves);
+int slh_keygen_internal_jade(uint8_t* sk, uint8_t* pk, const uint8_t* sk_seed,
+                             const uint8_t* sk_prf, const uint8_t* pk_seed,
+                             const slh_param_t* prm, uint8_t* top_leaves_out);
 
 /* ADRS types (FIPS 205 section 4.2) */
 enum { T_WOTS_HASH = 0, T_WOTS_PK = 1, T_TREE = 2, T_FORS_TREE = 3, T_FORS_ROOTS = 4,
@@ -795,7 +798,10 @@ static void wots_sign(const xs_ctx* c, uint32_t layer, uint64_t tree, uint32_t k
     }
 }
 
-static int fast_params(const slh_param_t* prm)
+/* fast_params() and ctx_init() are forced inline: as separate functions (once key
+ * generation became their second caller) the link-time build laid signing's code out
+ * differently, and signing took 1.9% longer on the Pi Zero 2 W */
+static inline __attribute__((always_inline)) int fast_params(const slh_param_t* prm)
 {
     return prm->n == 16 && prm->lg_w == 4 && prm->mk_var == slh_dsa_sha2_128s.mk_var &&
            prm->h_msg == slh_dsa_sha2_128s.h_msg && prm->prf_msg == slh_dsa_sha2_128s.prf_msg &&
@@ -803,7 +809,7 @@ static int fast_params(const slh_param_t* prm)
            prm->d >= 1 && prm->h == prm->d * prm->hp && prm->h - prm->hp <= 64;
 }
 
-void xs_ctx_init(xs_ctx* c, const uint8_t* sk)
+static inline __attribute__((always_inline)) void ctx_init(xs_ctx* c, const uint8_t* sk)
 {
     static const uint32_t iv[8] = { 0x6a09e667, 0xbb67ae85, 0x3c6ef372, 0xa54ff53a,
                                     0x510e527f, 0x9b05688c, 0x1f83d9ab, 0x5be0cd19 };
@@ -816,6 +822,11 @@ void xs_ctx_init(xs_ctx* c, const uint8_t* sk)
     memcpy(c->s0, iv, sizeof(iv));
     xs_compress_words(c->s0, w);
     xs_ctx_prepare(c);
+}
+
+void xs_ctx_init(xs_ctx* c, const uint8_t* sk)
+{
+    ctx_init(c, sk);
 }
 
 size_t slh_sign(uint8_t* sig, const uint8_t* m, size_t m_sz, const uint8_t* ctx, size_t ctx_sz,
@@ -834,7 +845,7 @@ size_t slh_sign(uint8_t* sig, const uint8_t* m, size_t m_sz, const uint8_t* ctx,
     prm->h_msg(&var, digest, sig, m, m_sz, ctx, ctx_sz);
 
     xs_ctx c;
-    xs_ctx_init(&c, sk);
+    ctx_init(&c, sk);
     const unsigned threads = xs_threads();
 
     /* split the digest (slhi_split_digest) */
@@ -915,3 +926,301 @@ size_t slh_sign(uint8_t* sig, const uint8_t* m, size_t m_sz, const uint8_t* ctx,
 #endif
     return (size_t)(p - sig);
 }
+
+/* ---- key generation ---- */
+
+/*
+ * slh_keygen_internal() (FIPS 205 Algorithm 18): PK.root is the root of the top layer's
+ * one tree, built as signing builds a hypertree layer (in units, on the thread pool, with
+ * the XCHAIN and XBLOCK code). Its 2^hp WOTS+ leaves go to top_leaves_out when that is
+ * given, for slh_sign()'s top_leaves. With PQB_X_GPU their chains come from the QPUs, an
+ * eighth of the leaves at a time, and the ARM compresses each leaf's chain ends as they
+ * come in (xs_gpu_begin_top()).
+ *
+ * Its code is kept apart from signing's (cold, not inlined, with its own unit function
+ * instead of tree_unit()), so that signing's code stays as it was: any change there moved
+ * signing's time on the Pi Zero 2 W (see fast_params()).
+ */
+typedef struct {
+    const xs_ctx* c;
+    uint32_t layer;
+    unsigned height, u;
+    uint32_t (*unit_roots)[4];
+    uint8_t* leaves_out; /* or NULL */
+} keygen_job;
+
+static __attribute__((cold, noinline)) void keygen_unit(void* arg, unsigned unit)
+{
+    const keygen_job* k = (const keygen_job*)arg;
+    const uint32_t first = (uint32_t)unit << k->u;
+    const uint32_t count = 1u << k->u;
+    const uint32_t target = 0;
+    uint32_t auth[1][16][4];
+    const tree_job j = { k->c, K_XMSS, k->layer, 0, 0, k->height, k->u, 1, &target, auth,
+                         NULL, NULL };
+    uint32_t(*nodes)[4] = malloc(count * 16);
+    uint32_t i0 = 0;
+#ifdef XCHAIN_MIX
+    for (; i0 + 5 <= XS_GPU_ARM_LEAVES(k->layer, 0, first, count); i0 += 5) {
+        wots_leaf5(k->c, k->layer, 0, first + i0, nodes + i0);
+    }
+#endif
+#ifdef XCHAIN_NEON
+    for (; i0 + 4 <= XS_GPU_ARM_LEAVES(k->layer, 0, first, count); i0 += 4) {
+        wots_leaf4(k->c, k->layer, 0, first + i0, nodes + i0);
+    }
+#endif
+    for (uint32_t i = i0; i < count; i++) {
+        wots_leaf(k->c, k->layer, 0, first + i, nodes[i]);
+    }
+    if (k->leaves_out) {
+        for (uint32_t i = 0; i < count; i++) {
+            put_node(k->leaves_out + 16 * (first + i), nodes[i]);
+        }
+    }
+    reduce(&j, 0, nodes, 0, first, k->u);
+    memcpy(k->unit_roots[unit], nodes[0], 16);
+    free(nodes);
+}
+
+__attribute__((cold, noinline)) int slh_keygen_internal(uint8_t* sk, uint8_t* pk,
+                                                         const uint8_t* sk_seed,
+                                                         const uint8_t* sk_prf,
+                                                         const uint8_t* pk_seed,
+                                                         const slh_param_t* prm,
+                                                         uint8_t* top_leaves_out)
+{
+    if (!fast_params(prm)) {
+        return slh_keygen_internal_jade(sk, pk, sk_seed, sk_prf, pk_seed, prm, top_leaves_out);
+    }
+    const size_t n = 16;
+    memcpy(sk, sk_seed, n);
+    memcpy(sk + n, sk_prf, n);
+    memcpy(sk + 2 * n, pk_seed, n);
+
+    xs_ctx c;
+    ctx_init(&c, sk);
+    const unsigned threads = xs_threads();
+    const uint32_t layer = prm->d - 1;
+#ifdef PQB_X_GPU
+    xs_gpu_begin_top(&c, layer, prm->hp);
+#endif
+    const unsigned u = xmss_unit_height(prm->hp, threads);
+    const unsigned units = 1u << (prm->hp - u);
+    uint32_t(*unit_roots)[4] = malloc(units * 16);
+    keygen_job k = { &c, layer, prm->hp, u, unit_roots, top_leaves_out };
+    if (threads > 1) {
+        run_parallel(keygen_unit, &k, units);
+    } else {
+        for (unsigned i = 0; i < units; i++) {
+            keygen_unit(&k, i);
+        }
+    }
+    /* the unit roots up to the root; no authentication path to keep */
+    const uint32_t target = 0;
+    uint32_t auth[1][16][4];
+    const tree_job j = { &c, K_XMSS, layer, 0, 0, prm->hp, u, 1, &target, auth, NULL, NULL };
+    reduce(&j, 0, unit_roots, u, 0, prm->hp - u);
+#ifdef PQB_X_GPU
+    xs_gpu_end();
+#endif
+    memcpy(pk, pk_seed, n);
+    put_node(pk + n, unit_roots[0]);
+    memcpy(sk + 3 * n, pk + n, n);
+    free(unit_roots);
+    return 0;
+}
+
+/* ---- the SHRINCS draft's stateful leaves (SBIP=1 builds) ---- */
+
+/*
+ * xs_ssf_leaves() is PQB_SSF_LEAVES for ../common/shrincs_bip/shrincs_sf.c. A WOTS+C key
+ * of the draft's stateful path makes the hashes of a WOTS+ key with other address values:
+ * 32 chains of 15 steps from PRF(SK.seed), and T over the 32 ends. The blocks have the same
+ * layout (the PK.seed midstate, a 22-byte address, a 16-byte input), with the chain
+ * number in address byte 17 and the step in byte 21 as in SLH-DSA. The address's first
+ * byte is the node's height and the next eight its index, where SLH-DSA has the layer and
+ * the tree; its type is 16 for a chain step, 21 for the PRF (with the tree's shape and
+ * depth in bytes 10 and 11, the upper half of SLH-DSA's key pair field), and 17 for T. So
+ * the leaves run on the signer's chain code (five at a time with XCHAIN=mix) and its thread
+ * pool, and with PQB_X_GPU their chains come from the QPUs (xs_gpu_begin_wc()) while the
+ * ARM computes each T as its leaf's chains come in.
+ *
+ * Kept apart from signing's code, as key generation is (see there).
+ */
+#if defined(PQB_SBIP) && defined(PQB_SSF_LEAVES)
+#include "shrincs_bip/shrincs_sf.h"
+
+#define WC_LEN 32
+#define WC_UNIT 5 /* leaves per unit of the thread pool */
+enum { T_WC_HASH = 16, T_WC_PK = 17, T_WC_PRF = 21 };
+
+typedef struct {
+    xs_ctx c;
+    uint32_t prf_kp; /* the PRF address's key pair field: the tree's shape and depth */
+    const ssf_pos_t* pos;
+    uint32_t count;
+    int gpu; /* the QPUs compute the chains */
+    uint32_t (*out)[4];
+} wc_job;
+
+/* T over a leaf's 32 chain ends, into out as the leaf's bytes */
+static __attribute__((cold)) void wc_pk(const wc_job* k, const ssf_pos_t* p, const uint8_t* ends,
+                                        uint32_t* out)
+{
+    uint32_t v[4];
+    xs_thash(&k->c, p->height, p->index, T_WC_PK, 0, ends, WC_LEN * 16, v);
+    put_node((uint8_t*)out, v);
+}
+
+/* Leaf i, one chain at a time (or from the QPUs) */
+static __attribute__((cold, noinline)) void wc_leaf(const wc_job* k, uint32_t i)
+{
+    const ssf_pos_t* p = &k->pos[i];
+    uint8_t ends[WC_LEN * 16];
+#ifdef PQB_X_GPU
+    if (k->gpu && xs_gpu_wc_ends(i, ends)) {
+        wc_pk(k, p, ends, k->out[i]);
+        return;
+    }
+#endif
+    for (uint32_t ch = 0; ch < WC_LEN; ch++) {
+        uint32_t a[5];
+        uint32_t x[4];
+        xs_adrs_words(a, p->height, p->index, T_WC_PRF, k->prf_kp, ch, 0);
+        xs_prf(&k->c, a, 0, x);
+        xs_adrs_words(a, p->height, p->index, T_WC_HASH, 0, ch, 0);
+        xs_chain(&k->c, a, x, 0, XS_W1);
+        put_node(ends + 16 * ch, x);
+    }
+    wc_pk(k, p, ends, k->out[i]);
+}
+
+#ifdef XCHAIN_MIX
+/* Leaves i to i + 4 at once, as wots_leaf5() computes five WOTS+ keys */
+static __attribute__((cold, noinline)) void wc_leaf5(const wc_job* k, uint32_t i)
+{
+    const ssf_pos_t* p = &k->pos[i];
+    uint8_t ends[5][WC_LEN * 16];
+    xs_mixbuf m;
+    xs_chainpre pi;
+#ifdef XBLOCK_MIX
+    uint32_t prf[WC_LEN][5][4];
+    for (uint32_t ch = 0; ch < WC_LEN; ch++) {
+        uint32_t w[5][16];
+        for (int l = 0; l < 5; l++) {
+            uint32_t a[5];
+            xs_adrs_words(a, p[l].height, p[l].index, T_WC_PRF, k->prf_kp, ch, 0);
+            blk16(w[l], a, 0, k->c.sk_seed);
+        }
+        xs_hash5(&k->c, w, prf[ch]);
+    }
+#endif
+    for (uint32_t ch = 0; ch < WC_LEN; ch++) {
+#ifdef XBLOCK_MIX
+        uint32_t(*const x)[4] = prf[ch];
+#else
+        uint32_t x[5][4];
+        for (int l = 0; l < 5; l++) {
+            uint32_t a[5];
+            xs_adrs_words(a, p[l].height, p[l].index, T_WC_PRF, k->prf_kp, ch, 0);
+            xs_prf(&k->c, a, 0, x[l]);
+        }
+#endif
+        uint32_t* const xi = x[4];
+        for (int l = 0; l < 5; l++) {
+            uint32_t a[5];
+            xs_adrs_words(a, p[l].height, p[l].index, T_WC_HASH, 0, ch, 0);
+            if (l < 4) {
+                xs_mix_lane_init(&m, l, &k->c, a, x[l]);
+            } else {
+                xs_chainpre_init(&pi, &k->c, a);
+            }
+        }
+        xs_chain_mix(&m, &pi, xi, 0, XS_W1);
+        for (int l = 0; l < 4; l++) {
+            for (int w = 0; w < 4; w++) {
+                put_be32(ends[l] + 16 * ch + 4 * w, m.x[w][l]);
+            }
+        }
+        put_node(ends[4] + 16 * ch, xi);
+    }
+#ifdef XBLOCK_MIX
+    /* the five T at once: nine blocks each */
+    uint8_t buf[5][640];
+    size_t nb = 0;
+    for (int l = 0; l < 5; l++) {
+        nb = thash_buf(buf[l], p[l].height, p[l].index, T_WC_PK, 0, ends[l], WC_LEN * 16);
+    }
+    xs_blkbuf mb;
+    uint32_t si[8];
+    uint32_t v[5][4];
+    blk_start(&mb, si, &k->c);
+    for (size_t b = 0; b < nb; b++) {
+        uint32_t wi[16];
+        blk_lanes(&mb, buf, b);
+        for (int t = 0; t < 16; t++) {
+            wi[t] = be32(buf[4] + 64 * b + 4 * t);
+        }
+        xs_block_mix(&mb, si, wi);
+    }
+    blk_out(&mb, si, v);
+    for (int l = 0; l < 5; l++) {
+        put_node((uint8_t*)k->out[i + l], v[l]);
+    }
+#else
+    for (int l = 0; l < 5; l++) {
+        wc_pk(k, &p[l], ends[l], k->out[i + l]);
+    }
+#endif
+}
+#endif
+
+static __attribute__((cold, noinline)) void wc_unit(void* arg, unsigned unit)
+{
+    const wc_job* k = (const wc_job*)arg;
+    const uint32_t first = unit * WC_UNIT;
+    const uint32_t n = k->count - first < WC_UNIT ? k->count - first : WC_UNIT;
+#ifdef XCHAIN_MIX
+    if (n == 5 && !k->gpu) {
+        wc_leaf5(k, first);
+        return;
+    }
+#endif
+    for (uint32_t i = first; i < first + n; i++) {
+        wc_leaf(k, i);
+    }
+}
+
+__attribute__((cold, noinline)) void xs_ssf_leaves(const ssf_tree_t* t, uint32_t count,
+                                                   const ssf_pos_t* pos, uint32_t (*out)[4])
+{
+    wc_job k;
+    /* the tree's words hold bytes in order (slhdsa-c's layout); the context's are the
+     * big-endian words' values */
+    for (int i = 0; i < 8; i++) {
+        k.c.s0[i] = be32((const uint8_t*)&t->pk_state[i]);
+    }
+    get_node(k.c.sk_seed, (const uint8_t*)t->sk_seed);
+    memset(k.c.pk_seed, 0, sizeof(k.c.pk_seed)); /* not used: the midstate has it */
+    k.prf_kp = (uint32_t)t->shape << 24 | (uint32_t)t->depth << 16;
+    k.pos = pos;
+    k.count = count;
+    k.out = out;
+    k.gpu = 0;
+#ifdef PQB_X_GPU
+    k.gpu = xs_gpu_begin_wc(&k.c, count, pos, k.prf_kp);
+#endif
+    const unsigned units = (count + WC_UNIT - 1) / WC_UNIT;
+    if (xs_threads() > 1) {
+        run_parallel(wc_unit, &k, units);
+    } else {
+        for (unsigned u = 0; u < units; u++) {
+            wc_unit(&k, u);
+        }
+    }
+#ifdef PQB_X_GPU
+    xs_gpu_end();
+#endif
+}
+#endif

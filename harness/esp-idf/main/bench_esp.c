@@ -72,6 +72,9 @@
 #ifdef PQB_X_PROBE
 void pqb_x_probe(void);
 #endif
+#if defined(PQB_SSF_LEAVES) && (PQB_HWC_DUAL || defined(P2MR_PIE))
+uint32_t pqb_x_wc_task_keys(void);
+#endif
 
 /* Task stack per run. 48 KiB for the hash-based ops, as in round 1. The lattice ops get
  * what their peak use on the host needs plus a margin. */
@@ -230,6 +233,16 @@ static const job_t JOBS_SBIPTREE[] = {
     { "sbip_keygen_b8", 0, STACK_HBS },   { "sbip_keygen_b10", 0, STACK_HBS },
     { "sbip_keygen_b12", 0, STACK_HBS },
 };
+#ifdef PQB_SSF_LEAVES
+/* The optimized stateful path (PQB_SSF_FAST): the stateless key, and the operations that
+ * build u255's tree */
+static const job_t JOBS_SBIPU[] = {
+    { "sphincs40_keygen", 0, STACK_HBS },
+    { "sbip_keygen_u255", 0, STACK_HBS },
+    { "sbip_tree_u255", 0, STACK_HBS },
+    { "sbip_sign_u255", 0, STACK_HBS },
+};
+#endif
 static const job_t JOBS_SBIPSL[] = {
     { "sbip_sign_sl", 0, STACK_HBS },     { "sbip_verify_sl", 0, STACK_HBS },
     { "sphincs40_keygen", 0, STACK_HBS }, { "sphincs40_sign", 0, STACK_HBS },
@@ -276,6 +289,9 @@ static const job_set_t SETS[] = {
     SET("sbip", JOBS_SBIP),
     SET("sbiptree", JOBS_SBIPTREE),
     SET("sbipsl", JOBS_SBIPSL),
+#ifdef PQB_SSF_LEAVES
+    SET("sbipu", JOBS_SBIPU),
+#endif
 #endif
 #ifdef PQB_SPX_SET
     SET("spx", JOBS_SPX),
@@ -348,6 +364,11 @@ static void run_job(const job_t* job, int runs, const char* board, SemaphoreHand
         printf("%s,%s,%s,%s,%d,%.6f,%.6f,%u,%s,%d,%u,%u,%u,%s\n", board, PQB_VARIANT, job->op,
                swn_col, x, c.r.wall_s, c.r.cpu_s, (unsigned)c.r.out_len, hex, c.r.verified,
                c.stack_peak, (unsigned)heap_peak, (unsigned)c.heap_min_free, c.r.grind);
+#if defined(PQB_SSF_LEAVES) && (PQB_HWC_DUAL || defined(P2MR_PIE))
+        if (!strncmp(job->op, "sbip_", 5)) {
+            printf("#xwc,%s,task_keys=%u\n", board, (unsigned)pqb_x_wc_task_keys());
+        }
+#endif
         fflush(stdout);
         free(c.r.out);
     }

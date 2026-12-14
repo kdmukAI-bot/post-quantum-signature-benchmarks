@@ -140,10 +140,11 @@
 #   TOP_LEAVES=1        the SLH-DSA sign ops pass slh_sign() the top layer's leaves, kept
 #                       from key generation (PQB_TOP_LEAVES in ../common/op_slh.c).
 #                       Directory name gains -top.
-#   XSLH=1              a restructured SLH-DSA signer for the SHA2 sets with n = 16
-#                       (x_slh/slh_fast.c) stands in for slhdsa-c's slh_sign(), whose
-#                       build copy is renamed slh_sign_jade and still serves other
-#                       parameter sets; same bytes. With COMPRESS=asm* it hashes through
+#   XSLH=1              a restructured SLH-DSA signer and key generator for the SHA2
+#                       sets with n = 16 (x_slh/slh_fast.c) stands in for slhdsa-c's
+#                       slh_sign() and slh_keygen_internal(), whose build copies are
+#                       renamed slh_sign_jade and slh_keygen_internal_jade and still
+#                       serve other parameter sets; same bytes. With COMPRESS=asm* it hashes through
 #                       the same OpenSSL block function. Directory name gains -xslh.
 #   XSLH_THREADS=N      default thread count of that signer (1); the environment variable
 #                       PQB_X_THREADS overrides it at run time. Directory name gains -tN.
@@ -179,6 +180,13 @@
 #                       with CONFIG_BCM_VCIO) and the kernel header from
 #                       scripts/x_gpu_build.sh (build/x-gpu/gen). Directory name gains
 #                       -xgpu.
+#   SSF_LEAVES=fn       with SBIP=1: the stateful path computes the leaves of an
+#                       unbalanced tree in one call of fn (PQB_SSF_LEAVES in
+#                       ../common/shrincs_bip/shrincs_sf.h). With XSLH=1 the default is
+#                       xs_ssf_leaves (x_slh/slh_fast.c: the signer's chain code, threads,
+#                       and GPU). SSF_LEAVES=ssf_leaves_serial takes the same path with
+#                       level 3's leaf code on one thread, to check it; directory name
+#                       gains -ssfserial.
 
 # The shared benchmark sources (harness/common) and the pinned third-party code
 COMMON := ../common
@@ -195,6 +203,7 @@ MEM ?=
 COUNT ?=
 DUAL_CORE ?=
 ROUND ?= r2
+SSF_LEAVES ?= $(if $(and $(SBIP),$(XSLH)),xs_ssf_leaves)
 VECTORS ?= vectors/vectors-$(SHRINCS).bin
 ECC ?=
 ECC_ASM ?=
@@ -214,7 +223,7 @@ XCHAIN ?=
 XGPU ?=
 ECC_TAG := $(if $(ECC),-ecc$(if $(ECC_ASM),-asm)$(if $(ECC_FIXED),-fixed)$(if $(ECC_WINDOW),-w$(ECC_WINDOW))$(if $(filter-out 11x6,$(SECP_COMB_BLOCKS)x$(SECP_COMB_TEETH)),-comb$(SECP_COMB_BLOCKS)x$(SECP_COMB_TEETH))$(if $(filter-out 15,$(SECP_WINDOW)),-win$(SECP_WINDOW))$(if $(SECP_ASM),-secp$(SECP_ASM))$(if $(ECC_WOLF),-wolf$(ECC_WOLF)$(if $(ECC_WOLF_SMALL),-small)))
 
-BUILD := build/$(ROUND)-$(TARGET)-shrincs$(SHRINCS)-$(COMPRESS)$(if $(EMU),-emu$(EMU))$(if $(SHA_API),-api$(SHA_API))$(if $(OPT),-opt$(OPT))$(if $(DUAL_CORE),-dc1$(if $(filter pool,$(DUAL_CORE)),pool))$(if $(MEM),-mem)$(if $(COUNT),-count)$(ECC_TAG)$(if $(SBIP),-sbip)$(if $(TOP_LEAVES),-top)$(if $(XSLH),-xslh$(if $(filter-out 1,$(XSLH_THREADS)),-t$(XSLH_THREADS)))$(if $(XCHAIN),-chain$(XCHAIN))$(if $(XBLOCK),-block$(XBLOCK))$(if $(XGPU),-xgpu)
+BUILD := build/$(ROUND)-$(TARGET)-shrincs$(SHRINCS)-$(COMPRESS)$(if $(EMU),-emu$(EMU))$(if $(SHA_API),-api$(SHA_API))$(if $(OPT),-opt$(OPT))$(if $(DUAL_CORE),-dc1$(if $(filter pool,$(DUAL_CORE)),pool))$(if $(MEM),-mem)$(if $(COUNT),-count)$(ECC_TAG)$(if $(SBIP),-sbip)$(if $(TOP_LEAVES),-top)$(if $(XSLH),-xslh$(if $(filter-out 1,$(XSLH_THREADS)),-t$(XSLH_THREADS)))$(if $(XCHAIN),-chain$(XCHAIN))$(if $(XBLOCK),-block$(XBLOCK))$(if $(XGPU),-xgpu)$(if $(filter ssf_leaves_serial,$(SSF_LEAVES)),-ssfserial)
 GEN := $(BUILD)/src
 
 # ARM Linux targets: the Buildroot cross-compiler of the SDK image the build runs in
@@ -257,6 +266,12 @@ FNDSA_SRCS := codec.c mq.c sha3.c sysrng.c util.c kgen.c kgen_fxp.c kgen_gauss.c
 	sign_fpr.c sign_sampler.c vrfy.c
 CFLAGS += -I$(FNDSA_DIR) $(if $(COUNT),-DPQB_MLDSA_COUNT) $(if $(SBIP),-DPQB_SBIP)
 CFLAGS += $(if $(TOP_LEAVES),-DPQB_TOP_LEAVES)
+ifneq ($(SSF_LEAVES),)
+ifeq ($(SBIP),)
+$(error SSF_LEAVES needs SBIP=1)
+endif
+CFLAGS += -DPQB_SSF_LEAVES=$(SSF_LEAVES)
+endif
 ifneq ($(MEM),)
 CFLAGS += -DPQB_MEM -pthread
 LDLIBS += -pthread -Wl,--wrap=malloc,--wrap=free,--wrap=calloc,--wrap=realloc
@@ -535,7 +550,8 @@ endif
 SHIM_HDRS := $(wildcard shim/*.h shim/*/*.h shim_*/*/*.h)
 
 ifneq ($(XSLH),)
-$(BUILD)/obj/slh_dsa/slh_dsa.o: CFLAGS += -Dslh_sign=slh_sign_jade
+$(BUILD)/obj/slh_dsa/slh_dsa.o: CFLAGS += -Dslh_sign=slh_sign_jade \
+	-Dslh_keygen_internal=slh_keygen_internal_jade
 endif
 
 $(BUILD)/obj/%.o: $(GEN)/.stamp $(SHIM_HDRS)

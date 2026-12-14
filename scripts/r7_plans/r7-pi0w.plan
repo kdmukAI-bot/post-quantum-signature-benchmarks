@@ -1,0 +1,12 @@
+# Round 7: key generation and the stateful path, and signing to set against the signing
+# captures (scripts/r7_build_all.sh). Run with scripts/x_pi.sh.
+r7-armv6-shrincsB-asmrevbe-apinative-opto3-lto-sbip-top-xslh-chainarm|r7 arm|sphincs40_keygen|100|PQB_X_THREADS=1
+r7-armv6-shrincsB-asmrevbe-apinative-opto3-lto-sbip-top-xslh-chainarm-xgpu|r7 gpu|sphincs40_keygen|100|PQB_X_THREADS=1
+r7-armv6-shrincsB-asmrevbe-apinative-opto3-lto-sbip-top-xslh-chainarm|r7 arm|sbip_keygen_u255|10|PQB_X_THREADS=1
+r7-armv6-shrincsB-asmrevbe-apinative-opto3-lto-sbip-top-xslh-chainarm-xgpu|r7 gpu|sbip_keygen_u255|10|PQB_X_THREADS=1
+r7-armv6-shrincsB-asmrevbe-apinative-opto3-lto-sbip-top-xslh-chainarm|r7 arm|sbip_tree_u255|10|PQB_X_THREADS=1
+r7-armv6-shrincsB-asmrevbe-apinative-opto3-lto-sbip-top-xslh-chainarm-xgpu|r7 gpu|sbip_tree_u255|10|PQB_X_THREADS=1
+r7-armv6-shrincsB-asmrevbe-apinative-opto3-lto-sbip-top-xslh-chainarm|r7 arm|sbip_sign_u255|10|PQB_X_THREADS=1
+r7-armv6-shrincsB-asmrevbe-apinative-opto3-lto-sbip-top-xslh-chainarm-xgpu|r7 gpu|sbip_sign_u255|10|PQB_X_THREADS=1
+r7-armv6-shrincsB-asmrevbe-apinative-opto3-lto-sbip-top-xslh-chainarm|r7 arm|sphincs40_sign|100|PQB_X_THREADS=1
+r7-armv6-shrincsB-asmrevbe-apinative-opto3-lto-sbip-top-xslh-chainarm-xgpu|r7 gpu|sphincs40_sign|100|PQB_X_THREADS=1

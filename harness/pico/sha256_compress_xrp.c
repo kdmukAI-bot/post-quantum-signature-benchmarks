@@ -12,7 +12,8 @@
  * the block in memory, and sha256_rphw.h compares the state with known states, then
  * copies the remembered PK.seed block to the accelerator) this leaves the 32 writes, the
  * two waits, and four reads. T_l writes its longer message the same way. H_msg and
- * PRF_msg keep the general path (PQB_XRP_DC wraps them to start core 1's work).
+ * PRF_msg keep the general path (PQB_XRP_DC wraps them to start core 1's work in
+ * signing).
  *
  * The functions leave the ADRS as slhdsa-c's do, so the signature is the same bytes.
  * They run only on the core that holds the accelerator (pqb_core_begin()); elsewhere they
@@ -40,7 +41,7 @@
 #include "x_rp_eng.h"
 
 #ifdef PQB_XRP_DC
-static void xrp_dc_join(void);
+static void xrp_dc_end(void);
 #endif
 
 #ifdef PQB_XRP_PROF
@@ -75,7 +76,7 @@ void pqb_core_begin(void)
 void pqb_core_end(void)
 {
 #ifdef PQB_XRP_DC
-    xrp_dc_join(); /* core 1's helper never outlives the signature */
+    xrp_dc_end(); /* core 1's helper never outlives the signature or key */
 #endif
     xrp_release();
 #ifdef PQB_XRP_PROF
@@ -102,7 +103,7 @@ static struct {
 } s_orig;
 
 #ifdef PQB_XRP_DC
-static int xrp_dc_take(slh_var_t* var);
+static int xrp_dc_take(slh_var_t* var, uint32_t s);
 #endif
 
 static inline int xrp_mine(void) { return xrp_owner == (int)get_core_num(); }
@@ -200,7 +201,7 @@ static void __not_in_flash_func(xrp_wots_chain)(slh_var_t* var, uint8_t* tmp, ui
         return;
     }
 #ifdef PQB_XRP_DC
-    if (xrp_dc_take(var)) {
+    if (xrp_dc_take(var, s)) {
         /* a leaf that core 1 has finished: only the ADRS changes, as below */
         adrs_set_type(var, ADRS_WOTS_HASH);
         adrs_set_tree_index(var, 0);
@@ -380,6 +381,13 @@ static void __not_in_flash_func(xrp_tl)(slh_var_t* var, uint8_t* h, const uint8_
  * core 1 holds, core 0 stops core 1 (which checks between chains) and computes that slot
  * itself if it is unfinished. The leaf values are public, and a leaf skipped by core 0 is
  * one that core 1 computed with the same inputs, so the signature is the same bytes.
+ *
+ * Key generation (slh_keygen_internal()) never calls H_msg, but its work is known at its
+ * first chain: the top layer's one tree (layer d - 1, tree 0), all 2^hp leaves, which
+ * slhdsa-c computes from the first to the last. The first chain call of leaf 0 at that
+ * layer and tree, with 15 steps and no signature in progress (from PRF_msg to
+ * pqb_core_end()), plans those leaves as the slots, in that order, and starts core 1 the
+ * same way.
  */
 #include <stdio.h>
 
@@ -395,8 +403,11 @@ static void __not_in_flash_func(xrp_tl)(slh_var_t* var, uint8_t* h, const uint8_
 #define XRP_DC_STACK 4096
 
 typedef struct {
-    volatile int active;   /* slots planned for the current signature */
+    volatile int active;   /* slots planned for the current signature or key */
     int signing;           /* PRF_msg seen: the next H_msg is a signature's */
+    int in_sign;           /* PRF_msg seen, pqb_core_end() not yet */
+    int keygen;            /* the slots are key generation's: slot p is leaf p */
+    uint32_t L0;           /* the ADRS layer of the plan's first layer */
     slh_var_t var;         /* core 1's copy of the context */
     uint32_t layers, per_layer, slots, len, w1;
     uint64_t tree[XRP_DC_LAYERS];
@@ -425,9 +436,14 @@ static inline uint64_t xrp_adrs_tree(const slh_var_t* var)
     return (uint64_t)xrp_adrs_word(var, 2) << 32 | xrp_adrs_word(var, 3);
 }
 
-/* the leaf of slot p in its layer, and the slot of a leaf */
+/* the leaf of slot p in its layer (counted from the plan's first), and the slot of a
+ * leaf */
 static inline uint32_t xrp_dc_leaf_of(const xrp_dc_t* dc, uint32_t p, uint32_t* layer)
 {
+    if (dc->keygen) {
+        *layer = 0;
+        return p;
+    }
     const uint32_t L = p / dc->per_layer, q = p % dc->per_layer;
     const uint32_t j = 31 - __builtin_clz(q + 1), off = q + 1 - (1u << j);
     *layer = L;
@@ -436,6 +452,9 @@ static inline uint32_t xrp_dc_leaf_of(const xrp_dc_t* dc, uint32_t p, uint32_t* 
 
 static inline uint32_t xrp_dc_slot_of(const xrp_dc_t* dc, uint32_t L, uint32_t leaf)
 {
+    if (dc->keygen) {
+        return leaf;
+    }
     const uint32_t j = 31 - __builtin_clz(leaf ^ dc->idx[L]);
     return L * dc->per_layer + (1u << j) - 1 + (leaf & ((1u << j) - 1));
 }
@@ -483,7 +502,7 @@ static int xrp_dc_compute(xrp_dc_t* dc, uint32_t p, uint8_t* out)
     const uint32_t sk[4] = { xe_be32(v->sk_seed), xe_be32(v->sk_seed + 4),
                              xe_be32(v->sk_seed + 8), xe_be32(v->sk_seed + 12) };
     adrs_zero(v);
-    adrs_set_layer_address(v, L);
+    adrs_set_layer_address(v, dc->L0 + L);
     adrs_set_tree_address(v, dc->tree[L]);
     adrs_set_key_pair_address(v, leaf);
     for (uint32_t k = 0; k < dc->len; k++) {
@@ -515,7 +534,7 @@ static int xrp_dc_compute(xrp_dc_t* dc, uint32_t p, uint8_t* out)
     const uint32_t leaf = xrp_dc_leaf_of(dc, p, &L);
     slh_var_t* const v = &dc->var;
     adrs_zero(v);
-    adrs_set_layer_address(v, L);
+    adrs_set_layer_address(v, dc->L0 + L);
     adrs_set_tree_address(v, dc->tree[L]);
     adrs_set_key_pair_address(v, leaf);
     for (uint32_t k = 0; k < dc->len; k++) {
@@ -575,6 +594,16 @@ static void xrp_dc_join(void)
     dc->joined = 1;
 }
 
+/* Core 0, at the end of a signature's or key's operation: stops core 1 */
+static void xrp_dc_end(void)
+{
+    xrp_dc_join();
+    s_dc.active = 0;
+    s_dc.in_sign = 0;
+}
+
+static void xrp_dc_launch(slh_var_t* var);
+
 /* Core 0, H_msg of a signature: plans the slots and starts core 1 */
 static void xrp_dc_start(slh_var_t* var, const uint8_t* digest)
 {
@@ -585,6 +614,8 @@ static void xrp_dc_start(slh_var_t* var, const uint8_t* digest)
     if (prm->d > XRP_DC_LAYERS || prm->lg_w != 4) {
         return;
     }
+    dc->keygen = 0;
+    dc->L0 = 0;
     const size_t md_sz = (prm->k * prm->a + 7) / 8;
     const size_t i_tree_sz = (prm->h - prm->hp + 7) / 8, i_leaf_sz = (prm->hp + 7) / 8;
     uint64_t i_tree = slh_toint(digest + md_sz, i_tree_sz);
@@ -602,6 +633,38 @@ static void xrp_dc_start(slh_var_t* var, const uint8_t* digest)
     dc->layers = var->top_leaves ? prm->d - 1 : prm->d;
     dc->per_layer = (1u << prm->hp) - 1;
     dc->slots = dc->layers * dc->per_layer;
+    xrp_dc_launch(var);
+}
+
+/* Core 0, at every chain call: plans key generation's slots and starts core 1 at the
+ * first chain of the top layer's leaf 0, unless a plan or a signature is under way */
+static void xrp_dc_keygen_check(slh_var_t* var, uint32_t s)
+{
+    xrp_dc_t* const dc = &s_dc;
+    if (dc->active || dc->in_sign || s != 15) {
+        return;
+    }
+    const slh_param_t* const prm = var->prm;
+    if (xrp_adrs_word(var, 0) != prm->d - 1 || xrp_adrs_tree(var) != 0 ||
+        xrp_adrs_word(var, 1) != 0 || xrp_adrs_word(var, 5) != 0 ||
+        xrp_adrs_word(var, 6) != 0 || prm->lg_w != 4 || prm->hp > 16) {
+        return;
+    }
+    xrp_dc_join(); /* any helper of an earlier signature */
+    dc->keygen = 1;
+    dc->L0 = prm->d - 1;
+    dc->tree[0] = 0;
+    dc->layers = 1;
+    dc->per_layer = 1u << prm->hp;
+    dc->slots = dc->per_layer;
+    xrp_dc_launch(var);
+}
+
+/* Core 0: starts core 1 on the planned slots */
+static void xrp_dc_launch(slh_var_t* var)
+{
+    xrp_dc_t* const dc = &s_dc;
+    const slh_param_t* const prm = var->prm;
     dc->len = (8 * prm->n + 3) / 4 + 3;
     dc->w1 = 15;
     if (dc->slots == 0) {
@@ -639,24 +702,30 @@ static void xrp_dc_start(slh_var_t* var, const uint8_t* digest)
     }
 }
 
-/* Core 0, first chain of a leaf and the chains after it: 1 if core 1 has the leaf */
-static int xrp_dc_take(slh_var_t* var)
+/* Core 0, first chain of a leaf and the chains after it (s steps): 1 if core 1 has the
+ * leaf. Without a plan, it may plan key generation's. */
+static int xrp_dc_take(slh_var_t* var, uint32_t s)
 {
     xrp_dc_t* const dc = &s_dc;
     if (!dc->active) {
-        return 0;
+        xrp_dc_keygen_check(var, s);
+        if (!dc->active) {
+            return 0;
+        }
     }
-    const uint32_t L = xrp_adrs_word(var, 0), leaf = xrp_adrs_word(var, 5);
+    const uint32_t La = xrp_adrs_word(var, 0), leaf = xrp_adrs_word(var, 5);
     if (xrp_adrs_word(var, 6) != 0) {
-        return dc->skip >= 0 && L == dc->skip_layer && leaf == dc->skip_leaf;
+        return dc->skip >= 0 && La == dc->skip_layer && leaf == dc->skip_leaf;
     }
     dc->skip = -1;
-    if (L >= dc->layers || leaf == dc->idx[L] || xrp_adrs_tree(var) != dc->tree[L]) {
+    const uint32_t L = La - dc->L0;
+    if (La < dc->L0 || L >= dc->layers || (!dc->keygen && leaf == dc->idx[L]) ||
+        xrp_adrs_tree(var) != dc->tree[L]) {
         return 0;
     }
     const uint32_t p = xrp_dc_slot_of(dc, L, leaf);
     if (p == dc->slots - 1) {
-        dc->last_layer = L; /* the plan ends with this leaf's T_l */
+        dc->last_layer = La; /* the plan ends with this leaf's T_l */
         dc->last_leaf = leaf;
     }
     __atomic_store_n(&dc->lo, p + 1, __ATOMIC_SEQ_CST);
@@ -672,7 +741,7 @@ static int xrp_dc_take(slh_var_t* var)
         return 0;
     }
     dc->skip = (int)r;
-    dc->skip_layer = L;
+    dc->skip_layer = La;
     dc->skip_leaf = leaf;
     return 1;
 }
@@ -705,6 +774,7 @@ static void xrp_prf_msg(slh_var_t* var, uint8_t* h, const uint8_t* opt_rand,
 {
     s_orig.prf_msg(var, h, opt_rand, m, m_sz, ctx, ctx_sz);
     s_dc.signing = 1;
+    s_dc.in_sign = 1;
 }
 
 static void xrp_h_msg(slh_var_t* var, uint8_t* h, const uint8_t* r, const uint8_t* m,
@@ -725,6 +795,247 @@ void x_rp_dc_report(void)
            (unsigned)s_dc.join_cycles);
 }
 #endif /* PQB_XRP_DC */
+
+#if defined(PQB_SBIP) && defined(PQB_SSF_LEAVES)
+/*
+ * xrp_ssf_leaves(): PQB_SSF_LEAVES (CMake PQB_SSF_FAST=1) for the SHRINCS draft's stateful
+ * path (harness/common/shrincs_bip/shrincs_sf.c), which computes an unbalanced tree's
+ * leaves in one call. A leaf is a WOTS+C key: 32 chains of a PRF and 15 steps, then T over
+ * the 32 ends. Its hashes have the SLH-DSA chain's block layout with other address values
+ * (the node's height and index where SLH-DSA has the layer and tree; type 21 for the PRF
+ * with the tree's shape and depth in bytes 10 and 11, 16 for a chain step, 17 for T), so
+ * core 0 drives the accelerator with xrp_chain_steps() as signing does, and writes T's
+ * nine blocks the way xrp_tl() writes T_l's.
+ *
+ * With PQB_XRP_DC, core 1 takes leaves from the end of the list as signing's helper takes
+ * slots, computing them in software (xrp_c1_hash16(), T with shrincs_sf.c's code, which
+ * runs in software on the core that does not hold the accelerator), while core 0 takes
+ * them from the start. At the first leaf that core 1 holds, core 0 stops it (core 1
+ * checks between chains) and computes every leaf from there that core 1 has not
+ * finished. Each leaf is computed from the same inputs either way, so the outputs do not
+ * change.
+ */
+#include "shrincs_bip/shrincs_sf.h"
+
+#define XRP_WC_LEN 32
+#define XRP_WC_MAX (SSF_HEIGHT + 1)
+
+/* The address words W0 to W4 (as numbers, W5's top half zero) of a WOTS+C hash */
+static inline void xrp_wc_adrs(uint32_t* w, const ssf_pos_t* q, uint32_t type, uint32_t kp,
+                               uint32_t chain)
+{
+    w[0] = (uint32_t)q->height << 24;
+    w[1] = q->index >> 8;
+    w[2] = (q->index & 0xffu) << 24 | type << 16 | kp >> 16;
+    w[3] = kp << 16;
+    w[4] = chain << 16;
+}
+
+typedef struct {
+    const ssf_tree_t* t;
+    const ssf_pos_t* pos;
+    uint32_t (*out)[4];
+    uint32_t count;
+    uint32_t pk[4], sk[4]; /* PK.seed and SK.seed as numbers */
+    uint32_t prf_kp;       /* the PRF address's key pair field: shape and depth */
+#if defined(PQB_XRP_DC) && !defined(PQB_XRP_DC_SLH)
+    volatile uint32_t lo, hi; /* core 0 takes leaves below lo, core 1 from hi down */
+    volatile int abort, exited;
+    volatile uint8_t done[XRP_WC_MAX];
+    uint32_t c1_leaves;
+#endif
+} xrp_wc_t;
+
+static xrp_wc_t s_wc;
+
+/* Core 0: leaf i on the accelerator */
+static void __not_in_flash_func(xrp_wc_leaf)(const xrp_wc_t* w, uint32_t i)
+{
+    const ssf_pos_t* const q = &w->pos[i];
+    uint32_t ends[4 * XRP_WC_LEN];
+    xrp_in_t in;
+    memcpy(in.p, w->pk, sizeof(in.p));
+    in.a.w5hi = 0;
+    for (uint32_t ch = 0; ch < XRP_WC_LEN; ch++) {
+        uint32_t a[5];
+        uint32_t v[4];
+        xe_pk_block(in.p[0], in.p[1], in.p[2], in.p[3]);
+        xrp_wc_adrs(a, q, 21, w->prf_kp, ch);
+        xe_block16(a, 0, w->sk[0], w->sk[1], w->sk[2], w->sk[3]);
+        /* the chain's address while the accelerator finishes the PRF */
+        xrp_wc_adrs(in.a.w, q, 16, 0, ch);
+        xe_read4(v);
+        xrp_chain_steps(&in, v, 0, 15);
+        xrp_store16((uint8_t*)&ends[4 * ch], v);
+    }
+    /* T: the address, the 512 bytes of ends, the padding, and the length: nine blocks
+     * after the PK.seed block */
+    io_wo_32* const d = XE_WDATA;
+    uint32_t k = 0;
+#define XRP_PUT(x)               \
+    do {                         \
+        if (!(k++ & 15)) {       \
+            xe_wait_rdy();       \
+        }                        \
+        *d = (x);                \
+    } while (0)
+    uint32_t a[5];
+    xrp_wc_adrs(a, q, 17, 0, 0);
+    xe_pk_block(in.p[0], in.p[1], in.p[2], in.p[3]);
+    for (int j = 0; j < 5; j++) {
+        XRP_PUT(a[j]);
+    }
+    uint32_t hi = 0;
+    const uint8_t* const m = (const uint8_t*)ends;
+    for (uint32_t j = 0; j < 4 * XRP_WC_LEN; j++) {
+        const uint32_t c = xe_be32(m + 4 * j);
+        XRP_PUT(hi | c >> 16);
+        hi = c << 16;
+    }
+    XRP_PUT(hi | 0x8000u);
+    while (k < 9 * 16 - 1) {
+        XRP_PUT(0);
+    }
+    XRP_PUT((64 + 22 + 16 * XRP_WC_LEN) * 8);
+#undef XRP_PUT
+    uint32_t v[4];
+    xe_read4(v);
+    xrp_done();
+    xrp_store16((uint8_t*)w->out[i], v);
+}
+
+#if defined(PQB_XRP_DC) && !defined(PQB_XRP_DC_SLH)
+/* Core 1: leaf i in software; 0 if stopped */
+static int xrp_wc_c1_leaf(xrp_wc_t* w, uint32_t i)
+{
+    const ssf_pos_t* const q = &w->pos[i];
+    const uint32_t* const mid = w->t->pk_state; /* slhdsa-c's layout, as xrp_c1_hash16()
+                                                 * takes it */
+    uint32_t ends[4 * XRP_WC_LEN];
+    uint32_t b[24];
+    memset(b + 18, 0, 20);
+    b[23] = __builtin_bswap32(XE_LEN_16);
+    for (uint32_t ch = 0; ch < XRP_WC_LEN; ch++) {
+        if (w->abort) {
+            return 0;
+        }
+        uint32_t a[5];
+        uint32_t v[4] = { w->sk[0], w->sk[1], w->sk[2], w->sk[3] };
+        xrp_wc_adrs(a, q, 21, w->prf_kp, ch);
+        for (int j = 0; j < 5; j++) {
+            b[8 + j] = __builtin_bswap32(a[j]);
+        }
+        xrp_c1_hash16(b, mid, 0, v);
+        xrp_wc_adrs(a, q, 16, 0, ch);
+        for (int j = 0; j < 5; j++) {
+            b[8 + j] = __builtin_bswap32(a[j]);
+        }
+        for (uint32_t j = 0; j < 15; j++) {
+            xrp_c1_hash16(b, mid, j << 16, v);
+        }
+        xrp_store16((uint8_t*)&ends[4 * ch], v);
+    }
+    ssf_leaf_from_ends(w->t, q->height, q->index, ends, w->out[i]);
+    return 1;
+}
+
+static void xrp_wc_worker(void* arg)
+{
+    xrp_wc_t* const w = (xrp_wc_t*)arg;
+    for (;;) {
+        uint32_t h = __atomic_load_n(&w->hi, __ATOMIC_SEQ_CST);
+        if (h == 0 || w->abort) {
+            break;
+        }
+        const uint32_t c = h - 1;
+        if (c < __atomic_load_n(&w->lo, __ATOMIC_SEQ_CST)) {
+            break;
+        }
+        if (!__atomic_compare_exchange_n(&w->hi, &h, c, false, __ATOMIC_SEQ_CST,
+                                         __ATOMIC_SEQ_CST)) {
+            continue;
+        }
+        if (!xrp_wc_c1_leaf(w, c)) {
+            break;
+        }
+        __atomic_store_n(&w->done[c], 1, __ATOMIC_RELEASE);
+        w->c1_leaves++;
+    }
+    __atomic_store_n(&w->exited, 1, __ATOMIC_RELEASE);
+    vTaskDelete(NULL);
+}
+
+static void xrp_wc_join(xrp_wc_t* w)
+{
+    w->abort = 1;
+    while (!__atomic_load_n(&w->exited, __ATOMIC_ACQUIRE)) {
+        tight_loop_contents();
+    }
+}
+
+/* One line per run for bench_rp.c: the leaves core 1 computed in the last call */
+void x_rp_wc_report(void)
+{
+    printf("#xrpwc,rp2350,leaves=%u,c1_leaves=%u\n", (unsigned)s_wc.count,
+           (unsigned)s_wc.c1_leaves);
+}
+#endif
+
+void xrp_ssf_leaves(const ssf_tree_t* t, uint32_t count, const ssf_pos_t* pos,
+                    uint32_t (*out)[4])
+{
+    if (!xrp_mine()) {
+        ssf_leaves_serial(t, count, pos, out);
+        return;
+    }
+    xrp_wc_t* const w = &s_wc;
+    w->t = t;
+    w->pos = pos;
+    w->out = out;
+    w->count = count;
+    for (int j = 0; j < 4; j++) {
+        w->pk[j] = xe_be32(t->pk_seed + 4 * j);
+        w->sk[j] = xe_be32((const uint8_t*)t->sk_seed + 4 * j);
+    }
+    w->prf_kp = (uint32_t)t->shape << 24 | (uint32_t)t->depth << 16;
+#if defined(PQB_XRP_DC) && !defined(PQB_XRP_DC_SLH)
+    w->c1_leaves = 0;
+    int helper = count > 1 && count <= XRP_WC_MAX;
+    if (helper) {
+        memset((void*)w->done, 0, count);
+        w->lo = 0;
+        w->hi = count;
+        w->abort = 0;
+        w->exited = 0;
+        __dmb();
+        if (xTaskCreatePinnedToCore(xrp_wc_worker, "xrp_wc", XRP_DC_STACK, w, 5, NULL, 1)
+            != pdPASS) {
+            helper = 0;
+        }
+    }
+    if (helper) {
+        uint32_t p = 0;
+        for (; p < count; p++) {
+            __atomic_store_n(&w->lo, p + 1, __ATOMIC_SEQ_CST);
+            if (p >= __atomic_load_n(&w->hi, __ATOMIC_SEQ_CST)) {
+                break; /* core 1 holds p and every leaf after it */
+            }
+            xrp_wc_leaf(w, p);
+        }
+        xrp_wc_join(w);
+        for (; p < count; p++) {
+            if (!__atomic_load_n(&w->done[p], __ATOMIC_ACQUIRE)) {
+                xrp_wc_leaf(w, p);
+            }
+        }
+        return;
+    }
+#endif
+    for (uint32_t i = 0; i < count; i++) {
+        xrp_wc_leaf(w, i);
+    }
+}
+#endif
 
 /* Replaces the hash functions of a copy of an n = 16 SHA-2 parameter set; returns 0 and
  * changes nothing for any other set. */

@@ -39,6 +39,13 @@
  *
  * The functions fall back to slhdsa-c's own on a core that does not hold the unit, for n
  * other than 16, and for hash addresses that would reach 256.
+ *
+ * hwc_ssf_leaves() (PQB_SSF_FAST, with PQB_HWCHAIN >= 3) is PQB_SSF_LEAVES for the SHRINCS
+ * draft's stateful path (harness/common/shrincs_bip/shrincs_sf.c): the leaves of an
+ * unbalanced tree, WOTS+C keys of 32 chains each, whose blocks have the chain step's
+ * layout with other address values. Core 0 runs each key's chains two at a time as
+ * hwc_wots_pair() does; with PQB_HWC_DUAL the task on the other core takes whole keys
+ * from the end of the list in plain C (see there).
  */
 #ifndef PQB_HWCHAIN
 #define PQB_HWCHAIN 1
@@ -717,6 +724,11 @@ static void IRAM_ATTR hwc_soft_fors_range(slh_var_t* var, uint32_t first, uint32
 }
 #endif
 
+#if defined(PQB_SBIP) && defined(PQB_SSF_LEAVES)
+#define HWC_WC_JOB 2 /* s_dual.fors for a job of stateful leaves */
+static void hwc_wc_task_run(void);
+#endif
+
 static void IRAM_ATTR hwc_dual_worker(void* arg)
 {
     (void)arg;
@@ -737,6 +749,13 @@ static void IRAM_ATTR hwc_dual_worker(void* arg)
             }
         }
         seen = __atomic_load_n(&s_dual.req, __ATOMIC_ACQUIRE);
+#if defined(PQB_SBIP) && defined(PQB_SSF_LEAVES)
+        if (s_dual.fors == HWC_WC_JOB) {
+            hwc_wc_task_run();
+            __atomic_store_n(&s_dual.done, seen, __ATOMIC_RELEASE);
+            continue;
+        }
+#endif
 #if PQB_HWC_DUAL_FORS
         if (s_dual.fors) {
             hwc_soft_fors_range(&s_dual.v, s_dual.fbase, PQB_HWC_DUAL_FORS);
@@ -1319,6 +1338,273 @@ static void IRAM_ATTR hwc_h_t(slh_var_t* var, uint8_t* h, const uint8_t* m, size
 #endif
     uint32_t v[4] = { hr[0], hr[1], hr[2], hr[3] };
     memcpy(h, v, 16);
+}
+#endif
+
+#if defined(PQB_SBIP) && defined(PQB_SSF_LEAVES)
+#if PQB_HWCHAIN < 3
+#error "PQB_SSF_FAST needs PQB_HWCHAIN >= 3"
+#endif
+/*
+ * The SHRINCS draft's stateful leaves. A WOTS+C key is 32 chains of a PRF and 15 steps,
+ * then T over the 32 ends. Its address has the node's height in byte 0 and its index in
+ * bytes 1 to 8 (where ADRSc has the layer and the tree), the type in byte 9 (21 for the
+ * PRF, with the tree's shape and depth in bytes 10 and 11; 16 for a chain step), the
+ * chain in byte 17, and the step in byte 21, so a key's blocks change from one hash to
+ * the next exactly where a WOTS+ key's do. Core 0 runs the chains in pairs on the unit
+ * (hwc_wc_pair(), hwc_wots_pair() with the blocks given as words), and T through
+ * shrincs_sf.c's own code on the unit. With PQB_HWC_DUAL the task on the other core takes
+ * whole keys from the end of the list in plain C, while core 0 takes them from the
+ * start; at the first key the task holds, core 0 stops it (the task checks between
+ * chains) and computes the keys from there that it has not finished. Each key comes from
+ * the same inputs either way, so the outputs do not change.
+ */
+#include "shrincs_bip/shrincs_sf.h"
+
+#define HWC_WC_LEN 32u
+#define HWC_WC_MAX (SSF_HEIGHT + 1)
+
+static struct {
+    const ssf_tree_t* t;
+    const ssf_pos_t* pos;
+    uint32_t (*out)[4];
+    uint32_t count;
+    uint32_t prf_kp; /* the PRF address's bytes 10 and 11: shape and depth */
+#if PQB_HWC_DUAL
+    volatile uint32_t lo, hi; /* core 0 takes keys below lo, the task from hi down */
+    volatile int abort;
+    volatile uint8_t done[HWC_WC_MAX];
+    uint32_t task_keys;
+#endif
+} s_wc;
+
+/* The 22 address bytes of a WOTS+C hash of key q, chain k */
+static inline __attribute__((always_inline)) void hwc_wc_adrs(uint8_t* b, const ssf_pos_t* q,
+                                                              uint32_t type, uint32_t kp,
+                                                              uint32_t k)
+{
+    memset(b, 0, 22);
+    b[0] = q->height;
+    b[5] = (uint8_t)(q->index >> 24);
+    b[6] = (uint8_t)(q->index >> 16);
+    b[7] = (uint8_t)(q->index >> 8);
+    b[8] = (uint8_t)q->index;
+    b[9] = (uint8_t)type;
+    b[10] = (uint8_t)(kp >> 24);
+    b[11] = (uint8_t)(kp >> 16);
+    b[17] = (uint8_t)k;
+}
+
+/* Chains k and k + 1 of a key, whole, as hwc_wots_pair() runs them: w is chain k's PRF
+ * block, w2h the chain steps' word 2, w4a and w4b the two chains' word 4 */
+static void IRAM_ATTR hwc_wc_pair(const uint32_t* mid, const uint32_t* w, uint32_t w2h,
+                                  uint32_t w4a, uint32_t w4b, uint32_t* xa_out,
+                                  uint32_t* xb_out)
+{
+    uint32_t* const m = (uint32_t*)(PQB_SHA_M_ADDR);
+    uint32_t mb[10];
+    uint32_t xa[4] __attribute__((aligned(16)));
+    uint32_t xb[4] __attribute__((aligned(16)));
+    PQB_IO_BARRIER();
+    hwc_write_h(mid);
+    hwc_write_m_shadow(w);
+    hwc_start(); /* A0: chain k's PRF */
+    m[4] = w4b;  /* B0's block */
+    hwc_wait();
+    hwc_next(xa, mid);
+    hwc_start(); /* B0 */
+    m[2] = w2h;  /* A1's block */
+    m[4] = w4a;
+    HWC_STEP_WORDS(m, xa, 0u);
+    hwc_wait();
+    hwc_next(xb, mid);
+    for (uint32_t t = 1; t <= HWC_W1; t++) {
+        hwc_start(); /* A_t */
+        m[4] = w4b;  /* B_t's block */
+        HWC_STEP_WORDS(mb, xb, t - 1);
+        m[5] = mb[5];
+        m[6] = mb[6];
+        m[7] = mb[7];
+        m[8] = mb[8];
+        m[9] = mb[9];
+        hwc_wait();
+        hwc_next(xa, mid);
+        hwc_start(); /* B_t */
+        if (t < HWC_W1) {
+            m[4] = w4a; /* A_(t+1)'s block */
+            HWC_STEP_WORDS(m, xa, t);
+            hwc_wait();
+            hwc_next(xb, mid);
+        } else {
+            hwc_wait();
+            hwc_read4(xb);
+        }
+    }
+    memcpy(xa_out, xa, 16);
+    memcpy(xb_out, xb, 16);
+    s_shadow[2] = w2h;
+    s_shadow[4] = w4b;
+    s_shadow[5] = mb[5];
+    s_shadow[6] = mb[6];
+    s_shadow[7] = mb[7];
+    s_shadow[8] = mb[8];
+    s_shadow[9] = mb[9];
+}
+
+/* Core 0: key i on the unit */
+static void IRAM_ATTR hwc_wc_leaf(uint32_t i)
+{
+    const ssf_pos_t* const q = &s_wc.pos[i];
+    const uint32_t* const mid = s_wc.t->pk_state;
+    uint32_t w[16] __attribute__((aligned(4)));
+    uint32_t ends[4 * HWC_WC_LEN] __attribute__((aligned(16)));
+    uint8_t* const b = (uint8_t*)w;
+    hwc_wc_adrs(b, q, 21, s_wc.prf_kp, 0);
+    memcpy(b + 22, s_wc.t->sk_seed, 16);
+    b[38] = 0x80;
+    memset(b + 39, 0, 60 - 39);
+    w[15] = HWC_LEN816_W15;
+    /* word 2 holds the index's last byte, the type, the shape, and the depth: the chain
+     * steps keep the first and have type 16 and zeros */
+    const uint32_t w2h = (w[2] & 0xffu) | (16u << 8);
+    for (uint32_t k = 0; k < HWC_WC_LEN; k += 2) {
+        /* word 4 is address bytes 16 to 19: the chain in its second byte */
+        w[4] = k << 8;
+        hwc_wc_pair(mid, w, w2h, k << 8, (k + 1) << 8, &ends[4 * k], &ends[4 * k + 4]);
+    }
+    ssf_leaf_from_ends(s_wc.t, q->height, q->index, ends, s_wc.out[i]);
+}
+
+#if PQB_HWC_DUAL
+/* The task: key i in plain C; 0 if stopped */
+static int IRAM_ATTR hwc_wc_soft_leaf(uint32_t i)
+{
+    const ssf_pos_t* const q = &s_wc.pos[i];
+    uint32_t mid[8], W[5], st[8], x[4], sk[4];
+    uint32_t ends[4 * HWC_WC_LEN] __attribute__((aligned(16)));
+    uint8_t b[24] __attribute__((aligned(4)));
+    for (int j = 0; j < 8; j++) {
+        mid[j] = __builtin_bswap32(s_wc.t->pk_state[j]);
+    }
+    for (int j = 0; j < 4; j++) {
+        sk[j] = __builtin_bswap32(s_wc.t->sk_seed[j]);
+    }
+    for (uint32_t k = 0; k < HWC_WC_LEN; k++) {
+        if (s_wc.abort) {
+            return 0;
+        }
+        /* PRF: the address (type 21) || SK.seed; the address's bytes 20 and 21 are zero */
+        hwc_wc_adrs(b, q, 21, s_wc.prf_kp, k);
+        for (int j = 0; j < 5; j++) {
+            uint32_t v;
+            memcpy(&v, b + 4 * j, 4);
+            W[j] = __builtin_bswap32(v);
+        }
+        hwc_soft_head(mid, W, st);
+        hwc_soft_tail(st, mid, W, sk[0] >> 16, (sk[0] << 16) | (sk[1] >> 16),
+                      (sk[1] << 16) | (sk[2] >> 16), (sk[2] << 16) | (sk[3] >> 16),
+                      (sk[3] << 16) | 0x8000u, x);
+        /* 15 steps at hash addresses 0 to 14 (type 16) */
+        hwc_wc_adrs(b, q, 16, 0, k);
+        for (int j = 0; j < 5; j++) {
+            uint32_t v;
+            memcpy(&v, b + 4 * j, 4);
+            W[j] = __builtin_bswap32(v);
+        }
+        hwc_soft_head(mid, W, st);
+        for (uint32_t j = 0; j < HWC_W1; j++) {
+            hwc_soft_tail(st, mid, W, (j << 16) | (x[0] >> 16), (x[0] << 16) | (x[1] >> 16),
+                          (x[1] << 16) | (x[2] >> 16), (x[2] << 16) | (x[3] >> 16),
+                          (x[3] << 16) | 0x8000u, x);
+        }
+        for (int j = 0; j < 4; j++) {
+            ends[4 * k + j] = __builtin_bswap32(x[j]);
+        }
+    }
+    /* T in software: this core does not hold the unit */
+    ssf_leaf_from_ends(s_wc.t, q->height, q->index, ends, s_wc.out[i]);
+    return 1;
+}
+
+static void IRAM_ATTR hwc_wc_task_run(void)
+{
+    for (;;) {
+        uint32_t h = __atomic_load_n(&s_wc.hi, __ATOMIC_SEQ_CST);
+        if (h == 0 || s_wc.abort) {
+            break;
+        }
+        const uint32_t c = h - 1;
+        if (c < __atomic_load_n(&s_wc.lo, __ATOMIC_SEQ_CST)) {
+            break;
+        }
+        if (!__atomic_compare_exchange_n(&s_wc.hi, &h, c, false, __ATOMIC_SEQ_CST,
+                                         __ATOMIC_SEQ_CST)) {
+            continue;
+        }
+        if (!hwc_wc_soft_leaf(c)) {
+            break;
+        }
+        __atomic_store_n(&s_wc.done[c], 1, __ATOMIC_RELEASE);
+        s_wc.task_keys++;
+    }
+}
+
+/* The keys the task computed in the last call, for bench_esp.c's report */
+uint32_t pqb_x_wc_task_keys(void)
+{
+    return s_wc.task_keys;
+}
+#endif
+
+void hwc_ssf_leaves(const ssf_tree_t* t, uint32_t count, const ssf_pos_t* pos,
+                    uint32_t (*out)[4])
+{
+    if (s_owner_core != (int)xPortGetCoreID()) {
+        ssf_leaves_serial(t, count, pos, out);
+        return;
+    }
+    s_wc.t = t;
+    s_wc.pos = pos;
+    s_wc.out = out;
+    s_wc.count = count;
+    s_wc.prf_kp = (uint32_t)t->shape << 24 | (uint32_t)t->depth << 16;
+#if PQB_HWC_DUAL
+    s_wc.task_keys = 0;
+    hwc_dual_start();
+    if (s_dual_task && count > 1 && count <= HWC_WC_MAX) {
+        hwc_dual_wait(); /* any job of the signer's first */
+        memset((void*)s_wc.done, 0, count);
+        s_wc.lo = 0;
+        s_wc.hi = count;
+        s_wc.abort = 0;
+        s_dual.posted = 0;
+        s_dual.fors = HWC_WC_JOB;
+        __atomic_store_n(&s_dual.req, s_dual.req + 1, __ATOMIC_SEQ_CST);
+        if (__atomic_load_n(&s_dual.sleeping, __ATOMIC_SEQ_CST)) {
+            xTaskNotifyGive(s_dual_task);
+        }
+        uint32_t p = 0;
+        for (; p < count; p++) {
+            __atomic_store_n(&s_wc.lo, p + 1, __ATOMIC_SEQ_CST);
+            if (p >= __atomic_load_n(&s_wc.hi, __ATOMIC_SEQ_CST)) {
+                break; /* the task holds p and every key after it */
+            }
+            hwc_wc_leaf(p);
+        }
+        s_wc.abort = 1;
+        hwc_dual_wait();
+        s_dual.fors = 0;
+        for (; p < count; p++) {
+            if (!__atomic_load_n(&s_wc.done[p], __ATOMIC_ACQUIRE)) {
+                hwc_wc_leaf(p);
+            }
+        }
+        return;
+    }
+#endif
+    for (uint32_t i = 0; i < count; i++) {
+        hwc_wc_leaf(i);
+    }
 }
 #endif
 

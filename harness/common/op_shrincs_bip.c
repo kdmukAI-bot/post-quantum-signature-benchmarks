@@ -288,7 +288,9 @@ static const uint8_t* sl_top_leaves(const slh_param_t* prm)
         if (!l) {
             return NULL;
         }
+        pqb_untimed_begin();
         slh_keygen_internal(sk_out, pk_out, k, k + N, k + 2 * N, prm, l);
+        pqb_untimed_end();
         if (memcmp(pk_out + N, k + 3 * N, N)) {
             free(l);
             return NULL;

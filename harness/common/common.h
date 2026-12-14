@@ -33,6 +33,11 @@ void pqb_core_end(void);
  * mbedTLS SHA-256 API). Used only by ESP builds that replace mbedTLS with direct SHA. */
 void pqb_mbedtls_core_begin(void);
 void pqb_mbedtls_core_end(void);
+/* Around the untimed SLH-DSA calls (the checks, and computing the kept top leaves).
+ * No-ops by default; the ESP32-P4's optimized build (sha256_compress_p4.c) holds the SHA
+ * unit there too, because its SLH-DSA code drives the unit directly whenever it runs. */
+void pqb_untimed_begin(void);
+void pqb_untimed_end(void);
 
 void timer_start(op_timer_t* t);
 void timer_stop(const op_timer_t* t, op_result_t* r);

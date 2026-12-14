@@ -112,6 +112,12 @@
 #                            two-core paths stay off (PQB_DUAL_CORE=0)
 #   PQB_XRP_PROF=1           with xrp, for diagnosis: a "#xrpprof" line after each run
 #                            with the cycles of a signature's FORS part and hypertree part
+#   PQB_SSF_FAST=1           with xrp and PQB_SBIP: the stateful path's unbalanced-tree
+#                            leaves on the accelerator directly, and with PQB_XRP_DC core
+#                            1 takes leaves from the end in software
+#                            (sha256_compress_xrp.c, xrp_ssf_leaves()). Adds the job set
+#                            "sbipu" (SPHINCS+ 2^40 key generation, and u255's key generation,
+#                            tree, and signing).
 #   PQB_SBIP_SL_SPEED=1      with PQB_SBIP: the draft's stateless ops also get the options
 #                            above (PQB_TOP_LEAVES for sbip_sign_sl; the xrp hook, and
 #                            with it PQB_XRP_DC, for both)
@@ -462,8 +468,14 @@ if(PQB_SLH_COMPRESS STREQUAL "xrp")
     if(PQB_XRP_PROF)
         target_compile_definitions(pqb_rp PRIVATE PQB_XRP_PROF=1)
     endif()
-elseif(PQB_XRP_DC)
-    message(FATAL_ERROR "PQB_XRP_DC needs PQB_SLH_COMPRESS=xrp")
+    if(PQB_SSF_FAST)
+        if(NOT PQB_SBIP)
+            message(FATAL_ERROR "PQB_SSF_FAST needs PQB_SBIP=1")
+        endif()
+        target_compile_definitions(pqb_rp PRIVATE PQB_SSF_LEAVES=xrp_ssf_leaves)
+    endif()
+elseif(PQB_XRP_DC OR PQB_SSF_FAST)
+    message(FATAL_ERROR "PQB_XRP_DC and PQB_SSF_FAST need PQB_SLH_COMPRESS=xrp")
 endif()
 if(PQB_FALLBACK STREQUAL "asm")
     target_compile_definitions(pqb_rp PRIVATE PQB_RPH_SOFT_FN=sha2_256_compress_asm)

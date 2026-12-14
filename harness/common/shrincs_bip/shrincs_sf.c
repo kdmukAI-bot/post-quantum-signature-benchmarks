@@ -150,6 +150,27 @@ static void leaf_node(const ssf_tree_t* t, uint8_t height, uint64_t index, uint3
     compress_ends(t, height, index, ends, out);
 }
 
+#ifdef PQB_SSF_LEAVES
+void ssf_leaf(const ssf_tree_t* t, uint8_t height, uint64_t index, uint32_t out[4])
+{
+    leaf_node(t, height, index, out);
+}
+
+void ssf_leaves_serial(const ssf_tree_t* t, uint32_t count, const ssf_pos_t* pos,
+                       uint32_t (*out)[4])
+{
+    for (uint32_t i = 0; i < count; i++) {
+        leaf_node(t, pos[i].height, pos[i].index, out[i]);
+    }
+}
+
+void ssf_leaf_from_ends(const ssf_tree_t* t, uint8_t height, uint64_t index,
+                        const uint32_t ends[4 * CHAINS], uint32_t out[4])
+{
+    compress_ends(t, height, index, ends, out);
+}
+#endif
+
 /* H(): the parent at (height, index) of two nodes. out may be left or right. */
 static void parent_node(const ssf_tree_t* t, uint8_t height, uint64_t index,
                         const uint32_t left[4], const uint32_t right[4], uint32_t out[4])
@@ -180,6 +201,9 @@ void ssf_init(ssf_tree_t* t, const uint8_t pk_seed[SSF_N], const uint8_t* sk_see
     sha2_256_update(&sha, pk_seed, SSF_N);
     sha2_256_update(&sha, zeros, sizeof(zeros));
     memcpy(t->pk_state, sha.s, sizeof(t->pk_state));
+#ifdef PQB_SSF_LEAVES
+    memcpy(t->pk_seed, pk_seed, SSF_N);
+#endif
     if (sk_seed) {
         memcpy(t->sk_seed, sk_seed, SSF_N);
     } else {
@@ -250,10 +274,59 @@ static void balanced_node(const ssf_tree_t* t, unsigned depth, uint32_t index, u
     memcpy(out, pending[levels], SSF_N);
 }
 
+#ifdef PQB_SSF_LEAVES
+/* The leaves of an unbalanced tree that the last unbalanced_leaves() call computed: the
+ * leaf at (d, 1) in u_leaf[d], for d from 1 to the tree's depth, and the bottom leaf
+ * (depth, 0) in u_leaf[0] */
+static uint32_t u_leaf[SSF_HEIGHT + 1][4];
+static uint32_t u_out[SSF_HEIGHT + 1][4];
+static ssf_pos_t u_pos[SSF_HEIGHT + 1];
+
+/* The leaves at (d, 1) for d from first to the tree's depth, but not at depth skip (0:
+ * none), and with bottom the bottom leaf, in one call of the board's function */
+static void unbalanced_leaves(const ssf_tree_t* t, unsigned first, unsigned skip, int bottom)
+{
+    uint32_t count = 0;
+    for (unsigned d = first; d <= t->depth; d++) {
+        if (d != skip) {
+            u_pos[count].height = (uint8_t)(SSF_HEIGHT - d);
+            u_pos[count++].index = 1;
+        }
+    }
+    if (bottom) {
+        u_pos[count].height = (uint8_t)(SSF_HEIGHT - t->depth);
+        u_pos[count++].index = 0;
+    }
+    PQB_SSF_LEAVES(t, count, u_pos, u_out);
+    for (uint32_t i = 0; i < count; i++) {
+        const unsigned d = u_pos[i].index ? SSF_HEIGHT - u_pos[i].height : 0;
+        memcpy(u_leaf[d], u_out[i], SSF_N);
+    }
+}
+
+/* The node at (depth, 0) from the leaves in u_leaf[] */
+static void fold_spine(const ssf_tree_t* t, unsigned depth, uint8_t* nodes, uint32_t out[4])
+{
+    uint32_t node[4];
+    memcpy(node, u_leaf[0], SSF_N);
+    store(t, nodes, t->depth, 0, node);
+    for (unsigned d = t->depth; d > depth; d--) {
+        store(t, nodes, d, 1, u_leaf[d]);
+        parent_node(t, (uint8_t)(SSF_HEIGHT - d + 1), 0, node, u_leaf[d], node);
+        store(t, nodes, d - 1, 0, node);
+    }
+    memcpy(out, node, SSF_N);
+}
+#endif
+
 /* The node at (depth, 0) of an unbalanced tree: the spine, folded up from the last layer
  * */
 static void spine_node(const ssf_tree_t* t, unsigned depth, uint8_t* nodes, uint32_t out[4])
 {
+#ifdef PQB_SSF_LEAVES
+    unbalanced_leaves(t, depth + 1, 0, 1);
+    fold_spine(t, depth, nodes, out);
+#else
     uint32_t node[4], right[4];
     leaf_node(t, (uint8_t)(SSF_HEIGHT - t->depth), 0, node);
     store(t, nodes, t->depth, 0, node);
@@ -264,6 +337,7 @@ static void spine_node(const ssf_tree_t* t, unsigned depth, uint8_t* nodes, uint
         store(t, nodes, d - 1, 0, node);
     }
     memcpy(out, node, SSF_N);
+#endif
 }
 
 static void any_node(const ssf_tree_t* t, unsigned depth, uint32_t index, uint8_t* nodes,
@@ -441,6 +515,24 @@ size_t ssf_sign(const ssf_tree_t* t, const uint8_t sk_prf[SSF_N], const uint8_t 
 
     /* The authentication path, from the leaf's sibling up. An unbalanced tree has more
      * layers than index has bits, so index moves up one layer at a time. */
+#ifdef PQB_SSF_LEAVES
+    if (!nodes && t->shape == SSF_UNBALANCED) {
+        /* every leaf but the signing one: the leaves at (d, 1) above it, and below a leaf
+         * at index 1 the spine's leaves */
+        unbalanced_leaves(t, 1, index ? leaf_depth : 0, (int)index);
+        for (unsigned depth = leaf_depth; depth > 0; depth--, index >>= 1) {
+            if (index) {
+                uint32_t node[4];
+                fold_spine(t, depth, NULL, node);
+                memcpy(p, node, SSF_N);
+            } else {
+                memcpy(p, u_leaf[depth], SSF_N);
+            }
+            p += SSF_N;
+        }
+        return (size_t)(p - sig);
+    }
+#endif
     for (unsigned depth = leaf_depth; depth > 0; depth--, index >>= 1) {
         const uint32_t sibling = index ^ 1;
         if (nodes) {

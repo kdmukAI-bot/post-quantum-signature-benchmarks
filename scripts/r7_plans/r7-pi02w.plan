@@ -1,0 +1,12 @@
+# Round 7: key generation and the stateful path, and signing to set against the signing
+# captures (scripts/r7_build_all.sh). Run with scripts/x_pi.sh.
+r7-pi02w-shrincsB-asmneonbe-apinative-opto3-lto-sbip-top-xslh-chainmix-blockmix|r7 t1|sphincs40_keygen|100|PQB_X_THREADS=1
+r7-pi02w-shrincsB-asmneonbe-apinative-opto3-lto-sbip-top-xslh-chainmix-blockmix|r7 t4|sphincs40_keygen|100|PQB_X_THREADS=4
+r7-pi02w-shrincsB-asmneonbe-apinative-opto3-lto-sbip-top-xslh-chainmix-blockmix|r7 t1|sbip_keygen_u255|10|PQB_X_THREADS=1
+r7-pi02w-shrincsB-asmneonbe-apinative-opto3-lto-sbip-top-xslh-chainmix-blockmix|r7 t4|sbip_keygen_u255|10|PQB_X_THREADS=4
+r7-pi02w-shrincsB-asmneonbe-apinative-opto3-lto-sbip-top-xslh-chainmix-blockmix|r7 t1|sbip_tree_u255|10|PQB_X_THREADS=1
+r7-pi02w-shrincsB-asmneonbe-apinative-opto3-lto-sbip-top-xslh-chainmix-blockmix|r7 t4|sbip_tree_u255|10|PQB_X_THREADS=4
+r7-pi02w-shrincsB-asmneonbe-apinative-opto3-lto-sbip-top-xslh-chainmix-blockmix|r7 t1|sbip_sign_u255|10|PQB_X_THREADS=1
+r7-pi02w-shrincsB-asmneonbe-apinative-opto3-lto-sbip-top-xslh-chainmix-blockmix|r7 t4|sbip_sign_u255|10|PQB_X_THREADS=4
+r7-pi02w-shrincsB-asmneonbe-apinative-opto3-lto-sbip-top-xslh-chainmix-blockmix|r7 t1|sphincs40_sign|100|PQB_X_THREADS=1
+r7-pi02w-shrincsB-asmneonbe-apinative-opto3-lto-sbip-top-xslh-chainmix-blockmix|r7 t4|sphincs40_sign|100|PQB_X_THREADS=4

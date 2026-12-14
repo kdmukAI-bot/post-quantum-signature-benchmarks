@@ -53,7 +53,9 @@ static const uint8_t* top_leaves_for(int is_standard, const uint8_t* sk, const s
         if (!leaves) {
             return NULL;
         }
+        pqb_untimed_begin();
         slh_keygen_internal(sk_out, pk_out, sk, sk + n, sk + 2 * n, prm, leaves);
+        pqb_untimed_end();
         if (memcmp(pk_out + n, sk + 3 * n, n)) {
             free(leaves);
             return NULL;
@@ -193,6 +195,8 @@ int run_slh_op(const char* op, uint32_t x, op_result_t* r)
 
     r->out = sig;
     r->out_len = sig_len;
+    pqb_untimed_begin();
     r->verified = (written == sig_len) && slh_verify(in, 32, sig, sig_len, NULL, 0, sk + 2 * n, &prm);
+    pqb_untimed_end();
     return 1;
 }

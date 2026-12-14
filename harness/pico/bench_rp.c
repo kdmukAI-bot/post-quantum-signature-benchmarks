@@ -61,6 +61,9 @@ void x_rp_prof_report(void);
 #ifdef PQB_XRP_DC
 void x_rp_dc_report(void);
 #endif
+#if defined(PQB_SSF_LEAVES) && defined(PQB_XRP_DC)
+void x_rp_wc_report(void);
+#endif
 
 #define STACK_HBS (48 * 1024)
 /* The ESP32 harness's lattice stack sizes (bench_esp.c): host peaks plus a margin */
@@ -203,6 +206,16 @@ static const job_t JOBS_SBIPTREE[] = {
     { "sbip_keygen_b8", 0, STACK_HBS },   { "sbip_keygen_b10", 0, STACK_HBS },
     { "sbip_keygen_b12", 0, STACK_HBS },
 };
+#ifdef PQB_SSF_LEAVES
+/* The optimized stateful path (PQB_SSF_FAST): the stateless key, and the operations that
+ * build u255's tree */
+static const job_t JOBS_SBIPU[] = {
+    { "sphincs40_keygen", 0, STACK_HBS },
+    { "sbip_keygen_u255", 0, STACK_HBS },
+    { "sbip_tree_u255", 0, STACK_HBS },
+    { "sbip_sign_u255", 0, STACK_HBS },
+};
+#endif
 static const job_t JOBS_SBIPSL[] = {
     { "sbip_sign_sl", 0, STACK_HBS },     { "sbip_verify_sl", 0, STACK_HBS },
     { "sphincs40_keygen", 0, STACK_HBS }, { "sphincs40_sign", 0, STACK_HBS },
@@ -242,6 +255,9 @@ static const job_set_t SETS[] = {
     SET("sbip", JOBS_SBIP),
     SET("sbiptree", JOBS_SBIPTREE),
     SET("sbipsl", JOBS_SBIPSL),
+#ifdef PQB_SSF_LEAVES
+    SET("sbipu", JOBS_SBIPU),
+#endif
 #endif
 #ifdef PQB_SPX_SET
     SET("spx", JOBS_SPX),
@@ -316,6 +332,11 @@ static void run_job(const job_t* job, int runs, const char* board, SemaphoreHand
 #endif
 #ifdef PQB_XRP_DC
         x_rp_dc_report();
+#endif
+#if defined(PQB_SSF_LEAVES) && defined(PQB_XRP_DC)
+        if (!strncmp(job->op, "sbip_", 5)) {
+            x_rp_wc_report();
+        }
 #endif
         fflush(stdout);
         free(c.r.out);

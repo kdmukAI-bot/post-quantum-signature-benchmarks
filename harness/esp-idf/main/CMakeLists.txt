@@ -112,6 +112,24 @@
 #                          while the first core computes the others with the SHA unit
 #   PQB_HWC_DUAL_FORS=M    with PQB_HWC_DUAL: the second core also computes the last M
 #                          leaves (a multiple of 8) of each FORS tree's largest subtree
+#   PQB_SBIP_SL_SPEED=1    with PQB_SBIP: the draft's own ops get op_slh.c's speed options
+#                          too (the hwchain hook for their stateless path, so for key
+#                          generation's stateless part; PQB_TOP_LEAVES for sbip_sign_sl),
+#                          as on the RP2350 (harness/common/op_shrincs_bip.c)
+#   PQB_SSF_FAST=1         with hwchain level 3 or more and PQB_SBIP: the stateful path's
+#                          unbalanced-tree leaves run their chains in pairs on the SHA
+#                          unit, and with PQB_HWC_DUAL the second core takes whole leaves
+#                          from the end in plain C (sha256_compress_hwchain.c,
+#                          hwc_ssf_leaves()). Adds the job set "sbipu" (SPHINCS+ 2^40
+#                          key generation, and u255's key generation, tree, and signing).
+#   PQB_SLH_COMPRESS=p4    ESP32-P4 only: the ESP32-P4's optimized code, from the prototype
+#                          application (sha256_compress_p4.c, and p4/ in place of
+#                          third_party's slh_dsa.c, slh_sha2.c, sha2_256.c, slh_var.h, and
+#                          sha2_api.h): the SHA unit through its registers, held by the
+#                          caller's core for each operation, and with PQB_P4_CORES=2 the
+#                          PIE on the other core. With PQB_SSF_FAST and PQB_SBIP, the
+#                          stateful tree's leaves the same way (p4_ssf_leaves()).
+#   PQB_P4_CORES=N         with p4: 2 (default) or 1
 #   PQB_HWC_FB=B           with hwchain level 4: FORS leaves in batches of B (4 or 8)
 #                          instead of pairs
 #   PQB_HWC_TP=1           with hwchain level 3 or more: T_l writes each block while the
@@ -212,6 +230,27 @@ if(PQB_SBIP)
     endif()
 endif()
 set(PQB_EXTRA_INCS "")
+set(P4_DIR ${CMAKE_CURRENT_LIST_DIR}/p4)
+if(PQB_SLH_COMPRESS STREQUAL "p4")
+    if(NOT IDF_TARGET STREQUAL "esp32p4")
+        message(FATAL_ERROR "PQB_SLH_COMPRESS=p4 is for the ESP32-P4")
+    endif()
+    if(PQB_DUAL_CORE)
+        message(FATAL_ERROR "PQB_SLH_COMPRESS=p4 has two-core code of its own: PQB_P4_CORES")
+    endif()
+    if(NOT DEFINED PQB_P4_CORES)
+        set(PQB_P4_CORES 2)
+    endif()
+    if(NOT PQB_P4_CORES EQUAL 1 AND NOT PQB_P4_CORES EQUAL 2)
+        message(FATAL_ERROR "PQB_P4_CORES is ${PQB_P4_CORES}; it must be 1 or 2")
+    endif()
+    list(APPEND PQB_EXTRA_SRCS ${P4_DIR}/esp32/sha256_hardware.c ${P4_DIR}/esp32/sha256_pie.c
+         ${P4_DIR}/esp32/sha256_pie.S)
+    list(APPEND PQB_EXTRA_INCS ${P4_DIR})
+    if(PQB_IRAM)
+        list(APPEND PQB_LDFRAGMENTS pqb_iram_p4.lf)
+    endif()
+endif()
 if(PQB_ECC)
     set(SECP_DIR ${PQB_ROOT}/third_party/secp256k1)
     if(NOT EXISTS ${SECP_DIR}/src/secp256k1.c)
@@ -272,6 +311,11 @@ endif()
 if(NOT CMAKE_BUILD_EARLY_EXPANSION)
     file(REMOVE_RECURSE ${GEN})
     file(COPY ${JADE_MAIN}/shrincs ${JADE_MAIN}/slh_dsa ${JADE_MAIN}/xmss DESTINATION ${GEN})
+    if(PQB_SLH_COMPRESS STREQUAL "p4")
+        file(COPY ${P4_DIR}/slh_dsa/slh_dsa.c ${P4_DIR}/slh_dsa/slh_sha2.c
+             ${P4_DIR}/slh_dsa/sha2_256.c ${P4_DIR}/slh_dsa/slh_var.h
+             ${P4_DIR}/slh_dsa/sha2_api.h DESTINATION ${GEN}/slh_dsa)
+    endif()
     file(READ ${GEN}/slh_dsa/sha2_256.c SHA_SRC)
     string(REPLACE "void sha2_256_compress(void *v)\n" "void sha2_256_compress_soft(void *v)\n"
            SHA_SRC_RENAMED "${SHA_SRC}")
@@ -341,7 +385,9 @@ set_source_files_properties(${FNDSA_SRCS} PROPERTIES
     COMPILE_DEFINITIONS "FNDSA_AVX2=0;FNDSA_SSE2=0;FNDSA_NEON=0;FNDSA_RV64D=0"
     COMPILE_OPTIONS "-w")
 
-if(PQB_DUAL_CORE)
+if(PQB_SLH_COMPRESS STREQUAL "p4")
+    set(PQB_CORES p4-cores-${PQB_P4_CORES})
+elseif(PQB_DUAL_CORE)
     set(PQB_CORES dual-core)
 else()
     set(PQB_CORES single-core)
@@ -369,7 +415,30 @@ endif()
 if(PQB_TOP_LEAVES)
     target_compile_definitions(${COMPONENT_LIB} PRIVATE PQB_TOP_LEAVES=1)
 endif()
-if(PQB_SLH_COMPRESS STREQUAL "hwchain")
+if(PQB_SBIP_SL_SPEED)
+    target_compile_definitions(${COMPONENT_LIB} PRIVATE PQB_SBIP_SL_SPEED=1)
+endif()
+if(PQB_SLH_COMPRESS STREQUAL "p4")
+    # As the prototype's native/CMakeLists.txt: the SHA unit for the caller's core, and with
+    # two cores the PIE on the other; the bit-manipulation extension, which the ESP32-P4's
+    # cores have but ESP-IDF's -march leaves out, for the plain-C and PIE-side hashing;
+    # sha256_hardware.c's compression renamed, for sha256_compress_p4.c to wrap
+    target_compile_definitions(${COMPONENT_LIB} PRIVATE P2MR_HARDWARE_SHA256=1)
+    if(PQB_P4_CORES EQUAL 2)
+        target_compile_definitions(${COMPONENT_LIB} PRIVATE P2MR_DUAL_CORE=1 P2MR_PIE=1)
+    endif()
+    set_source_files_properties(${GEN}/slh_dsa/sha2_256.c ${P4_DIR}/esp32/sha256_pie.c
+        PROPERTIES COMPILE_OPTIONS
+        "-march=rv32imafc_zicsr_zifencei_zba_zbb_zbs_xesploop_xespv")
+    set_source_files_properties(${P4_DIR}/esp32/sha256_hardware.c PROPERTIES
+        COMPILE_DEFINITIONS sha2_256_compress=p4_unit_compress)
+    if(PQB_SSF_FAST)
+        if(NOT PQB_SBIP)
+            message(FATAL_ERROR "PQB_SSF_FAST needs PQB_SBIP=1")
+        endif()
+        target_compile_definitions(${COMPONENT_LIB} PRIVATE PQB_SSF_LEAVES=p4_ssf_leaves)
+    endif()
+elseif(PQB_SLH_COMPRESS STREQUAL "hwchain")
     target_compile_definitions(${COMPONENT_LIB} PRIVATE PQB_SLH_HOOK=1)
     if(DEFINED PQB_HWCHAIN AND NOT PQB_HWCHAIN STREQUAL "")
         target_compile_definitions(${COMPONENT_LIB} PRIVATE PQB_HWCHAIN=${PQB_HWCHAIN})
@@ -389,6 +458,15 @@ if(PQB_SLH_COMPRESS STREQUAL "hwchain")
     if(PQB_HWC_FB)
         target_compile_definitions(${COMPONENT_LIB} PRIVATE PQB_HWC_FB=${PQB_HWC_FB})
     endif()
+    if(PQB_SSF_FAST)
+        if(NOT PQB_SBIP)
+            message(FATAL_ERROR "PQB_SSF_FAST needs PQB_SBIP=1")
+        endif()
+        target_compile_definitions(${COMPONENT_LIB} PRIVATE PQB_SSF_LEAVES=hwc_ssf_leaves)
+    endif()
+elseif(PQB_SSF_FAST)
+    message(FATAL_ERROR
+            "PQB_SSF_FAST needs PQB_SLH_COMPRESS=hwchain (ESP32-S3) or p4 (ESP32-P4)")
 endif()
 if(PQB_X_PROBE)
     target_compile_definitions(${COMPONENT_LIB} PRIVATE PQB_X_PROBE=1)
@@ -450,8 +528,10 @@ endif()
 if(PQB_SHA_API STREQUAL "direct")
     target_compile_definitions(${COMPONENT_LIB} PRIVATE PQB_SHA_API_DIRECT=1)
 endif()
-# wots_c.c includes freertos/task.h first; Jade's single-file build had FreeRTOS.h earlier
-target_compile_options(${COMPONENT_LIB} PRIVATE "SHELL:-include freertos/FreeRTOS.h")
+# wots_c.c includes freertos/task.h first; Jade's single-file build had FreeRTOS.h earlier.
+# C only: the ESP32-P4's PIE code (p4/esp32/sha256_pie.S) is assembly.
+target_compile_options(${COMPONENT_LIB} PRIVATE
+    "$<$<COMPILE_LANGUAGE:C>:SHELL:-include freertos/FreeRTOS.h>")
 if(PQB_JADE_SHA_SEMANTICS)
     target_compile_definitions(${COMPONENT_LIB} PRIVATE PQB_JADE_SHA_SEMANTICS=1)
 endif()

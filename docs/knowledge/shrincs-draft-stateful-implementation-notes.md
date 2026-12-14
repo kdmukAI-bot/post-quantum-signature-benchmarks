@@ -16,6 +16,15 @@ The address is 22 bytes long, so a 16-byte input starts in the middle of a 32-bi
 The code builds the block in words and changes only those that differ from one hash to the
 next.
 
+A chain step's block has the same layout as an SLH-DSA-SHA2 chain step with n = 16: the
+same first block, a 22-byte address, and a 16-byte input. The chain number sits in the
+address's byte 17 and the step in byte 21, where SLH-DSA's compressed address keeps its
+chain and hash addresses. What differs is the rest of the address (a height, a 64-bit
+index, the type, and for the secret's PRF the tree's shape and depth in bytes 10 and 11),
+32 chains a key instead of 35, and the nine-block compression of the chain ends. Chain code
+written for SLH-DSA's fixed block words can serve these chains once it takes those other
+words as inputs.
+
 ## Node indexes do not fit the usual shifts
 
 An FXMSS tree can be 255 levels deep. For XMSS, the sibling at a level is often written as

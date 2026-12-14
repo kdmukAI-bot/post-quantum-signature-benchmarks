@@ -47,6 +47,8 @@ __attribute__((weak)) void pqb_core_begin(void) { }
 __attribute__((weak)) void pqb_core_end(void) { }
 __attribute__((weak)) void pqb_mbedtls_core_begin(void) { }
 __attribute__((weak)) void pqb_mbedtls_core_end(void) { }
+__attribute__((weak)) void pqb_untimed_begin(void) { }
+__attribute__((weak)) void pqb_untimed_end(void) { }
 
 void hex_to_bytes(const char* hex, uint8_t* out, size_t out_len)
 {
