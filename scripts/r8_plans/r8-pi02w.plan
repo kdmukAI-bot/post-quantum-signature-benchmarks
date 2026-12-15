@@ -1,0 +1,5 @@
+# Round 8: this harness's own P-521 verification, on one core and on two, against
+# wolfSSL's in the same build (scripts/r8_build_all.sh). Run with scripts/x_pi.sh.
+r8-pi02w-shrincsB-openssl-ecc-wolfarm32|r8|own_p521_verify|100
+r8-pi02w-shrincsB-openssl-ecc-wolfarm32|r8|own_p521_verify_dual|100
+r8-pi02w-shrincsB-openssl-ecc-wolfarm32|r8|wolfssl_p521_verify|100

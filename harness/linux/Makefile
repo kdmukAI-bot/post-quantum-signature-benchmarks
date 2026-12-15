@@ -429,6 +429,8 @@ LATTICE_OBJS := $(BUILD)/obj/lattice/pqb_mldsa_all.o $(BUILD)/obj/lattice/pqb_ml
 # mbedTLS's own calls to its own SHA code; objcopy then hides every global but the two
 # entry points, so the rest of the harness still links against the shim.
 ifneq ($(ECC),)
+# own_p521_verify_dual's worker thread (ecc/p521v_dual.c)
+LDLIBS += -pthread
 MBEDTLS_DIR ?= ../../third_party/mbedtls
 SECP_DIR ?= ../../third_party/secp256k1
 ifeq ($(wildcard $(MBEDTLS_DIR)/library/ecp.c),)
@@ -454,7 +456,11 @@ SECP_CFLAGS := $(OLEVEL) -std=gnu17 -Wall -Wno-unused-function $(OPT_CFLAGS) \
 OPECC_CFLAGS := $(MBEDTLS_CFLAGS) -I$(SECP_DIR)/include -I$(COMMON) -DPQB_ECC_OPENSSL \
 	-DPQB_SECP_WINDOW=$(SECP_WINDOW) -DPQB_SECP_COMB_BLOCKS=$(SECP_COMB_BLOCKS) \
 	-DPQB_SECP_COMB_TEETH=$(SECP_COMB_TEETH) -DPQB_SECP_VERSION='"$(SECP_VERSION)"'
-ECC_PARTS := $(BUILD)/obj/ecc/op_ecc.o \
+# The harness's own P-521 verification (p521_verify.c) keeps its portable C product and
+# square on the Pi Zero 2 W: on the Cortex-A53 they were faster than its UMAAL code.
+P521V_CFLAGS := $(if $(filter pi02w,$(TARGET)),-DP521V_NO_UMAAL)
+ECC_PARTS := $(BUILD)/obj/ecc/op_ecc.o $(BUILD)/obj/ecc/p521_verify.o \
+	$(BUILD)/obj/ecc/p521v_dual.o \
 	$(patsubst %.c,$(BUILD)/obj/ecc/mbedtls/%.o,$(MBEDTLS_SRCS)) \
 	$(patsubst %.c,$(BUILD)/obj/ecc/secp256k1/%.o,secp256k1.c precomputed_ecmult.c \
 		precomputed_ecmult_gen.c)
@@ -579,9 +585,19 @@ $(BUILD)/obj/fndsa/%.o: $(FNDSA_DIR)/%.c
 
 ifneq ($(ECC),)
 $(BUILD)/obj/ecc/op_ecc.o: $(COMMON)/op_ecc.c $(COMMON)/common.h $(COMMON)/ecc/pqb_mbedtls_config.h \
-		$(WOLF_HDRS)
+		$(COMMON)/ecc/p521_verify.h $(COMMON)/ecc/p521v_dual.h $(WOLF_HDRS)
 	@mkdir -p $(dir $@)
 	$(CC) $(OPECC_CFLAGS) -c $< -o $@
+
+$(BUILD)/obj/ecc/p521_verify.o: $(COMMON)/ecc/p521_verify.c $(COMMON)/ecc/p521_verify.h \
+		$(COMMON)/ecc/p521_verify_tables.inc
+	@mkdir -p $(dir $@)
+	$(CC) $(OLEVEL) -std=gnu17 -Wall $(OPT_CFLAGS) $(P521V_CFLAGS) -c $< -o $@
+
+$(BUILD)/obj/ecc/p521v_dual.o: $(COMMON)/ecc/p521v_dual.c $(COMMON)/ecc/p521v_dual.h \
+		$(COMMON)/ecc/p521_verify.h
+	@mkdir -p $(dir $@)
+	$(CC) $(OLEVEL) -std=gnu17 -Wall -pthread $(OPT_CFLAGS) -c $< -o $@
 
 $(BUILD)/obj/ecc/wolfssl/%.o: $(WOLF_DIR)/wolfcrypt/src/%.c $(WOLF_HDRS)
 	@mkdir -p $(dir $@)

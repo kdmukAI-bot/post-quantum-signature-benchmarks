@@ -69,6 +69,13 @@
 #                          (pqb_ecc_iram.lf; with PQB_ECC_WOLF, wolfSSL's code too,
 #                          pqb_ecc_iram_wolf.lf); 2: libsecp256k1's verification tables
 #                          too (pqb_ecc_iram_verify.lf; needs a small PQB_SECP_WINDOW)
+#   PQB_P521V_IRAM=1       round 8: this harness's own P-521 verification (op
+#                          own_p521_verify, harness/common/ecc/p521_verify.c) and its
+#                          table in internal RAM (pqb_p521v_iram.lf), with or without
+#                          PQB_ECC_IRAM
+#   PQB_P521V_RSA=1        round 8, ESP32-S3 and ESP32-P4: that verification's products
+#                          in pairs, one of each on the RSA unit while the processor
+#                          computes the other (p521v_rsa_esp.c; not with PQB_P521_HWMUL)
 #   PQB_ECC_WOLF=c32       also add wolfSSL v5.9.4's ECDSA over P-521 (ops wolfssl_p521_*;
 #                          third_party/wolfssl, configured by
 #                          harness/common/ecc/pqb_wolfssl_settings.h) with its
@@ -203,11 +210,20 @@ set(PQB_LDFRAGMENTS "")
 if(PQB_IRAM)
     set(PQB_LDFRAGMENTS pqb_iram.lf)
 endif()
+if(PQB_ECC AND PQB_P521V_IRAM)
+    list(APPEND PQB_LDFRAGMENTS pqb_p521v_iram.lf)
+endif()
 if(PQB_ECC AND PQB_ECC_IRAM)
     list(APPEND PQB_LDFRAGMENTS pqb_ecc_iram.lf)
     if(PQB_ECC_IRAM EQUAL 2)
         list(APPEND PQB_LDFRAGMENTS pqb_ecc_iram_verify.lf)
     endif()
+endif()
+if(PQB_P521V_RSA)
+    if(NOT PQB_ECC OR NOT IDF_TARGET MATCHES "^esp32(s3|p4)$")
+        message(FATAL_ERROR "PQB_P521V_RSA needs PQB_ECC and the ESP32-S3 or ESP32-P4")
+    endif()
+    list(APPEND PQB_EXTRA_SRCS p521v_rsa_esp.c)
 endif()
 if(PQB_X_PROBE)
     list(APPEND PQB_EXTRA_SRCS x_s3_probe.c)
@@ -272,7 +288,9 @@ if(PQB_ECC)
     set(SECP_DEFS ENABLE_MODULE_EXTRAKEYS=1 ENABLE_MODULE_SCHNORRSIG=1
         ECMULT_WINDOW_SIZE=${PQB_SECP_WINDOW} COMB_BLOCKS=${PQB_SECP_COMB_BLOCKS}
         COMB_TEETH=${PQB_SECP_COMB_TEETH})
-    list(APPEND PQB_EXTRA_SRCS ${PQB_ROOT}/harness/common/op_ecc.c ${SECP_SRCS})
+    list(APPEND PQB_EXTRA_SRCS ${PQB_ROOT}/harness/common/op_ecc.c
+        ${PQB_ROOT}/harness/common/ecc/p521_verify.c
+        ${PQB_ROOT}/harness/common/ecc/p521v_dual.c ${SECP_SRCS})
     list(APPEND PQB_EXTRA_INCS ${SECP_DIR}/include)
     set(OPECC_DEFS PQB_SECP_WINDOW=${PQB_SECP_WINDOW}
         PQB_SECP_COMB_BLOCKS=${PQB_SECP_COMB_BLOCKS}
@@ -498,6 +516,9 @@ endif()
 if(PQB_P521_MODP)
     target_compile_definitions(${COMPONENT_LIB} PRIVATE PQB_P521_MODP=1)
     target_link_libraries(${COMPONENT_LIB} INTERFACE "-Wl,--wrap=mbedtls_ecp_group_load")
+endif()
+if(PQB_P521V_RSA)
+    target_compile_definitions(${COMPONENT_LIB} PRIVATE P521V_HW_MUL=1)
 endif()
 if(PQB_P521_HWMUL)
     if(NOT PQB_P521_MUL)

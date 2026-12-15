@@ -80,8 +80,10 @@
 #   PQB_ECC_WOLF_SMALL_STACK=1  SP's large local tables on the heap instead of the stack
 #                            (WOLFSSL_SP_SMALL_STACK)
 #   PQB_ECC_SRAM=table|code  table: libsecp256k1's signing table (22 KiB at the default
-#                            comb) in SRAM instead of flash; code: that table and all of
-#                            the ECC object's code (mbedTLS, libsecp256k1, and wolfSSL).
+#                            comb) and, from round 8, the own P-521 verification's table
+#                            of multiples of G (4.3 KiB) in SRAM instead of flash; code:
+#                            those tables and all of the ECC object's code (mbedTLS,
+#                            libsecp256k1, wolfSSL, and the own P-521 verification).
 #                            Other read-only data stays in flash, libsecp256k1's
 #                            verification tables included. Both rename sections of the
 #                            combined object, which the SDK's linker script then places
@@ -311,8 +313,9 @@ if(PQB_ECC)
     elseif(PQB_ECC_WOLF_SMALL OR PQB_ECC_WOLF_SMALL_STACK)
         message(FATAL_ERROR "PQB_ECC_WOLF_SMALL and PQB_ECC_WOLF_SMALL_STACK need PQB_ECC_WOLF")
     endif()
-    add_library(pqb_ecc_parts OBJECT ${PQB_ROOT}/harness/common/op_ecc.c ${MBEDTLS_SRCS}
-        ${SECP_SRCS} ${WOLF_SRCS})
+    add_library(pqb_ecc_parts OBJECT ${PQB_ROOT}/harness/common/op_ecc.c
+        ${PQB_ROOT}/harness/common/ecc/p521_verify.c ${MBEDTLS_SRCS} ${SECP_SRCS}
+        ${WOLF_SRCS})
     target_include_directories(pqb_ecc_parts PRIVATE ${PQB_ROOT}/harness/common/ecc
         ${MBEDTLS_DIR}/include ${SECP_DIR}/include ${PQB_ROOT}/harness/common)
     if(WOLF_SRCS)
@@ -339,6 +342,10 @@ if(PQB_ECC)
             COMPILE_OPTIONS -fdata-sections)
         list(APPEND ECC_RENAME
             --rename-section .rodata.secp256k1_ecmult_gen_prec_table=.data.pqb_secp_gen)
+        # round 8: the own P-521 verification's table of multiples of G (4.3 KB)
+        set_source_files_properties(${PQB_ROOT}/harness/common/ecc/p521_verify.c
+            PROPERTIES COMPILE_OPTIONS -fdata-sections)
+        list(APPEND ECC_RENAME --rename-section .rodata.G_TABLE=.data.pqb_p521v_g)
         if(PQB_ECC_SRAM STREQUAL "code")
             list(APPEND ECC_RENAME --rename-section .text=.time_critical.pqb_ecc)
         endif()
@@ -374,7 +381,9 @@ if(PQB_ECC)
         COMMAND ${CMAKE_C_COMPILER} -r -nostdlib -o ${ECC_OBJ}.tmp
             $<TARGET_OBJECTS:pqb_ecc_parts>
         COMMAND ${CMAKE_OBJCOPY} --keep-global-symbol=run_ecc_op
-            --keep-global-symbol=pqb_ecc_env ${ECC_RENAME} ${ECC_OBJ}.tmp ${ECC_OBJ}
+            --keep-global-symbol=pqb_ecc_env --keep-global-symbol=p521v_begin
+            --keep-global-symbol=p521v_g_part --keep-global-symbol=p521v_q_part
+            --keep-global-symbol=p521v_end ${ECC_RENAME} ${ECC_OBJ}.tmp ${ECC_OBJ}
         COMMAND ${CMAKE_COMMAND} -E remove ${ECC_OBJ}.tmp
         DEPENDS pqb_ecc_parts $<TARGET_OBJECTS:pqb_ecc_parts>
         COMMAND_EXPAND_LISTS VERBATIM)
@@ -383,6 +392,11 @@ endif()
 
 add_executable(pqb_rp ${RP_SRCS} ${COMPRESS_SRCS} ${CTX_SRC} ${BENCH_SRCS} ${SCHEME_SRCS}
     ${MLDSA_SRCS} ${FNDSA_SRCS} ${FNDSA_ASM_SRCS} ${ECC_OBJ})
+if(PQB_ECC)
+    # own_p521_verify_dual's worker, a FreeRTOS task on core 1, outside ecc_all.o for the
+    # FreeRTOS headers; it calls the four split functions that ecc_all.o keeps global
+    target_sources(pqb_rp PRIVATE ${PQB_ROOT}/harness/common/ecc/p521v_dual.c)
+endif()
 
 target_include_directories(pqb_rp PRIVATE
     ${CMAKE_CURRENT_LIST_DIR}            # FreeRTOSConfig.h, pqb_rp_alloc.h

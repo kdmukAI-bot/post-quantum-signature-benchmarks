@@ -208,6 +208,15 @@ static const job_t JOBS_ECC[] = {
     { "wolfssl_p521_verify", 0, PQB_STACK_WOLF },
 #endif
 };
+/* "p521v": this harness's own P-521 verification (round 8), and wolfSSL's level-3
+ * verification when the build links it, on the same signatures */
+static const job_t JOBS_P521V[] = {
+    { "own_p521_verify", 0, PQB_STACK_ECC },
+    { "own_p521_verify_dual", 0, PQB_STACK_ECC },
+#ifdef PQB_ECC_WOLFSSL
+    { "wolfssl_p521_verify", 0, PQB_STACK_WOLF },
+#endif
+};
 #endif
 
 #ifdef PQB_SBIP
@@ -284,6 +293,7 @@ static const job_set_t SETS[] = {
     SET("lattice", JOBS_LATTICE),
 #ifdef PQB_ECC
     SET("ecc", JOBS_ECC),
+    SET("p521v", JOBS_P521V),
 #endif
 #ifdef PQB_SBIP
     SET("sbip", JOBS_SBIP),

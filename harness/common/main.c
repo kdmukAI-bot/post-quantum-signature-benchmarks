@@ -46,7 +46,8 @@ static void usage(void)
             "xmss_{keygen,sign,selftest,verify} mldsa{44,65,87}[_lowram]_{keygen,sign,verify} "
             "fndsa{512,1024}_{keygen,sign,verify}\n"
             "ECC=1 builds: libsecp_{keygen,ecdsa_sign,ecdsa_verify,schnorr_sign,"
-            "schnorr_verify} {mbedtls,openssl}_{p521,k1}_{keygen,sign,verify}; with ECC_WOLF "
+            "schnorr_verify} {mbedtls,openssl}_{p521,k1}_{keygen,sign,verify} own_p521_verify own_p521_verify_dual; "
+            "with ECC_WOLF "
             "also wolfssl_p521_{keygen,sign,verify}\n"
             "SBIP=1 builds: sbip_{keygen,tree,sign,signk,verify}_{u31,u255,b8,b10,b12} "
             "sbip_verify_{first,last} sbip_{sign,verify}_sl\n");

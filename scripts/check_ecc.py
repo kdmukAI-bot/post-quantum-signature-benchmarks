@@ -21,9 +21,10 @@ Before reading any capture, it checks both reference paths on published vectors:
 appendix A.2.7 (P-521 with SHA-512, messages "sample" and "test") and BIP340's signing
 vectors 0 to 3.
 
-The openssl_ ops of the Linux builds (ECC=1) and the wolfssl_p521_ ops of the builds that
-link wolfSSL (Linux ECC_WOLF=...) sign and verify the same digests with the same keys, so
-their outputs are compared with those of the matching mbedtls_ ops.
+The openssl_ ops of the Linux builds (ECC=1), the wolfssl_p521_ ops of the builds that
+link wolfSSL (Linux ECC_WOLF=...), own_p521_verify, and own_p521_verify_dual sign and
+verify the same digests with the same keys, so their outputs are compared with those of
+the matching mbedtls_ ops.
 
 Usage: check_ecc.py CAPTURE [CAPTURE ...]   (esp_capture.py logs or pq_bench CSV files)
 Exit status 0 when every row matches and every op that all builds share is present.
@@ -52,7 +53,10 @@ OPS = [
 ]
 OPENSSL_OPS = [op.replace("mbedtls_", "openssl_") for op in OPS if op.startswith("mbedtls_")]
 WOLFSSL_OPS = [op.replace("mbedtls_", "wolfssl_") for op in OPS if op.startswith("mbedtls_p521_")]
-OPTIONAL_OPS = OPENSSL_OPS + WOLFSSL_OPS
+# this harness's own P-521 verification (harness/common/ecc/p521_verify.c), in the builds
+# made after it was written; its output is mbedtls_p521_verify's
+OWN_OPS = ["own_p521_verify", "own_p521_verify_dual"]
+OPTIONAL_OPS = OPENSSL_OPS + WOLFSSL_OPS + OWN_OPS
 
 
 def run_input(x):
@@ -197,7 +201,8 @@ class Expected:
 
     def get(self, op, x):
         key = (op.replace("_verify", "_sign").replace("openssl_", "mbedtls_")
-               .replace("wolfssl_", "mbedtls_"), x)
+               .replace("wolfssl_", "mbedtls_").replace("own_", "mbedtls_")
+               .replace("_dual", ""), x)
         if key not in self.cache:
             self.cache[key] = self._compute(key[0], x)
         return self.cache[key]

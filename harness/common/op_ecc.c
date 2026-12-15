@@ -46,6 +46,13 @@
  *                          EVP_PKEY_verify() on the digest, with deterministic nonces
  *                          (nonce-type 1, RFC 6979). Outputs as for the mbedtls_ ops, so
  *                          the bytes are identical to theirs.
+ *   own_p521_verify        [p521v_verify(), this harness's own variable-time ECDSA
+ *                          verification for public data (ecc/p521_verify.c)] on the key,
+ *                          digest, and signature of mbedtls_p521_verify, made untimed with
+ *                          mbedTLS; output r || s. verified also needs the verifier to
+ *                          reject the signature with one bit changed (untimed).
+ *   own_p521_verify_dual   the same through p521v_verify_dual(), on two cores
+ *                          (ecc/p521v_dual.c): u1 G on another core
  *   wolfssl_p521_keygen, wolfssl_p521_sign, wolfssl_p521_verify
  *                          builds with PQB_ECC_WOLFSSL only: the P-521 ops through
  *                          wolfSSL's single-precision code for the curve (configured
@@ -89,6 +96,9 @@
 #include "secp256k1.h"
 #include "secp256k1_extrakeys.h"
 #include "secp256k1_schnorrsig.h"
+
+#include "ecc/p521_verify.h"
+#include "ecc/p521v_dual.h"
 
 #if defined(PQB_P521_DUAL) || defined(PQB_P521_INV) || defined(PQB_P521_MUL) \
     || defined(PQB_P521_CSEL)
@@ -274,6 +284,113 @@ static int run_mbedtls_op(const mb_curve_t* c, const char* kind, uint32_t x, op_
     }
     r->out = out;
     r->out_len = 2 * c->len;
+    ret = 1;
+
+out_rng:
+    mbedtls_hmac_drbg_free(&rng);
+out:
+    mbedtls_ecp_point_free(&Q);
+    mbedtls_mpi_free(&ss);
+    mbedtls_mpi_free(&sr);
+    mbedtls_mpi_free(&d);
+    mbedtls_ecp_group_free(&grp);
+    return ret;
+}
+
+/* ---- This harness's own P-521 verification (ecc/p521_verify.c) -------------------- */
+
+/*
+ * own_p521_verify: the key, digest, and signature of mbedtls_p521_verify (made untimed
+ * with mbedTLS), verified by p521v_verify() on one core, or by p521v_verify_dual() on two
+ * (dual, own_p521_verify_dual). Afterwards, untimed, the same verifier must reject the
+ * signature with one bit changed: of s for even x, of the digest for odd x. verified is 1
+ * only if both answers are right. Output r || s, as the other verify ops.
+ */
+#if defined(P521V_DIAG) && defined(ESP_PLATFORM)
+#include "esp_cpu.h"
+static uint32_t diag_cycles(void)
+{
+    return (uint32_t)esp_cpu_get_cycle_count();
+}
+#endif
+
+static int run_own_p521_verify(uint32_t x, op_result_t* r, int dual)
+{
+#if defined(P521V_DIAG) && defined(ESP_PLATFORM)
+    static int diag_done;
+    if (!diag_done) {
+        uint32_t c[P521V_DIAG_N];
+#ifdef P521V_HW_MUL
+        p521v_hw_init();
+#endif
+        p521v_diag(diag_cycles, c);
+        printf("#p521v,diag,mul=%lu,sqr=%lu,dbl=%lu,madd=%lu,add=%lu,fold=%lu,pair=%lu\n",
+               (unsigned long)c[0], (unsigned long)c[1], (unsigned long)c[2],
+               (unsigned long)c[3], (unsigned long)c[4], (unsigned long)c[5],
+               (unsigned long)c[6]);
+        diag_done = 1;
+    }
+#endif
+    const mb_curve_t* c = &MB_CURVES[0];
+    mbedtls_ecp_group grp;
+    mbedtls_mpi d, sr, ss;
+    mbedtls_ecp_point Q;
+    mbedtls_hmac_drbg_context rng;
+    mbedtls_ecp_group_init(&grp);
+    mbedtls_mpi_init(&d);
+    mbedtls_mpi_init(&sr);
+    mbedtls_mpi_init(&ss);
+    mbedtls_ecp_point_init(&Q);
+    int ret = -1;
+    op_timer_t t;
+    uint8_t seed[32], msg[32], dig[64], qxy[1 + 2 * P521V_LEN], rs[2 * P521V_LEN];
+    size_t olen = 0;
+
+    if (mbedtls_ecp_group_load(&grp, c->gid) || mb_rng_seed(&rng, x)) {
+        goto out;
+    }
+    run_input(0, seed);
+    run_input(x, msg);
+    const size_t dlen = mb_digest(c, msg, dig);
+    if (mb_privkey(c, &grp, seed, &d)
+        || mbedtls_ecp_mul(&grp, &Q, &d, &grp.G, mbedtls_hmac_drbg_random, &rng)
+        || mb_sign(c, &grp, &d, x, &sr, &ss, &rng)
+        || mbedtls_ecp_point_write_binary(&grp, &Q, MBEDTLS_ECP_PF_UNCOMPRESSED, &olen, qxy,
+                                          sizeof(qxy))
+        || olen != sizeof(qxy) || mbedtls_mpi_write_binary(&sr, rs, P521V_LEN)
+        || mbedtls_mpi_write_binary(&ss, rs + P521V_LEN, P521V_LEN)) {
+        goto out_rng;
+    }
+
+#ifdef P521V_HW_MUL
+    p521v_hw_init(); /* the multiplier for this core */
+#endif
+    if (dual && p521v_dual_init() != 0) {
+        printf("#error,own_p521_verify_dual: no worker on another core\n");
+        goto out_rng;
+    }
+    int (*const verify)(const uint8_t*, const uint8_t*, size_t, const uint8_t*) =
+        dual ? p521v_verify_dual : p521v_verify;
+    timer_start(&t);
+    const int valid = verify(qxy + 1, dig, dlen, rs);
+    timer_stop(&t, r);
+
+    if (x % 2 == 0) {
+        rs[2 * P521V_LEN - 1 - (x / 2) % 60] ^= (uint8_t)(1u << (x % 8));
+    } else {
+        dig[(x / 2) % dlen] ^= (uint8_t)(1u << (x % 8));
+    }
+    const int rejected = verify(qxy + 1, dig, dlen, rs) == 0;
+    r->verified = valid == 1 && rejected;
+
+    uint8_t* out = malloc(2 * P521V_LEN);
+    if (!out || mbedtls_mpi_write_binary(&sr, out, P521V_LEN)
+        || mbedtls_mpi_write_binary(&ss, out + P521V_LEN, P521V_LEN)) {
+        free(out);
+        goto out_rng;
+    }
+    r->out = out;
+    r->out_len = 2 * P521V_LEN;
     ret = 1;
 
 out_rng:
@@ -789,6 +906,12 @@ out:
 
 int run_ecc_op(const char* op, uint32_t x, op_result_t* r)
 {
+    if (!strcmp(op, "own_p521_verify")) {
+        return run_own_p521_verify(x, r, 0);
+    }
+    if (!strcmp(op, "own_p521_verify_dual")) {
+        return run_own_p521_verify(x, r, 1);
+    }
     if (!strncmp(op, "mbedtls_", 8)) {
         for (size_t i = 0; i < sizeof(MB_CURVES) / sizeof(MB_CURVES[0]); i++) {
             const mb_curve_t* c = &MB_CURVES[i];

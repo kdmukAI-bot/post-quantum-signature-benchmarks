@@ -1,0 +1,8 @@
+# Round 8, PQB_P521V_IRAM=1: this harness's own P-521 verification (p521_verify.c, about
+# 30 KB of code at -O3) and its table of multiples of G (4.3 KB) in internal RAM instead
+# of flash. Separate from pqb_ecc_iram.lf so that the ESP32-S3, whose code and data in
+# internal RAM share one memory, can place it without the libraries.
+[mapping:pqb_p521v_iram]
+archive: libmain.a
+entries:
+    p521_verify (noflash)
