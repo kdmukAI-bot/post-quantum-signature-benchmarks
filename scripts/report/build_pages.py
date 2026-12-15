@@ -40,7 +40,7 @@ SRC = ROOT / "results" / "combined_draft.md"
 OUT = ROOT / "index.html"
 # The masthead's Updated date: bump it with every substantive change to the published
 # pages, in the same edit as its entry in the corrections section.
-UPDATED = "2026-12-14"
+UPDATED = "2026-12-15"
 
 # The part break goes before the first second-level heading that matches this pattern:
 # everything above it is for a general reader, everything below it is detail to check.
@@ -143,7 +143,19 @@ h2, .partbreak{ margin-left:calc(-1 * var(--out)); margin-right:calc(-1 * var(--
 .cbar-ghead{ grid-column:1 / -1; padding:.9rem .75rem .35rem; font-size:.94rem;
   font-weight:650; color:var(--ink); border-bottom:1px solid var(--rule); }
 .cbar-gnote{ margin-left:.5rem; font-size:.84rem; font-weight:400; color:var(--muted); }
+/* A step chart's unit, on a line of its own under its title. */
+.cbar-unit{ display:block; margin-top:.15rem; font-size:.86rem; font-weight:400;
+  color:var(--muted); }
 .cbar-table summary{ cursor:pointer; font-size:.86rem; color:var(--muted); }
+/* Section 3's sub-parts under each board (stateless signing, key generation, P-521): a
+   small label a step below the board's heading, distinct from the boxed table and chart
+   titles. A board's heading, followed by its sub-parts, is set larger than other
+   subsection headings so that it outranks them. */
+h3:has(+ h4){ font-size:1.32rem; font-weight:700; margin-top:2.8rem; }
+h4{ scroll-margin-top:1.4rem; font-family:var(--sans); font-size:.78rem; font-weight:700;
+  letter-spacing:.07em; text-transform:uppercase; color:var(--accent-ink);
+  margin:2.1rem 0 .7rem; padding-bottom:.35rem;
+  border-bottom:1px solid var(--rule-strong); }
 /* Charts whose labels carry a second line (section 3's steps, with each step's factor;
    Tables 2a to 2e, with each figure's setup): labels wrap. */
 .cbars.labeled{ margin:.6rem 0 1.2rem; }
@@ -379,11 +391,11 @@ def render(md_text):
         table_html = f'<div class="{cls}">' + "\n".join(out) + "</div>"
         if summary:
             return summary_chart(cap.group(1), heads, rows, is_group, table_html)
-        # Section 3's step tables (a board's signing time, step by step): charts too,
-        # each under an unnumbered title that names the board, so a screenshot of one
-        # stands alone.
+        # Section 3's step tables (a board's time for one operation, step by step):
+        # charts too, each under an unnumbered title that names the board, so a
+        # screenshot of one stands alone.
         if (len(heads) == 3 and strip_tags(heads[0][1]) == "Step"
-                and strip_tags(heads[1][1]).startswith("Signing time")):
+                and re.search(r"\btime\b", strip_tags(heads[1][1]), re.I)):
             return summary_chart(cap.group(1) if cap else "", heads, rows, is_group,
                                  table_html, steps=True)
         return table_html
@@ -417,9 +429,10 @@ def summary_chart(title, heads, rows, is_group, table_html, steps=False):
     width: --pr holds the labels, --u is the plot's width, --x0 is the zero line.
 
     With steps, section 3's step tables: rows in the table's order (the order of the
-    steps), an unnumbered title naming the board, one scale for every group, so that the
-    bars show how far each step took the time down, and each label carries the table's
-    third column (its factor over the step before) on a second line."""
+    steps), an unnumbered title naming the board with the unit on a line under it, one
+    scale for every group, so that the bars show how far each step took the time down,
+    and each label carries the table's third column (its factor over the step before) on
+    a second line."""
     wallet_names = set(WALLETS.values())
 
     def plain(name):
@@ -474,7 +487,22 @@ def summary_chart(title, heads, rows, is_group, table_html, steps=False):
 
     marks = " ".join(re.findall(r'<a class="fnref"[^>]*>\[\d+\]</a>',
                                 heads[1][1] if len(heads) > 1 else ""))
-    geo = "--pl:0rem; --pr:4.6rem; --u:calc(100% - var(--pl) - var(--pr)); --x0:var(--pl)"
+    # A step chart's unit goes on a line of its own under the title, from the value
+    # column's heading: "Signing time, s" gives "Signing time in seconds; shorter is
+    # better".
+    unit_line = ""
+    um = re.fullmatch(r"(.*?),\s*(ms|s)", plain(heads[1][1])) if steps else None
+    if um:
+        unit_line = (f'<span class="cbar-unit">{um.group(1)} in '
+                     f'{"milliseconds" if um.group(2) == "ms" else "seconds"}; shorter is '
+                     "better</span>")
+    # Room at the right for the longest bar's value, which a four-digit "1,210 ms" needs
+    # more of than the usual "5.09 s".
+    longest = max([it for it in items if it["kind"] in ("ours", "other")],
+                  key=lambda it: it["w"], default=None)
+    pr = max(4.6, round(0.62 * len(longest["val"]) + 0.6, 2)) if longest else 4.6
+    geo = (f"--pl:0rem; --pr:{pr}rem; --u:calc(100% - var(--pl) - var(--pr)); "
+           "--x0:var(--pl)")
     kinds = set(it["kind"] for it in items)
     key = ""
     if "ours" in kinds and "other" in kinds:
@@ -485,7 +513,7 @@ def summary_chart(title, heads, rows, is_group, table_html, steps=False):
                f'optimized code</span><span><i class="other"></i>{wallets}</span></p>')
     out = [f'<figure class="cbars{" labeled" if steps or setups else ""}" style="{geo}">',
            (f'<figcaption class="cbar-title">{title}{" " + marks if marks else ""}'
-            "</figcaption>" if title else ""),
+            f"{unit_line}</figcaption>" if title else ""),
            key, '<div class="cbar-grid">']
     for it in items:
         who, kind, val, f = plain(it["name"]), it["kind"], it["val"], it["frac"]

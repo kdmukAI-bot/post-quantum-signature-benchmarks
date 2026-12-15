@@ -96,7 +96,19 @@ h2, .partbreak{ margin-left:calc(-1 * var(--out)); margin-right:calc(-1 * var(--
 .cbar-ghead{ grid-column:1 / -1; padding:.9rem .75rem .35rem; font-size:.94rem;
   font-weight:650; color:var(--ink); border-bottom:1px solid var(--rule); }
 .cbar-gnote{ margin-left:.5rem; font-size:.84rem; font-weight:400; color:var(--muted); }
+/* A step chart's unit, on a line of its own under its title. */
+.cbar-unit{ display:block; margin-top:.15rem; font-size:.86rem; font-weight:400;
+  color:var(--muted); }
 .cbar-table summary{ cursor:pointer; font-size:.86rem; color:var(--muted); }
+/* Section 3's sub-parts under each board (stateless signing, key generation, P-521): a
+   small label a step below the board's heading, distinct from the boxed table and chart
+   titles. A board's heading, followed by its sub-parts, is set larger than other
+   subsection headings so that it outranks them. */
+h3:has(+ h4){ font-size:1.32rem; font-weight:700; margin-top:2.8rem; }
+h4{ scroll-margin-top:1.4rem; font-family:var(--sans); font-size:.78rem; font-weight:700;
+  letter-spacing:.07em; text-transform:uppercase; color:var(--accent-ink);
+  margin:2.1rem 0 .7rem; padding-bottom:.35rem;
+  border-bottom:1px solid var(--rule-strong); }
 /* Charts whose labels carry a second line (section 3's steps, with each step's factor;
    Tables 2a to 2e, with each figure's setup): labels wrap. */
 .cbars.labeled{ margin:.6rem 0 1.2rem; }
@@ -152,7 +164,7 @@ h1{ font-size:50px; line-height:1.04; letter-spacing:-.015em; font-weight:650;
 <body>
 <h1>Post-quantum signature benchmarks on SeedSigner-class hardware</h1>
 <figure class="cbars" style="--u:calc(100% - var(--pl) - var(--pr)); --x0:var(--pl)">
-<p class="chart-label">Typical signing time on our five boards, by signature, ms (shorter is faster)</p>
+<p class="chart-label">Typical signing time on our five boards, by signature, ms (shorter is better)</p>
 
 <div class="cbar-grid">
 <div class="cbar-row"><div class="cbar-name"><span>SHRINCS, stateful, tree in memory</span></div><div class="cbar-plot"><span class="cbar ours" style="left:var(--x0);width:calc(var(--u) * 0.0008)" title="SHRINCS, stateful, tree in memory: 0.767 ms"></span><span class="cbar-val" style="left:calc(var(--x0) + var(--u) * 0.0008 + .45rem)">0.767 ms</span></div></div>

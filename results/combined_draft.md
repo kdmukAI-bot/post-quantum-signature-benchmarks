@@ -31,7 +31,7 @@ Table 1a sets each signature's signing time side by side, on one scale: a typica
 our five boards.
 
 **Table 1a. Typical signing time on our five boards, by signature, ms (shorter is
-faster)**
+better)**
 
 | Signature | Typical signing time, ms [60] |
 |---|---|
@@ -49,7 +49,7 @@ each on its own scale: our boards and the COLDCARD sign in seconds, the devices 
 Blockstream's tests in tens of seconds.
 
 **Table 1b. SHRINCS stateless signing time with hardware-accelerated hashing, seconds
-(shorter is faster)**
+(shorter is better)**
 
 | Device | Signing time, s [1] |
 |---|---|
@@ -61,7 +61,7 @@ Blockstream's tests in tens of seconds.
 | COLDCARD Mk4/Mk5/Q | 4.55 |
 
 **Table 1c. SHRINCS stateless signing time in Blockstream's tests of signing devices,
-hashing in software, seconds (shorter is faster)**
+hashing in software, seconds (shorter is better)**
 
 | Device | Signing time, s [1] |
 |---|---|
@@ -92,7 +92,7 @@ signed with its GPU [56].
 
 ### Stateful SHRINCS and P-521
 
-**Table 1d. SHRINCS stateful signing time: level 3, one core, ms (shorter is faster)**
+**Table 1d. SHRINCS stateful signing time: level 3, one core, ms (shorter is better)**
 
 | Device | Signing time, ms |
 |---|---|
@@ -109,7 +109,7 @@ signed with its GPU [56].
 | ESP32-S3 | 329 |
 | RP2350 | 441 |
 
-**Table 1e. P-521 signing time: level 3, one core, ms (shorter is faster)**
+**Table 1e. P-521 signing time: level 3, one core, ms (shorter is better)**
 
 | Device | Signing time, ms |
 |---|---|
@@ -129,32 +129,39 @@ at level 3.
 
 ### Verification and key generation
 
-Tables 1f and 1g compare the signatures' verification and key generation the same way, at
-level 3 on one core.
+Tables 1f and 1g compare the signatures' verification and key generation the same way,
+each in its fastest measured setup: optimized code where there is some, otherwise level 3
+on one core.
 
 **Table 1f. Typical verification time on our five boards, by signature (shorter is
-faster)**
+better)**
 
 | Signature | Typical verification time [61] |
 |---|---|
 | SHRINCS, stateful, largest signature | 1.18 ms |
 | secp256k1, for comparison | 3.50 ms |
 | SHRINCS, stateless | 4.13 ms |
-| P-521 | 69.1 ms |
+| P-521, optimized code | 34.7 ms |
 
-Table 1f's P-521 figures are level 3's. This benchmark's own verification code checks a
-P-521 signature in 13.1 to 87.4 ms on one core, 1.2 to 2.8 times as fast as level 3 (Table
-10b in [section 4.3](#43-optimized-code-shrincs-and-p-521)).
+Table 1f's P-521 figure is this benchmark's own verification code on all cores. On one
+core it checks a P-521 signature in 13.1 to 87.4 ms, 1.2 to 2.8 times as fast as level 3
+(Table 10b in [section 4.3](#43-optimized-code-shrincs-and-p-521)). SHRINCS verification
+was not optimized, so its figures are level 3's, on one core.
 
 **Table 1g. Typical key generation time on our five boards, by signature (shorter is
-faster)**
+better)**
 
 | Signature | Typical key generation time [61] |
 |---|---|
 | secp256k1, for comparison | 1.70 ms |
 | P-521 | 24.3 ms |
-| SHRINCS, stateless part alone | 722 ms |
-| SHRINCS, stateful and stateless parts | 1.00 s |
+| SHRINCS, stateless part alone, optimized code | 172 ms |
+| SHRINCS, stateful and stateless parts, optimized code | 251 ms |
+
+Table 1g's SHRINCS figures are optimized code's, on all cores (the Pi Zero with its GPU).
+A SHRINCS key, both parts, takes 64.6 to 753 ms on our boards, 2.2 to 11 times as fast as
+level 3 on one core (Table 8b in [section 4.3](#43-optimized-code-shrincs-and-p-521)).
+P-521 key generation was not optimized, so its figure is level 3's, on one core.
 
 Each board's figures for every operation, and the hybrid's sums, are in Table 11 ([section
 4.4](#44-the-proposals-signatures-every-operation)). The full results, with run counts and
@@ -225,7 +232,8 @@ of the signing time goes to them. Each step below does one of four things:
 
 The last three are optimized code: the signing code itself changed for speed, on top of
 each board's level-3 build. Section 4.3 gives the full figures and the detail, by kind of
-change. Optimized code covers SHRINCS stateless signing on all five boards and P-521
+change. Optimized code covers SHRINCS stateless signing, key generation, and stateful
+signing with the tree rebuilt, and P-521 verification, on all five boards, and P-521
 signing on the ESP32-S3 and the ESP32-P4.
 
 | Board | Portable C to final, s [58] | Times as<br>fast |
@@ -236,10 +244,19 @@ signing on the ESP32-S3 and the ESP32-P4.
 | [ESP32-S3](#esp32-s3) | 29.7 to 2.09 | 14 |
 | [RP2350](#rp2350) | 37.1 to 2.61 | 14 |
 
+Each board's part below has three sub-parts: SHRINCS stateless signing, the step chart and
+what each step changed; SHRINCS key generation and stateful signing, which compute the
+same kind of hashes and so use signing's hashing code and cores (Table 8b); and P-521
+verification and signing. P-521 verification uses code of our own on every board, in place
+of wolfSSL's: it computes the signature's two point multiplications together, so that they
+share one run of 521 doublings, and takes the base point's multiples from a fixed table
+(Table 10b).
+
 ### Pi Zero 2 W
 
-**Pi Zero 2 W (Cortex-A53, 1 GHz): SHRINCS stateless signing time at each optimization
-step, seconds (shorter is faster)**
+#### SHRINCS stateless signing
+
+**Pi Zero 2 W optimizations: SHRINCS stateless signing, 14×&nbsp;improvement**
 
 | Step | Signing time, s | Times as fast as the step before |
 |---|---|---|
@@ -263,13 +280,50 @@ step, seconds (shorter is faster)**
   step, against 883 for integer code alone.
 - **Four threads** share the tree work: 3.9 times as fast as one thread. Without the
   progress bar, signing takes 0.219 s.
-- **P-521 signing (level 3; no optimized code):** wolfSSL's P-521 code with its ARM
-  assembly signs in 7.79 ms, against 47.2 ms for mbedTLS in portable C.
+
+#### SHRINCS key generation and stateful signing
+
+**Pi Zero 2 W optimizations: SHRINCS key generation, 11×&nbsp;improvement [62]**
+
+| Step | Time, ms | Times as fast as the step before |
+|---|---|---|
+| Level 1: SHA-256 in portable C | 739 |  |
+| Level 3: OpenSSL's NEON SHA-256 code, modified; -O3; LTO | 458 | 1.6 |
+| Optimized code, four threads | 64.6 | 7.1 |
+
+**Pi Zero 2 W optimizations: SHRINCS stateful signing (tree rebuilt), 11×&nbsp;improvement
+[62]**
+
+| Step | Time, ms | Times as fast as the step before |
+|---|---|---|
+| Level 1: SHA-256 in portable C | 220 |  |
+| Level 3: OpenSSL's NEON SHA-256 code, modified; -O3; LTO | 135 | 1.6 |
+| Optimized code, four threads | 20.8 | 6.5 |
+
+Signing's hash steps build the top tree's leaves and the key's 256 one-time keys, and four
+threads share them.
+
+#### P-521 verification and signing
+
+**Pi Zero 2 W optimizations: P-521 ECDSA verification, 8.5×&nbsp;improvement [63]**
+
+| Step | Time, ms | Times as fast as the step before |
+|---|---|---|
+| Level 1: mbedTLS, portable C | 93.7 |  |
+| Level 3: wolfSSL | 16.8 | 5.6 |
+| Optimized code, two threads | 11.1 | 1.5 |
+
+- **Verification (optimized code):** the arithmetic stays in portable C: the Arm
+  instruction UMAAL, which speeds it up on the Pi Zero and the RP2350, made it about 10%
+  slower on this core.
+- **Signing (level 3; no optimized code):** wolfSSL's P-521 code with its ARM assembly
+  signs in 7.79 ms, against 47.2 ms for mbedTLS in portable C.
 
 ### Pi Zero
 
-**Pi Zero (ARM1176, 1 GHz): SHRINCS stateless signing time at each optimization step,
-seconds (shorter is faster)**
+#### SHRINCS stateless signing
+
+**Pi Zero optimizations: SHRINCS stateless signing, 13×&nbsp;improvement**
 
 | Step | Signing time, s | Times as fast as the step before |
 |---|---|---|
@@ -295,14 +349,52 @@ seconds (shorter is faster)**
   [56]. Secret values pass through GPU memory [55].
 - **The progress bar:** the one ARM core draws it too. In the prototype application,
   signing takes 0.334 s on a still screen and 0.380 s with the bar.
-- **P-521 signing (level 3; no optimized code):** wolfSSL's ARM assembly, which avoids the
-  ARMv7 instructions this core lacks, signs in 16.2 ms, against 74.5 ms for mbedTLS in
-  portable C.
+
+#### SHRINCS key generation and stateful signing
+
+**Pi Zero optimizations: SHRINCS key generation, 14×&nbsp;improvement [62]**
+
+| Step | Time, ms | Times as fast as the step before |
+|---|---|---|
+| Level 1: SHA-256 in portable C | 1,210 |  |
+| Level 3: OpenSSL's ARM assembly, modified; -O3; LTO | 931 | 1.3 |
+| Optimized code, with the GPU | 88.1 | 11 |
+
+**Pi Zero optimizations: SHRINCS stateful signing (tree rebuilt), 12×&nbsp;improvement
+[62]**
+
+| Step | Time, ms | Times as fast as the step before |
+|---|---|---|
+| Level 1: SHA-256 in portable C | 356 |  |
+| Level 3: OpenSSL's ARM assembly, modified; -O3; LTO | 270 | 1.3 |
+| Optimized code, with the GPU | 28.9 | 9.3 |
+
+The GPU computes the chains of the top tree's leaves and of the key's 256 one-time keys
+with signing's GPU programs, in a few large launches, while the ARM hashes each key's
+chain ends and builds the trees. On the ARM alone, the chains use signing's ARM chain
+step.
+
+#### P-521 verification and signing
+
+**Pi Zero optimizations: P-521 ECDSA verification, 6.9×&nbsp;improvement [63]**
+
+| Step | Time, ms | Times as fast as the step before |
+|---|---|---|
+| Level 1: mbedTLS, portable C | 148 |  |
+| Level 3: wolfSSL | 25.3 | 5.8 |
+| Optimized code, one core | 21.4 | 1.2 |
+
+- **Verification (optimized code):** products and squares use the Arm instruction UMAAL,
+  which multiplies two words and adds two more in one step; it takes about 4% off.
+- **Signing (level 3; no optimized code):** wolfSSL's ARM assembly, which avoids the ARMv7
+  instructions this core lacks, signs in 16.2 ms, against 74.5 ms for mbedTLS in portable
+  C.
 
 ### ESP32-P4
 
-**ESP32-P4 (400 MHz): SHRINCS stateless signing time at each optimization step, seconds
-(shorter is faster)**
+#### SHRINCS stateless signing
+
+**ESP32-P4 optimizations: SHRINCS stateless signing, 12×&nbsp;improvement**
 
 | Step | Signing time, s | Times as fast as the step before |
 |---|---|---|
@@ -333,16 +425,53 @@ seconds (shorter is faster)**
   signing application [52].
 - **The progress bar:** in that application, signing on two cores takes 1.38 s on a still
   screen and 1.55 s with the bar.
-- **P-521 signing:** at level 3, wolfSSL with its code in internal RAM signs ECDSA in 58.7
-  ms, against 170 ms for mbedTLS in portable C. The prototype application signs Schnorr
+
+#### SHRINCS key generation and stateful signing
+
+**ESP32-P4 optimizations: SHRINCS key generation, 11×&nbsp;improvement [62]**
+
+| Step | Time, ms | Times as fast as the step before |
+|---|---|---|
+| Level 1: SHA-256 in portable C | 4,630 |  |
+| Level 3: the SHA unit's registers directly; IRAM; larger caches; -O3 | 1,110 | 4.2 |
+| Optimized code, two cores | 404 | 2.7 |
+
+**ESP32-P4 optimizations: SHRINCS stateful signing (tree rebuilt), 11×&nbsp;improvement
+[62]**
+
+| Step | Time, ms | Times as fast as the step before |
+|---|---|---|
+| Level 1: SHA-256 in portable C | 1,420 |  |
+| Level 3: the SHA unit's registers directly; IRAM; larger caches; -O3 | 316 | 4.5 |
+| Optimized code, two cores | 127 | 2.5 |
+
+Signing's hash code builds the top tree's leaves and the key's 256 one-time keys. The
+first core drives the SHA unit, two chains at a time, and the second core computes groups
+of four keys in its vector unit, as in signing.
+
+#### P-521 verification and signing
+
+**ESP32-P4 optimizations: P-521 ECDSA verification, 8.4×&nbsp;improvement [63]**
+
+| Step | Time, ms | Times as fast as the step before |
+|---|---|---|
+| Level 1: mbedTLS, portable C | 336 |  |
+| Level 3: wolfSSL | 132 | 2.5 |
+| Optimized code, two cores | 40.1 | 3.3 |
+
+- **Verification (optimized code):** the arithmetic is portable C: the RSA unit and the
+  ESP32-S3's square, which speed up the ESP32-S3, were both slower here.
+- **Signing:** at level 3, wolfSSL with its code in internal RAM signs ECDSA in 58.7 ms,
+  against 170 ms for mbedTLS in portable C. The prototype application signs Schnorr
   signatures over P-521 instead [53], with optimized code: mbedTLS's inversion,
   multiplication, reduction, and table lookup replaced. It signs in 53.3 ms on two cores,
   including about 25 ms to verify each signature before returning it (Table 10).
 
 ### ESP32-S3
 
-**ESP32-S3 (240 MHz): SHRINCS stateless signing time at each optimization step, seconds
-(shorter is faster)**
+#### SHRINCS stateless signing
+
+**ESP32-S3 optimizations: SHRINCS stateless signing, 14×&nbsp;improvement**
 
 | Step | Signing time, s | Times as fast as the step before |
 |---|---|---|
@@ -370,7 +499,54 @@ seconds (shorter is faster)**
 - **The same chip as the Jade Plus:** Blockstream's test of the Jade Plus, which hashes in
   portable C, gave 43.3 s; this board signs 21 times as fast. Blockstream timed
   differently [1].
-- **P-521 signing:** mbedTLS takes 277 ms in portable C, and 107 ms at level 3, with its
+
+#### SHRINCS key generation and stateful signing
+
+**ESP32-S3 optimizations: SHRINCS key generation, 13×&nbsp;improvement [62]**
+
+| Step | Time, ms | Times as fast as the step before |
+|---|---|---|
+| Level 1: SHA-256 in portable C | 7,230 |  |
+| Level 3: the SHA unit's registers directly; IRAM; larger caches; -O3 | 1,270 | 5.7 |
+| Optimized code, two cores | 571 | 2.2 |
+
+**ESP32-S3 optimizations: SHRINCS stateful signing (tree rebuilt), 13×&nbsp;improvement
+[62]**
+
+| Step | Time, ms | Times as fast as the step before |
+|---|---|---|
+| Level 1: SHA-256 in portable C | 2,190 |  |
+| Level 3: the SHA unit's registers directly; IRAM; larger caches; -O3 | 329 | 6.7 |
+| Optimized code, two cores | 175 | 1.9 |
+
+Signing's hash code builds the top tree's leaves and the key's 256 one-time keys. The
+second core computes whole one-time keys in plain C, from the end of the list while the
+first core works from its start on the SHA unit, and 3 of each top-tree leaf's 35 chains,
+as in signing.
+
+#### P-521 verification and signing
+
+**ESP32-S3 optimizations: P-521 ECDSA verification, 7.8×&nbsp;improvement [63]**
+
+| Step | Time, ms | Times as fast as the step before |
+|---|---|---|
+| Level 1: mbedTLS, portable C | 545 |  |
+| Level 3: wolfSSL | 229 | 2.4 |
+| Optimized code, two cores | 70.3 | 3.3 |
+
+**ESP32-S3 optimizations: P-521 ECDSA signing, 8.5×&nbsp;improvement**
+
+| Step | Time, ms | Times as fast as the step before |
+|---|---|---|
+| Level 1: mbedTLS, portable C | 277 |  |
+| Level 3: mbedTLS | 107 | 2.6 |
+| Optimized code, two cores | 32.5 | 3.3 |
+
+- **Verification (optimized code):** two changes take one core from 115 ms to 81.4 ms: a
+  square computed row by row, faster on this core though slower on the others; and the RSA
+  unit as a second multiplier, computing one product of each pair while the processor
+  computes the other.
+- **Signing:** mbedTLS takes 277 ms in portable C, and 107 ms at level 3, with its
   precomputed tables on and the big-number accelerator off. Optimized code replaces
   mbedTLS functions at link time: the inversion, with libsecp256k1's constant-time safegcd
   method extended to 521 bits, 28 times as fast; the multiplication, partly on the RSA
@@ -379,8 +555,9 @@ seconds (shorter is faster)**
 
 ### RP2350
 
-**RP2350 (Cortex-M33, 150 MHz): SHRINCS stateless signing time at each optimization step,
-seconds (shorter is faster)**
+#### SHRINCS stateless signing
+
+**RP2350 optimizations: SHRINCS stateless signing, 14×&nbsp;improvement**
 
 | Step | Signing time, s | Times as fast as the step before |
 |---|---|---|
@@ -405,10 +582,46 @@ seconds (shorter is faster)**
   accelerator. It takes about 312 of the 2,044 leaves, and signing takes 11% less time,
   for about 22.5 KB more static RAM.
 - **Clock:** 150 MHz, the SDK's default.
-- **P-521 signing (level 3; no optimized code):** wolfSSL's Cortex-M assembly, with its
-  code and its table of precomputed points in SRAM, signs in 62.0 ms, against 508 ms for
-  mbedTLS in portable C, run from flash. That takes RAM an application may not have to
-  spare (section 4.1).
+
+#### SHRINCS key generation and stateful signing
+
+**RP2350 optimizations: SHRINCS key generation, 13×&nbsp;improvement [62]**
+
+| Step | Time, ms | Times as fast as the step before |
+|---|---|---|
+| Level 1: SHA-256 in portable C | 9,930 |  |
+| Level 3: the accelerator's registers directly; code in SRAM; -O3 | 1,680 | 5.9 |
+| Optimized code, two cores | 753 | 2.2 |
+
+**RP2350 optimizations: SHRINCS stateful signing (tree rebuilt), 16×&nbsp;improvement
+[62]**
+
+| Step | Time, ms | Times as fast as the step before |
+|---|---|---|
+| Level 1: SHA-256 in portable C | 3,700 |  |
+| Level 3: the accelerator's registers directly; code in SRAM; -O3 | 441 | 8.4 |
+| Optimized code, two cores | 228 | 1.9 |
+
+Signing's hash code builds the top tree's leaves and the key's 256 one-time keys. The
+second core computes some of them in software with OpenSSL's SHA-256 assembly, from the
+end of the list, while the first core works from its start on the accelerator.
+
+#### P-521 verification and signing
+
+**RP2350 optimizations: P-521 ECDSA verification, 13×&nbsp;improvement [63]**
+
+| Step | Time, ms | Times as fast as the step before |
+|---|---|---|
+| Level 1: mbedTLS, portable C | 1,000 |  |
+| Level 3: wolfSSL | 123 | 8.2 |
+| Optimized code, two cores | 75.6 | 1.6 |
+
+- **Verification (optimized code):** products and squares use the Arm instruction UMAAL,
+  which takes about 15% off.
+- **Signing (level 3; no optimized code):** wolfSSL's Cortex-M assembly, with its code and
+  its table of precomputed points in SRAM, signs in 62.0 ms, against 508 ms for mbedTLS in
+  portable C, run from flash. That takes RAM an application may not have to spare (section
+  4.1).
 
 Where the optimized code is and how it was built: [Optimized code](#optimized-code), on
 the methods page.
@@ -431,8 +644,8 @@ optimized code where there is any for ECDSA. The other figures are level 3 on on
 the fastest build of each, as no other code was optimized. The second line under each
 signature names its setup.
 
-**Table 2a. Pi Zero 2 W (Cortex-A53, 1 GHz): fastest signing time for each of the
-proposal's signatures (shorter is faster)**
+**Table 2a. Pi Zero 2 W: fastest signing time for each of the proposal's signatures
+(shorter is better)**
 
 | Signature | Signing time | Setup |
 |---|---|---|
@@ -442,8 +655,8 @@ proposal's signatures (shorter is faster)**
 | SHRINCS, stateful, tree rebuilt | 20.8 ms | optimized code, four threads |
 | SHRINCS, stateless | 225 ms | optimized code, four threads, live progress bar [58] |
 
-**Table 2b. Pi Zero (ARM1176, 1 GHz): fastest signing time for each of the proposal's
-signatures (shorter is faster)**
+**Table 2b. Pi Zero: fastest signing time for each of the proposal's signatures (shorter
+is better)**
 
 | Signature | Signing time | Setup |
 |---|---|---|
@@ -453,8 +666,8 @@ signatures (shorter is faster)**
 | SHRINCS, stateful, tree rebuilt | 28.9 ms | optimized code, with the GPU |
 | SHRINCS, stateless | 380 ms | optimized code, with the GPU, live progress bar [56] [58] |
 
-**Table 2c. ESP32-P4 (400 MHz): fastest signing time for each of the proposal's signatures
-(shorter is faster)**
+**Table 2c. ESP32-P4: fastest signing time for each of the proposal's signatures (shorter
+is better)**
 
 | Signature | Signing time | Setup |
 |---|---|---|
@@ -464,8 +677,8 @@ signatures (shorter is faster)**
 | SHRINCS, stateful, tree rebuilt | 127 ms | optimized code, two cores |
 | SHRINCS, stateless | 1.55 s | optimized code, two cores, live progress bar [52] [58] |
 
-**Table 2d. ESP32-S3 (240 MHz): fastest signing time for each of the proposal's signatures
-(shorter is faster)**
+**Table 2d. ESP32-S3: fastest signing time for each of the proposal's signatures (shorter
+is better)**
 
 | Signature | Signing time | Setup |
 |---|---|---|
@@ -475,8 +688,8 @@ signatures (shorter is faster)**
 | SHRINCS, stateful, tree rebuilt | 175 ms | optimized code, two cores |
 | SHRINCS, stateless | 2.09 s | optimized code, two cores, no display |
 
-**Table 2e. RP2350 (Cortex-M33, 150 MHz): fastest signing time for each of the proposal's
-signatures (shorter is faster)**
+**Table 2e. RP2350: fastest signing time for each of the proposal's signatures (shorter is
+better)**
 
 | Signature | Signing time | Setup |
 |---|---|---|
@@ -570,8 +783,8 @@ signatures the fastest: 123 ms, against 132 ms on the ESP32-P4 and 229 ms on the
   The RP2350 then signs in 62.0 ms, against 58.7 ms on the ESP32-P4 and 107 ms on the
   ESP32-S3.
 
-**Table 4a. ESP32-P4 (400 MHz), ESP32-S3 (240 MHz), and RP2350 (150 MHz): elliptic-curve
-peak stack and heap, bytes, for the level-3 figures of Tables 3 and 34**
+**Table 4a. ESP32-P4, ESP32-S3, and RP2350: elliptic-curve peak stack and heap, bytes, for
+the level-3 figures of Tables 3 and 34**
 
 | Operation | ESP32-P4 stack | ESP32-P4 heap | ESP32-S3 stack | ESP32-S3 heap | RP2350 stack | RP2350 heap |
 |---|---|---|---|---|---|---|
@@ -584,7 +797,7 @@ peak stack and heap, bytes, for the level-3 figures of Tables 3 and 34**
 Every signing and verification run does both steps, only one of them timed, so each figure
 covers both.
 
-**Table 4b. RP2350 (150 MHz): speed with the code in flash and in RAM, one core**
+**Table 4b. RP2350: speed with the code in flash and in RAM, one core**
 
 | Operation | Code in flash | Fastest build (level 3) | Extra RAM for the fastest build |
 |---|---|---|---|
@@ -916,8 +1129,7 @@ times a second [58]. Drawing it takes processor time from signing:
 signatures over P-521 [53]) have optimized P-521 code. On the other boards, level 3 signs
 in 62.0 ms or less.
 
-**Table 10. P-521 with optimized code on the ESP32-S3 (240 MHz) and in the ESP32-P4
-prototype (400 MHz), ms**
+**Table 10. P-521 with optimized code on the ESP32-S3 and in the ESP32-P4 prototype, ms**
 
 | Operation | Level 3, one core | Optimized, one core | Optimized, two cores |
 |---|---|---|---|
@@ -1123,8 +1335,8 @@ fit's standard error, not the spread between messages: at level 3 on one core, s
 messages at swn=140 took 0.11 to 71 s. XMSS 2^10 has no two-core path and was run in the
 one-core build only, so its two-core cells read n/a.
 
-**Table 13. Pi Zero 2 W (Cortex-A53, 1 GHz): hash-based signing and key generation, mean
-seconds, by level and cores**
+**Table 13. Pi Zero 2 W: hash-based signing and key generation, mean seconds, by level and
+cores**
 
 | Operation | Level 1, one core | Level 1, two cores | Level 2, one core | Level 2, two cores | Level 3, one core | Level 3, two cores |
 |---|---|---|---|---|---|---|
@@ -1145,8 +1357,8 @@ Means of n=100 runs over inputs 0 to 99 [16] [18]. The SHRINCS-L expected value'
 fit's standard error, not the spread between messages: at level 3 on one core, single
 messages at swn=140 took 0.22 to 140 s.
 
-**Table 14. Pi Zero (ARM1176, 1 GHz): hash-based signing and key generation, mean seconds,
-by level, one core**
+**Table 14. Pi Zero: hash-based signing and key generation, mean seconds, by level, one
+core**
 
 | Operation | Level 1 | Level 2 | Level 3 |
 |---|---|---|---|
@@ -1168,8 +1380,8 @@ standard error, not the spread between messages: at level 3 on one core, single 
 at swn=140 took 1.7 to 25 s. XMSS 2^10 has no two-core path: its two-core cells time it on
 one core of the two-core build.
 
-**Table 15. ESP32-P4 (400 MHz): hash-based signing and key generation, mean seconds, by
-level and cores**
+**Table 15. ESP32-P4: hash-based signing and key generation, mean seconds, by level and
+cores**
 
 | Operation | Level 1, one core | Level 1, two cores | Level 2, one core | Level 2, two cores | Level 3, one core | Level 3, two cores |
 |---|---|---|---|---|---|---|
@@ -1189,8 +1401,8 @@ level and cores**
 As Table 15. The SHRINCS-L expected value's ± is the fit's standard error, not the spread
 between messages: at level 3 on one core, single messages at swn=140 took 2.4 to 37 s.
 
-**Table 16. ESP32-S3 (240 MHz): hash-based signing and key generation, mean seconds, by
-level and cores**
+**Table 16. ESP32-S3: hash-based signing and key generation, mean seconds, by level and
+cores**
 
 | Operation | Level 1, one core | Level 1, two cores | Level 2, one core | Level 2, two cores | Level 3, one core | Level 3, two cores |
 |---|---|---|---|---|---|---|
@@ -1212,8 +1424,8 @@ fit's standard error, not the spread between messages: at level 3 on one core, s
 messages at swn=140 took 3.5 to 54 s. XMSS 2^10 has no two-core path: its two-core cells
 time it on one core of the two-core build.
 
-**Table 17. RP2350 (Cortex-M33, 150 MHz): hash-based signing and key generation, mean
-seconds, by level and cores**
+**Table 17. RP2350: hash-based signing and key generation, mean seconds, by level and
+cores**
 
 | Operation | Level 1, one core | Level 1, two cores | Level 2, one core | Level 2, two cores | Level 3, one core | Level 3, two cores |
 |---|---|---|---|---|---|---|
@@ -1380,8 +1592,8 @@ the two rounds agree within 0.4%.
 Verification by level on the Pi Zero 2 W and Pi Zero, one core (milliseconds): means over
 host-made signatures, n=100 [32]. Lattice verification is in Tables 24a and 24b.
 
-**Table 23a. Pi Zero 2 W (Cortex-A53, 1 GHz) and Pi Zero (ARM1176, 1 GHz): hash-based
-verification, mean ms, by level, one core**
+**Table 23a. Pi Zero 2 W and Pi Zero: hash-based verification, mean ms, by level, one
+core**
 
 | Operation | Pi Zero 2 W, level 1 | Pi Zero 2 W, level 2 | Pi Zero 2 W, level 3 | Pi Zero, level 1 | Pi Zero, level 2 | Pi Zero, level 3 |
 |---|---|---|---|---|---|---|
@@ -1396,8 +1608,8 @@ verification, mean ms, by level, one core**
 Verification by level on the microcontrollers, one core [33] (milliseconds): means over
 host-made signatures, n=10.
 
-**Table 23b. ESP32-P4 (400 MHz), ESP32-S3 (240 MHz), and RP2350 (150 MHz): hash-based
-verification, mean ms, by level, one core**
+**Table 23b. ESP32-P4, ESP32-S3, and RP2350: hash-based verification, mean ms, by level,
+one core**
 
 | Operation | ESP32-P4, level 1 | ESP32-P4, level 2 | ESP32-P4, level 3 | ESP32-S3, level 1 | ESP32-S3, level 2 | ESP32-S3, level 3 | RP2350, level 1 | RP2350, level 2 | RP2350, level 3 |
 |---|---|---|---|---|---|---|---|---|---|
@@ -1416,8 +1628,8 @@ Lattice key generation, signing, and verification at levels 1 and 3, one core
 value per message ± its standard error (the fit's, not the spread between messages, which
 follows the attempt count), with the per-attempt time [34] [35] [6] [36].
 
-**Table 24a. Pi Zero 2 W (Cortex-A53, 1 GHz) and Pi Zero (ARM1176, 1 GHz): lattice keygen,
-signing, and verification, ms, levels 1 and 3, one core**
+**Table 24a. Pi Zero 2 W and Pi Zero: lattice keygen, signing, and verification, ms,
+levels 1 and 3, one core**
 
 | Operation | Pi Zero 2 W, level 1 | Pi Zero 2 W, level 3 | Pi Zero, level 1 | Pi Zero, level 3 |
 |---|---|---|---|---|
@@ -1452,8 +1664,8 @@ signing, and verification, ms, levels 1 and 3, one core**
 | FN-DSA-1024 sign | 49.71 | 48.76 | 96.3 | 96.4 |
 | FN-DSA-1024 verify | 0.775 | 0.648 | 1.405 | 1.388 |
 
-**Table 24b. ESP32-P4 (400 MHz), ESP32-S3 (240 MHz), and RP2350 (150 MHz): lattice keygen,
-signing, and verification, ms, levels 1 and 3, one core**
+**Table 24b. ESP32-P4, ESP32-S3, and RP2350: lattice keygen, signing, and verification,
+ms, levels 1 and 3, one core**
 
 | Operation | ESP32-P4, level 1 | ESP32-P4, level 3 | ESP32-S3, level 1 | ESP32-S3, level 3 | RP2350, level 1 | RP2350, level 3 |
 |---|---|---|---|---|---|---|
@@ -1510,8 +1722,8 @@ Reduced RAM against default, ML-DSA signing at level 3, one core: the reduced-RA
 configuration's peak stack (Tables 28a and 28b) and expected signing time (Tables 24a and
 24b) divided by the default configuration's.
 
-**Table 26a. Pi Zero 2 W (Cortex-A53, 1 GHz) and Pi Zero (ARM1176, 1 GHz): ML-DSA reduced
-RAM over default, ratios of stack and time, level 3, one core**
+**Table 26a. Pi Zero 2 W and Pi Zero: ML-DSA reduced RAM over default, ratios of stack and
+time, level 3, one core**
 
 | Parameter set | Pi Zero 2 W, peak stack | Pi Zero 2 W, expected signing time | Pi Zero, peak stack | Pi Zero, expected signing time |
 |---|---|---|---|---|
@@ -1519,8 +1731,8 @@ RAM over default, ratios of stack and time, level 3, one core**
 | ML-DSA-65 | 0.253 | 2.11 | 0.252 | 2.01 |
 | ML-DSA-87 | 0.202 | 2.11 | 0.202 | 1.98 |
 
-**Table 26b. ESP32-P4 (400 MHz), ESP32-S3 (240 MHz), and RP2350 (150 MHz): ML-DSA reduced
-RAM over default, ratios of stack and time, level 3, one core**
+**Table 26b. ESP32-P4, ESP32-S3, and RP2350: ML-DSA reduced RAM over default, ratios of
+stack and time, level 3, one core**
 
 | Parameter set | ESP32-P4, peak stack | ESP32-P4, expected signing time | ESP32-S3, peak stack | ESP32-S3, expected signing time | RP2350, peak stack | RP2350, expected signing time |
 |---|---|---|---|---|---|---|
@@ -1565,8 +1777,7 @@ core**
 Peak stack and heap per operation at level 3, one core unless stated (bytes) [39] [40].
 The Pi boards' memory builds ran on one core only, so their tables have no two-core rows.
 
-**Table 28a. Pi Zero 2 W (Cortex-A53, 1 GHz) and Pi Zero (ARM1176, 1 GHz): peak stack and
-heap, bytes, level 3, one core**
+**Table 28a. Pi Zero 2 W and Pi Zero: peak stack and heap, bytes, level 3, one core**
 
 | Operation | Pi Zero 2 W stack | Pi Zero 2 W heap | Pi Zero stack | Pi Zero heap |
 |---|---|---|---|---|
@@ -1616,8 +1827,8 @@ heap, bytes, level 3, one core**
 | FN-DSA-1024 sign | 63,815 | 5,442 | 63,091 | 5,442 |
 | FN-DSA-1024 verify | 5,423 | 3,073 | 5,435 | 3,073 |
 
-**Table 28b. ESP32-P4 (400 MHz), ESP32-S3 (240 MHz), and RP2350 (150 MHz): peak stack and
-heap, bytes, level 3, one core unless stated**
+**Table 28b. ESP32-P4, ESP32-S3, and RP2350: peak stack and heap, bytes, level 3, one core
+unless stated**
 
 | Operation | ESP32-P4 stack | ESP32-P4 heap | ESP32-S3 stack | ESP32-S3 heap | RP2350 stack | RP2350 heap |
 |---|---|---|---|---|---|---|
@@ -1672,8 +1883,7 @@ heap, bytes, level 3, one core unless stated**
 Largest peak over all levels and core counts, with where it occurred (bytes; L: level, c:
 cores).
 
-**Table 29a. Pi Zero 2 W (Cortex-A53, 1 GHz) and Pi Zero (ARM1176, 1 GHz): largest peak
-stack and heap, bytes, any level**
+**Table 29a. Pi Zero 2 W and Pi Zero: largest peak stack and heap, bytes, any level**
 
 | Operation | Pi Zero 2 W stack (where) | Pi Zero 2 W heap (where) | Pi Zero stack (where) | Pi Zero heap (where) |
 |---|---|---|---|---|
@@ -1723,8 +1933,8 @@ stack and heap, bytes, any level**
 | FN-DSA-1024 sign | 63,815 (L3) | 5,442 (L1) | 63,091 (L3) | 5,442 (L1) |
 | FN-DSA-1024 verify | 5,423 (L3) | 3,073 (L1) | 5,435 (L3) | 3,073 (L1) |
 
-**Table 29b. ESP32-P4 (400 MHz), ESP32-S3 (240 MHz), and RP2350 (150 MHz): largest peak
-stack and heap, bytes, any level or core count**
+**Table 29b. ESP32-P4, ESP32-S3, and RP2350: largest peak stack and heap, bytes, any level
+or core count**
 
 | Operation | ESP32-P4 stack (where) | ESP32-P4 heap (where) | ESP32-S3 stack (where) | ESP32-S3 heap (where) | RP2350 stack (where) | RP2350 heap (where) |
 |---|---|---|---|---|---|---|
@@ -1781,7 +1991,7 @@ and the microcontrollers), from Tables 13, 15, 16, 17, and 19. XMSS 2^10 has no 
 path: on the ESP32 boards and the RP2350 its row compares two builds of the same code, and
 the Pi Zero 2 W ran it on one core only.
 
-**Table 30a. Pi Zero 2 W (Cortex-A53, 1 GHz): one-core time over two-core time, by level**
+**Table 30a. Pi Zero 2 W: one-core time over two-core time, by level**
 
 | Operation | Pi Zero 2 W, level 1 | Pi Zero 2 W, level 2 | Pi Zero 2 W, level 3 |
 |---|---|---|---|
@@ -1801,8 +2011,7 @@ the Pi Zero 2 W ran it on one core only.
 | SHRINCS-B, stateless (expected) | 1.36 | 1.36 | 1.35 |
 | SHRINCS-L, stateless (expected) | 1.18 | 1.19 | 1.14 |
 
-**Table 30b. ESP32-P4 (400 MHz), ESP32-S3 (240 MHz), and RP2350 (150 MHz): one-core time
-over two-core time, by level**
+**Table 30b. ESP32-P4, ESP32-S3, and RP2350: one-core time over two-core time, by level**
 
 | Operation | ESP32-P4, level 1 | ESP32-P4, level 2 | ESP32-P4, level 3 | ESP32-S3, level 1 | ESP32-S3, level 2 | ESP32-S3, level 3 | RP2350, level 1 | RP2350, level 2 | RP2350, level 3 |
 |---|---|---|---|---|---|---|---|---|---|
@@ -1832,8 +2041,8 @@ page); the differences measure how well the runs repeat and correct nothing. Tab
 Pi Zero: second-round mean against first-round mean for the same operation, level, and
 runs (percent change) [41] [42] [43].
 
-**Table 31a. Pi Zero (ARM1176, 1 GHz): second round against first round, percent change of
-the mean, by level**
+**Table 31a. Pi Zero: second round against first round, percent change of the mean, by
+level**
 
 | Operation | Level 1 | Level 2 | Level 3 |
 |---|---|---|---|
@@ -1873,8 +2082,8 @@ layout (cache or TLB conflicts, for example) was not investigated.
 
 ESP32-P4, as Table 31a, per level and core count (percent change) [44].
 
-**Table 31b. ESP32-P4 (400 MHz): second round against first round, percent change of the
-mean, by level and cores**
+**Table 31b. ESP32-P4: second round against first round, percent change of the mean, by
+level and cores**
 
 | Operation | Level 1, one core | Level 1, two cores | Level 2, one core | Level 2, two cores | Level 3, one core | Level 3, two cores |
 |---|---|---|---|---|---|---|
@@ -1906,8 +2115,8 @@ Every compared output equals the first round's.
 
 ESP32-S3, as Table 31b (percent change).
 
-**Table 31c. ESP32-S3 (240 MHz): second round against first round, percent change of the
-mean, by level and cores**
+**Table 31c. ESP32-S3: second round against first round, percent change of the mean, by
+level and cores**
 
 | Operation | Level 1, one core | Level 1, two cores | Level 2, one core | Level 2, two cores | Level 3, one core | Level 3, two cores |
 |---|---|---|---|---|---|---|
@@ -1941,8 +2150,8 @@ Cost of safeguards, Pi Zero level 3, first round: means of n=100 runs (seconds),
 the last two columns the percent change from adding the stack protector (static builds)
 and from moving to PIE with dynamic linking [45].
 
-**Table 32a. Pi Zero (ARM1176, 1 GHz): cost of safeguards at level 3, mean seconds and
-percent change, first round**
+**Table 32a. Pi Zero: cost of safeguards at level 3, mean seconds and percent change,
+first round**
 
 | Operation | Static, no stack protector (s) | Static, stack protector (s) | PIE, stack protector, SDK defaults (s) | Stack protector, static builds | PIE and dynamic linking |
 |---|---|---|---|---|---|
@@ -2437,11 +2646,12 @@ curve.
   with the tree in memory from Table 1d, P-521 (ECDSA) from Table 1e, and secp256k1
   Schnorr signatures (BIP340) from Table 11.
 - [61] Tables 1f and 1g: for each signature, the geometric mean of our five boards' times,
-  as in Table 1a [60], at level 3 on one core, from Table 11. Stateful SHRINCS
-  verification: the key's largest signature. Stateful SHRINCS key generation makes both
-  parts of a key, the stateful tree and the stateless part; the stateless part alone is
-  what a signer that only signs statelessly needs. Optimized key generation is in Tables
-  8b and 11.
+  as in Table 1a [60], each in its fastest measured setup, from Table 11. P-521
+  verification: this benchmark's own code on all cores [63]. SHRINCS key generation:
+  optimized code on all cores without a display [62]. The others were not optimized: level
+  3, one core. Stateful SHRINCS verification: the key's largest signature. Stateful
+  SHRINCS key generation makes both parts of a key, the stateful tree and the stateless
+  part; the stateless part alone is what a signer that only signs statelessly needs.
 - [62] Table 8b, and Table 11's optimized-code rows for key generation and for stateful
   signing with the tree rebuilt: no display. One core: one thread on the Pi Zero 2 W, the
   ARM core alone on the Pi Zero, and the first core on the others. All cores: four threads
@@ -2605,6 +2815,12 @@ No published figure has been corrected for an error. Additions and changes:
 - 2026-12-14: optimized P-521 verification on all five boards, with this benchmark's own
   ECDSA verification code (section 4.3, the new Table 10b, a new row in Table 11, a
   sentence under Table 1f, and footnotes [55] and [63]).
+- 2026-12-15: Tables 1f and 1g now show each signature in its fastest measured setup, as
+  Table 1a does, instead of level 3 on one core. Three typical times change: P-521
+  verification, with this benchmark's own code on all cores, from 69.1 to 34.7 ms; a
+  SHRINCS key, both parts, with optimized code on all cores, from 1.00 s to 251 ms; and
+  the stateless part alone from 722 to 172 ms. The level-3 figures are still in Table 11
+  (footnote [61]).
 
 ## Appendix: methods
 

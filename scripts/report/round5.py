@@ -31,6 +31,12 @@ Placeholders filled in draft_template.md (OP is a key of OPS, DEV a key of DEVIC
   {{r5.times A LEVEL OP / B LEVEL OP}}  the ratio of two figures, two significant figures
   {{r5.lib DEV OP}}                   the library of the level-3 figure
   {{r5.ratios LEVEL OP / LEVEL OP}}   the smallest and largest ratio over the five boards
+  {{r5.t8b DEV OP COND}}              Table 8b's figure, ms: OP sphincs40_keygen,
+                                      sbip_keygen_u255, or sbip_sign_u255; COND l3, one,
+                                      or all
+  {{r5.t8brange OP COND}}             the smallest and largest of those over the boards
+  {{r5.t8bfaster OP COND}}            level 3 on one core over COND, smallest and largest
+  {{r5.card DEV kg|p521}}             section 3's callout cards (HTML)
   {{r5.share OP}}                     the largest share of a hybrid signature's time, over
                                       the five boards, that OP takes (percent)
   {{r5.rpram}}                        the RAM of SHRINCS and of each library a level-3
@@ -304,33 +310,44 @@ class Round5:
         return "\n".join(out)
 
     def table1f(self):
-        """Each signature's typical verification time on our five boards, level 3, one
-        core, as a ranked chart."""
+        """Each signature's typical verification time on our five boards, as a ranked
+        chart, each in its fastest measured setup as in Table 1a: P-521 with this
+        benchmark's own code on all cores (Table 11's optimized-code row), the rest at
+        level 3 on one core, as they were not optimized."""
         return self.typical_chart("verification", {
             "SHRINCS, stateful, largest signature": ("r6", "verify_last"),
             "SHRINCS, stateless": ("hbs", "verify"),
-            "P-521": ("ecc", "p521_verify"),
+            "P-521, optimized code": ("r8", "p521_verify"),
             "secp256k1, for comparison": ("ecc", "k1_schnorr_verify"),
         })
 
     def table1g(self):
-        """Each signature's typical key generation time on our five boards, level 3, one
-        core, as a ranked chart."""
+        """Each signature's typical key generation time on our five boards, as a ranked
+        chart, each in its fastest measured setup as in Table 1a: SHRINCS with optimized
+        code on all cores (Table 11's optimized-code rows), the rest at level 3 on one
+        core, as they were not optimized."""
         return self.typical_chart("key generation", {
-            "SHRINCS, stateful and stateless parts": ("r6", "keygen_u255"),
-            "SHRINCS, stateless part alone": ("hbs", "keygen"),
+            "SHRINCS, stateful and stateless parts, optimized code": ("r7", "sbip_keygen_u255"),
+            "SHRINCS, stateless part alone, optimized code": ("r7", "sphincs40_keygen"),
             "P-521": ("ecc", "p521_keygen"),
             "secp256k1, for comparison": ("ecc", "k1_keygen"),
         })
 
     def typical_chart(self, what, rows):
-        """A ranked chart of typical times at level 3, one core, each with its unit. rows:
-        label -> (source, key): r6 for round 6's stateful figures (ms), hbs for the
-        stateless figures (s), ecc for this round's (ms)."""
+        """A ranked chart of typical times, each with its unit. rows: label -> (source,
+        key): r6 for round 6's stateful figures at level 3 (ms), hbs for the stateless
+        figures at level 3 (s), ecc for this round's at level 3 (ms), r7 for optimized
+        SHRINCS code on all cores (round7.fast, s), r8 for this benchmark's own P-521
+        verification on all cores (s)."""
         devs = list(DEVICES)
         secs = dict()
         for label, (src, key) in rows.items():
-            if src == "r6":
+            if src == "r7":
+                xs = [self.round7.fast(d, key).value for d in devs]
+            elif src == "r8":
+                xs = [(self.round8.get(d, "two") or self.round8.get(d, "one")).value
+                      for d in devs]
+            elif src == "r6":
                 xs = [self.round6.get(d, 3, key).value / 1e3 for d in devs]
             elif src == "hbs":
                 xs = [self.shrincs[d, key] for d in devs]
@@ -414,27 +431,119 @@ class Round5:
         """Section 4.3: SHRINCS key generation and stateful signing with the tree rebuilt,
         level 3 and optimized code, in ms, each board a column"""
         devs = list(DEVICES)
-        r6, r7 = self.round6, self.round7
         out = ["| Operation | " + " | ".join(DEVICES[d][0] for d in devs) + " |",
                "|---" * (len(devs) + 1) + "|"]
 
-        def ms(secs):
-            return numfmt.rsig(f"{secs * 1e3:.6f}")
+        def row(label, op, cond):
+            out.append(f"| {label} | "
+                       + " | ".join(self.t8b(d, op, cond) for d in devs) + " |")
 
-        def row(label, values):
-            out.append(f"| {label} | " + " | ".join(ms(v) for v in values) + " |")
-
-        for label, op, level3 in (
-                ("Key generation, stateless part alone", "sphincs40_keygen",
-                 lambda d: self.shrincs[d, "keygen"]),
-                ("Key generation, stateful and stateless parts", "sbip_keygen_u255",
-                 lambda d: r6.get(d, 3, "keygen_u255").value / 1e3),
-                ("Stateful signing, tree rebuilt", "sbip_sign_u255",
-                 lambda d: r6.get(d, 3, "sign_u255").value / 1e3)):
+        for label, op in (
+                ("Key generation, stateless part alone", "sphincs40_keygen"),
+                ("Key generation, stateful and stateless parts", "sbip_keygen_u255"),
+                ("Stateful signing, tree rebuilt", "sbip_sign_u255")):
             out.append(f"| **{label}** |" + "  |" * len(devs))
-            row("Level 3, one core", [level3(d) for d in devs])
-            row("Optimized code, one core [62]", [r7.cells[d, "one", op].value for d in devs])
-            row("Optimized code, all cores [62]", [r7.fast(d, op).value for d in devs])
+            row("Level 3, one core", op, "l3")
+            row("Optimized code, one core [62]", op, "one")
+            row("Optimized code, all cores [62]", op, "all")
+        return "\n".join(out)
+
+    T8B_LEVEL3 = {"sphincs40_keygen": ("hbs", "keygen"),
+                  "sbip_keygen_u255": ("r6", "keygen_u255"),
+                  "sbip_sign_u255": ("r6", "sign_u255")}
+
+    def t8b_s(self, dev, op, cond):
+        """Table 8b's figure in seconds: op one of T8B_LEVEL3's keys, cond l3 (level 3,
+        one core), one (optimized code, one core), or all (optimized code, all cores; the
+        Pi Zero with its GPU)"""
+        if cond == "l3":
+            src, key = self.T8B_LEVEL3[op]
+            if src == "hbs":
+                return self.shrincs[dev, key]
+            return self.round6.get(dev, 3, key).value / 1e3
+        if cond == "one":
+            return self.round7.cells[dev, "one", op].value
+        if cond == "all":
+            return self.round7.fast(dev, op).value
+        raise ValueError(cond)
+
+    def t8b(self, dev, op, cond):
+        """Table 8b's figure in ms, as the table prints it"""
+        return numfmt.rsig(f"{self.t8b_s(dev, op, cond) * 1e3:.6f}")
+
+    def t8brange(self, op, cond):
+        """The smallest and largest of the boards' Table 8b figures, ms"""
+        vs = sorted(self.t8b_s(d, op, cond) * 1e3 for d in DEVICES)
+        return " to ".join(numfmt.rsig(f"{v:.6f}") for v in (vs[0], vs[-1]))
+
+    def t8bfaster(self, op, cond):
+        """Level 3 on one core over cond, the smallest and largest over the boards, two
+        significant figures"""
+        xs = sorted(self.t8b_s(d, op, "l3") / self.t8b_s(d, op, cond) for d in DEVICES)
+        return " to ".join(numfmt.rsig(f"{x:.6f}", sig=2) for x in (xs[0], xs[-1]))
+
+    # Section 3's charts of one board's key generation and P-521 verification, under a
+    # title naming the board, so that a screenshot of one stands alone.
+    KG_ALL = {"pi02w": "four threads", "pi0w": "with the GPU"}
+
+    def level_steps(self, dev, kind):
+        """(what, footnote mark, steps) for level_chart, its steps level 1, level 3, and
+        optimized code on all cores, each (label, ms)."""
+        from round7 import LEVEL_STEPS
+        if kind in ("kg", "sf"):
+            what, op, r6op = {
+                "kg": ("SHRINCS key generation", "sbip_keygen_u255", "keygen_u255"),
+                "sf": ("SHRINCS stateful signing", "sbip_sign_u255", "sign_u255")}[kind]
+            # The Pis' level-3 steps name a "modified copy" of level 2's code, which these
+            # charts leave out.
+            l3_what = {"pi02w": "OpenSSL's NEON SHA-256 code, modified; -O3; LTO",
+                       "pi0w": "OpenSSL's ARM assembly, modified; -O3; LTO"
+                       }.get(dev, LEVEL_STEPS[dev][2])
+            alln = self.KG_ALL.get(dev, "two cores")
+            return what, "[62]", [
+                (f"Level 1: {LEVEL_STEPS[dev][0]}", self.round6.get(dev, 1, r6op).value),
+                (f"Level 3: {l3_what}", self.t8b_s(dev, op, "l3") * 1e3),
+                (f"Optimized code, {alln}", self.t8b_s(dev, op, "all") * 1e3)]
+        threads = dev == "pi02w"
+        one = "one thread" if threads else "one core"
+        two = "two threads" if threads else "two cores"
+        if kind == "p521":
+            cond, lab = ("two", two) if self.round8.get(dev, "two") else ("one", one)
+            what, op, mark = "P-521 ECDSA verification", "p521_verify", "[63]"
+            fast = self.round8.get(dev, cond).value * 1e3
+        elif kind == "p521sign":  # the ESP32-S3's optimized signing (Table 10)
+            what, op, mark, lab = "P-521 ECDSA signing", "p521_sign", "", two
+            fast = self.round7.get(dev, "all", op).value * 1e3
+        else:
+            raise ValueError(kind)
+        c1, c3 = self.need(dev, 1, op), self.need(dev, 3, op)
+        return what, mark, [(f"Level 1: {LIBS[c1.lib][0]}, portable C", c1.mean),
+                            (f"Level 3: {LIBS[c3.lib][0]}", c3.mean),
+                            (f"Optimized code, {lab}", fast)]
+
+    def level_chart(self, dev, kind):
+        """{{r5.level_chart DEV kg|sf|p521|p521sign}}: one board's SHRINCS key generation
+        or stateful signing with the tree rebuilt (Table 22's and Table 8b's figures),
+        P-521 verification (Table 3's and Table 10b's), or the ESP32-S3's P-521 signing
+        (Table 3's and Table 10's). A step chart like the stateless one above it: level 1
+        (portable C), level 3, and optimized code on all cores, each bar labeled with its
+        factor over the one before, under a title that gives level 1 over optimized code:
+        "RP2350 optimizations: SHRINCS key generation, 13× improvement"."""
+        what, mark, steps = self.level_steps(dev, kind)
+        ms = lambda v: numfmt.rsig(f"{v:.6f}")
+        gain = numfmt.rsig(f"{steps[0][1] / steps[-1][1]:.6f}", sig=2)
+        # "RP2350 optimizations: SHRINCS stateful signing (tree rebuilt), 16× improvement",
+        # with a no-break space that keeps "16×" and "improvement" on one line
+        qual = " (tree rebuilt)" if kind == "sf" else ""
+        title = (f"{DEVICES[dev][0]} optimizations: {what}{qual}, "
+                 f"{gain}×&nbsp;improvement" + (f" {mark}" if mark else ""))
+        out = [f"**{title}**", "", "| Step | Time, ms | Times as fast as the step before |",
+               "|---|---|---|"]
+        prev = None
+        for name, v in steps:
+            factor = numfmt.rsig(f"{prev / v:.6f}", sig=2) if prev else ""
+            out.append(f"| {name} | {ms(v)} | {factor} |")
+            prev = v
         return "\n".join(out)
 
     def table34(self):
@@ -597,6 +706,8 @@ class Round5:
                 return self.rpram()[1]
             if name == "share":
                 return self.share(*args)
+            if name in ("t8b", "t8brange", "t8bfaster", "level_chart"):
+                return getattr(self, name)(*args)
             if name in ("times", "ratios"):
                 cut = args.index("/")
                 return getattr(self, name)(args[:cut], args[cut + 1:])
