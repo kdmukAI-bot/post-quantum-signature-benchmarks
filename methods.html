@@ -138,7 +138,7 @@ hr.footnotes-sep{ border:0; border-top:1px solid var(--rule); margin:3rem 0 1rem
   <p class="eyebrow">Benchmark &middot; Post-quantum signatures on signing-device hardware</p>
   <h1>Methods: Post-quantum signature benchmarks on SeedSigner-class hardware</h1>
   <dl class="meta">
-    <div><dt>Updated</dt><dd>2026-12-13</dd></div>
+    <div><dt>Updated</dt><dd>2026-12-14</dd></div>
     <div><dt>Revision</dt><dd><span data-deploy-rev>working copy</span></dd></div>
     <div><dt>Pages</dt><dd><a href="index.html">Results</a> &middot; <a href="methods.html">Methods</a></dd></div>
   </dl>
@@ -315,13 +315,24 @@ same kernel, with the same signing code placed differently by the linker.</li>
 call, and checks them against the public root.</li>
 <li><strong>P-521 on the ESP32-S3:</strong> mbedTLS 3.6.6 functions replaced through the linker's
 <code>--wrap</code> option and through the group's reduction pointer.</li>
+<li><strong>P-521 verification:</strong> <code>harness/common/ecc/p521_verify.c</code> on every board, with
+<code>p521v_dual.c</code> for two cores and, on the ESP32-S3,
+<code>harness/esp-idf/main/p521v_rsa_esp.c</code> for the RSA unit; <code>scripts/r8_build_all.sh</code> makes
+the builds. Its table of G's multiples comes from <code>scripts/gen_p521_verify_tables.py</code>,
+which checks G against the curve and the group order. <code>scripts/test_p521_verify.py</code>
+checks the code on the host against OpenSSL (through Python's cryptography package) and
+a plain Python implementation: valid signatures, signatures with a bit changed in r, s,
+the digest, or the public key, values of r and s out of range, other keys, digests of
+other lengths, and the final comparison's rarely reached branch directly. It also runs
+under the address and undefined-behavior sanitizers, under QEMU for the Pi builds, and
+with a stand-in for the ESP32-S3's RSA unit and its square.</li>
 <li><strong>The progress bar on the Pi Zero and the ESP32-P4, and the ESP32-P4's P-521:</strong> the
 prototype application <a class="fnref" href="index.html#fn-52">[52]</a> <a class="fnref" href="index.html#fn-53">[53]</a> <a class="fnref" href="index.html#fn-56">[56]</a>.</li>
 <li><strong>Notes on each board's changes:</strong> <code>docs/knowledge/pi-zero-2w-neon-sha256-lanes.md</code>,
 <code>pi-zero-w-videocore-qpu-access.md</code>, <code>videocore-iv-qpu-sha256-runtime.md</code>,
 <code>esp32-p4-optimized-code-in-the-harness.md</code>, <code>esp32-s3-sha-unit-pipelining.md</code>,
-<code>rp2350-sha256-accelerator-slh-dsa-hashes.md</code>, and
-<code>mbedtls-p521-inversion-and-comb-split.md</code>.</li>
+<code>rp2350-sha256-accelerator-slh-dsa-hashes.md</code>,
+<code>mbedtls-p521-inversion-and-comb-split.md</code>, and <code>p521-verification-own-code.md</code>.</li>
 <li><strong>Safeguards:</strong> each board's level-3 settings. The prototype application on the ESP32-P4
 keeps ESP-IDF's hardware stack guard and FreeRTOS's stack canary on, as the benchmark
 builds do, and has no compiler stack protector, which MicroPython cannot use <a class="fnref" href="index.html#fn-46">[46]</a>.</li>

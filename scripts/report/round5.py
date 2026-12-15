@@ -209,6 +209,7 @@ def check(files):
 class Round5:
     round6 = None
     round7 = None
+    round8 = None
 
     def __init__(self, compiled):
         """compiled: the summary.csv rows of the earlier rounds."""
@@ -397,6 +398,8 @@ class Round5:
         stateful("SHRINCS, stateful, largest signature", "verify_last")
         row("SHRINCS, stateless [3]", lambda d: self.shrincs[d, "verify"])
         row("P-521", lambda d: ecc(d, "p521_verify"))
+        if self.round8:
+            out.append(f"| P-521, optimized code, all cores [63] | {self.round8.row()} |")
         row("secp256k1, for comparison", lambda d: ecc(d, "k1_schnorr_verify"))
         group("Key generation")
         stateful("SHRINCS, stateful and stateless parts", "keygen_u255")

@@ -142,6 +142,10 @@ faster)**
 | SHRINCS, stateless | 4.13 ms |
 | P-521 | 69.1 ms |
 
+Table 1f's P-521 figures are level 3's. This benchmark's own verification code checks a
+P-521 signature in 13.1 to 87.4 ms on one core, 1.2 to 2.8 times as fast as level 3 (Table
+10b in [section 4.3](#43-optimized-code-shrincs-and-p-521)).
+
 **Table 1g. Typical key generation time on our five boards, by signature (shorter is
 faster)**
 
@@ -170,7 +174,7 @@ every measured figure, are in [section 4](#4-detailed-results): [section
 | Lattice schemes and signature sizes | ML-DSA-44, -65, and -87: 2,420, 3,309, and 4,627 bytes; mldsa-native v2.0.0, default and reduced-RAM configurations<br>FN-DSA-512 and -1024: 666 and 1,280 bytes [6]; c-fn-dsa @ 1b858880 |
 | Elliptic curves and signature sizes | P-521, ECDSA: 132 bytes (r and s, 66 bytes each); mbedTLS 3.6.6, wolfSSL 5.9.4, and, on the Pi boards, OpenSSL 3.4.1<br>secp256k1, ECDSA and Schnorr (BIP340): 64 bytes; libsecp256k1 0.8.0, and ECDSA also in mbedTLS |
 | Operations | key generation<br>signing<br>verification<br>peak stack and heap |
-| Settings | level 1: SHA-256 in portable C<br>level 2: each platform's SHA-256 acceleration<br>level 3: tuned SHA-256 code, compiler settings, and memory placement<br>one and two cores on the Pi Zero 2 W, the ESP32 boards, and the RP2350<br>each platform's default safeguards<br>optimized code: SHRINCS stateless signing on all five boards and P-521 signing on two (section 3) |
+| Settings | level 1: SHA-256 in portable C<br>level 2: each platform's SHA-256 acceleration<br>level 3: tuned SHA-256 code, compiler settings, and memory placement<br>one and two cores on the Pi Zero 2 W, the ESP32 boards, and the RP2350<br>each platform's default safeguards<br>optimized code: SHRINCS signing and key generation and P-521 verification on all five boards, and P-521 signing on two (sections 3 and 4.3) |
 
 ### 2.1 Processors and levels
 
@@ -691,13 +695,14 @@ the key beforehand are not counted.
 
 ### 4.3 Optimized code: SHRINCS and P-521
 
-Optimized code changes the code for SHRINCS stateless signing and key generation, and for
-the stateful path's key generation and signing with the tree rebuilt, on all five boards,
-and for P-521 signing on two. Every signature and key equals the unmodified code's, byte
-for byte [54]. Each board keeps its level-3 safeguards. The changes were not analyzed for
-side channels [55]. [Section 3](#3-optimizations-by-board) gives each board's steps and
-what changed in each; this section gives the full figures and the detail, by kind of
-change.
+Optimized code changes the code for SHRINCS stateless signing and key generation, for the
+stateful path's key generation and signing with the tree rebuilt, and for P-521
+verification, on all five boards, and for P-521 signing on two. Every signature and key
+equals the unmodified code's, byte for byte [54], and the verification code gives the same
+answer as the host's reference for every signature it was given [63]. Each board keeps its
+level-3 safeguards. The changes were not analyzed for side channels [55]. [Section
+3](#3-optimizations-by-board) gives each board's steps and what changed in each; this
+section gives the full figures and the detail, by kind of change.
 
 **Table 8a. SHRINCS stateless signing on five boards: level 3 and optimized code, mean
 seconds**
@@ -964,6 +969,63 @@ Level 3 is the fastest library's figure: mbedTLS for signing and wolfSSL for ver
     secret key, and it verifies every signature before returning it. That verification
     takes about 25 ms of the 53 ms on two cores.
 
+**P-521 verification.** Verification handles only public data: the public key, the
+message's digest, and the signature. This benchmark's own ECDSA verification code
+(`harness/common/ecc/p521_verify.c`) therefore uses variable-time arithmetic, as the
+ESP32-P4 prototype's Schnorr verification does, and runs on all five boards [63].
+
+**Table 10b. P-521 ECDSA verification on five boards: level 3 and optimized code, mean
+ms**
+
+| Setup | Pi Zero 2 W | Pi Zero | ESP32-P4 | ESP32-S3 | RP2350 |
+|---|---|---|---|---|---|
+| Level 3, one core (wolfSSL) | 16.8 | 25.3 | 132 | 229 | 123 |
+| Optimized code, one core | 13.1 | 21.4 | 47.6 | 81.4 | 87.4 |
+| Optimized code, two cores | 11.1 | one core only | 40.1 | 70.3 | 75.6 |
+| Level 3 ÷ optimized code, one core | 1.28 | 1.18 | 2.76 | 2.81 | 1.41 |
+
+- **One run of doublings for both multiples.** Verification computes u1 G + u2 Q, a
+  multiple of the base point G and one of the public key Q. wolfSSL, level 3's library on
+  every board, computes the two apart and adds them. Here they share one run of 521 point
+  doublings (Straus's method), with each multiplier written in width-5 NAF digits, so that
+  about 175 point additions remain.
+- **A fixed table for G:** the odd multiples of 2^(131 j) G for j from 0 to 3, 4.3 KB, so
+  that u1 splits into four 131-bit parts that join the same run of doublings. Q's odd
+  multiples are computed for each signature and made affine with one inversion.
+- **No inversion at the end:** the result's x coordinate is compared with r in projective
+  form, as X = r Z^2, or X = (r + n) Z^2 when r + n < p.
+- **Field arithmetic:** 17 limbs of 32 bits, a product two rows at a time, a square that
+  computes each cross product once, and a one-pass reduction modulo 2^521 - 1, from the
+  ESP32-P4 prototype [52]. The two inversions, s^-1 modulo n and the one for Q's table,
+  use Bernstein and Yang's safegcd from libsecp256k1.
+- **Pi Zero and RP2350:** the product and the square use the Arm instruction UMAAL, which
+  multiplies two words and adds two more in one step, written as inline assembly. A
+  verification takes about 4% less time with it on the Pi Zero and 15% less on the RP2350.
+- **Pi Zero 2 W:** on its Cortex-A53, the same code made a verification take about 10%
+  longer, so this board keeps the portable C.
+- **ESP32-S3:** two changes take one core from 115 to 81.4 ms:
+  - **A square computed row by row with 64-bit sums.** The Xtensa core has no carry flag,
+    and this square takes 2,800 cycles with its reduction, against 3,915 for the
+    column-by-column square of the other boards. On the Pi Zero 2 W it was slower.
+  - **The RSA unit as a second multiplier.** Each point doubling and addition computes its
+    products in pairs that do not depend on each other: the unit computes one of each pair
+    while the processor computes the other. A product and a square take 4,461 cycles this
+    way, against 6,841 one after the other. A doubling drops from 29,063 to 24,459 cycles,
+    and a mixed addition from 42,246 to 31,674.
+- **ESP32-P4:** the portable code. Its RSA unit, used the same way, made a pair slower
+  (6,115 cycles against 5,969 on the processor alone), because writing the operands and
+  reading the product back cost more than a product on the processor. The row-by-row
+  square was slower too (2,611 cycles against 2,070).
+- **Two cores:** the second core computes u1 G (on the Pi Zero 2 W, a second thread) while
+  the first computes u2 Q, and the two are added at the end. u2 Q's 521 doublings still
+  set the time, so the second core saves only G's additions: 14 to 16% on each board. On
+  the ESP32-S3, only the first core uses the RSA unit.
+- **Memory:** the code takes 13 to 33 KB, depending on the board, and its tables 4.7 KB.
+  It allocates nothing; the two-core version's task on the second core has an 8 KB stack.
+  On the ESP32 boards the code and tables sit in internal RAM, and on the RP2350 in SRAM.
+- **Limits:** the code runs in variable time and is meant for public data only [55]. It
+  checks that r and s lie in [1, n - 1] and that Q is on the curve.
+
 ### 4.4 The proposal's signatures: every operation
 
 Every timed operation of the signatures in the proposal of section 1, on five boards.
@@ -986,6 +1048,7 @@ optimized-code rows**
 | SHRINCS, stateful, largest signature | 0.531 ms | 1.08 ms | 1.37 ms | 1.56 ms | 1.85 ms |
 | SHRINCS, stateless [3] | 1.79 ms | 3.75 ms | 4.57 ms | 5.45 ms | 7.23 ms |
 | P-521 | 16.8 ms | 25.3 ms | 132 ms | 229 ms | 123 ms |
+| P-521, optimized code, all cores [63] | 11.1 ms | 21.4 ms | 40.1 ms | 70.3 ms | 75.6 ms |
 | secp256k1, for comparison | 0.709 ms | 1.92 ms | 4.41 ms | 12.6 ms | 7.00 ms |
 | **Key generation** |  |  |  |  |  |
 | SHRINCS, stateful and stateless parts | 458 ms | 931 ms | 1.11 s | 1.27 s | 1.68 s |
@@ -998,9 +1061,9 @@ optimized-code rows**
 The stateful figures are for a key that signs up to 256 times this way; "tree in memory"
 and "tree rebuilt" are as in Table 1d. The optimized-code row for stateless signing shows
 each board in the setup it would ship with [58]; the other optimized-code rows, all cores
-without a display [62]. The P-521 figures time ECDSA, and the secp256k1 figures Schnorr
-signatures (BIP340). The hybrid's figures add two measured times; the combination itself
-was not run.
+without a display [62] [63]. The P-521 figures time ECDSA, and the secp256k1 figures
+Schnorr signatures (BIP340). The hybrid's figures add two measured times; the combination
+itself was not run.
 
 ## 5. Other schemes and settings
 
@@ -2326,6 +2389,11 @@ curve.
     constant time.
   - The ESP32-P4 prototype checks each P-521 signature with variable-time arithmetic
     before returning it.
+  - This benchmark's P-521 verification code (Table 10b) runs in variable time, so it is
+    for public data only. A signing device that checks its own signature before releasing
+    it may run that check on a signature spoiled by a fault, one it then withholds because
+    such a signature can reveal the key. The check's timing depends on that signature, so
+    a variable-time check could leak part of it.
   - On the Pi Zero, the secret seed and WOTS+ secret keys pass through GPU memory, which
     is zeroed after use. The GPU's registers and caches keep the last values until the
     next GPU program.
@@ -2380,6 +2448,14 @@ curve.
   on the Pi Zero 2 W, the Pi Zero with its GPU, and two cores on the others. Means of 100
   runs over inputs 0 to 99 for the stateless part on the Pi boards, and of 10 over inputs
   0 to 9 for the rest, as at level 3.
+- [63] Table 10b, and Table 11's optimized-code row for P-521 verification: this
+  benchmark's own ECDSA verification code, without a display, on level 3's keys, messages,
+  and signatures. Means of 100 runs over inputs 0 to 99. In each run the code must also
+  reject the same signature with one bit changed (of s or of the digest), untimed. Two
+  cores: two of the Pi Zero 2 W's four (two threads) and both cores of the others; the Pi
+  Zero has one core, and Table 11 gives its one-core figure. Every build also runs
+  wolfSSL's verification, level 3's code: it lands within 0.3% of level 3's figures. All
+  1,400 outputs equal the host's (`scripts/check_ecc.py`).
 
 ## 7. Not measured
 
@@ -2433,12 +2509,12 @@ curve.
   round's plans with the queue scripts in `scripts/`; the logs land under `results/raw/`,
   by board and round (the Pi boards' fetch scripts copy them back from the board). From
   the fifth round on, one script per round builds every board's builds:
-  `scripts/r5_build_all.sh`, `r6_build_all.sh`, and, for optimized code,
-  `r7_build_all.sh`.
+  `scripts/r5_build_all.sh`, `r6_build_all.sh`, and, for optimized code, `r7_build_all.sh`
+  and `r8_build_all.sh` (P-521 verification).
 - To rebuild this page: `scripts/report/fill.py`, then `scripts/report/build_pages.py`.
   The figures of rounds 1 to 4 are kept as compiled; the generator that computed them from
   their run logs is in the repository's history (commit 4ed185d). Those of the fifth to
-  seventh rounds are computed from their logs. The prototype application's figures come
+  eighth rounds are computed from their logs. The prototype application's figures come
   from its own timing scripts [52] [56].
 - Scripts:
   - `scripts/grind_fit_r2.py`: expected values
@@ -2450,8 +2526,10 @@ curve.
   - `scripts/x_*`: optimized code's run queues and output checks
   - `scripts/coldcard_kat_check.c`: Blockstream's code against the test outputs in
     Coinkite's pull request
-  - `scripts/report/fill.py`: this page's generator, with `round5.py`, `round6.py`,
-    `round7.py`, `numfmt.py`, and `draft_template.md`
+  - `scripts/report/fill.py`: this page's generator, with `round5.py` to `round8.py`,
+    `numfmt.py`, and `draft_template.md`
+  - `scripts/test_p521_verify.py`: the P-521 verification code against OpenSSL and a plain
+    Python implementation, on the host
   - `scripts/report/build_pages.py`: the HTML pages, from the generated Markdown
 
 ## 9. Corrections
@@ -2524,6 +2602,9 @@ No published figure has been corrected for an error. Additions and changes:
   0.278 s on two. Its figures with the progress bar and its P-521 figures still come from
   the application. Section 4.3 is now "Optimized code: SHRINCS and P-521", and Table 8 is
   now Table 8a; links to the old section address still work.
+- 2026-12-14: optimized P-521 verification on all five boards, with this benchmark's own
+  ECDSA verification code (section 4.3, the new Table 10b, a new row in Table 11, a
+  sentence under Table 1f, and footnotes [55] and [63]).
 
 ## Appendix: methods
 
@@ -2676,13 +2757,24 @@ and the RP2350, and only in the one-core build on the Pi Zero 2 W.
   call, and checks them against the public root.
 - **P-521 on the ESP32-S3:** mbedTLS 3.6.6 functions replaced through the linker's
   `--wrap` option and through the group's reduction pointer.
+- **P-521 verification:** `harness/common/ecc/p521_verify.c` on every board, with
+  `p521v_dual.c` for two cores and, on the ESP32-S3,
+  `harness/esp-idf/main/p521v_rsa_esp.c` for the RSA unit; `scripts/r8_build_all.sh` makes
+  the builds. Its table of G's multiples comes from `scripts/gen_p521_verify_tables.py`,
+  which checks G against the curve and the group order. `scripts/test_p521_verify.py`
+  checks the code on the host against OpenSSL (through Python's cryptography package) and
+  a plain Python implementation: valid signatures, signatures with a bit changed in r, s,
+  the digest, or the public key, values of r and s out of range, other keys, digests of
+  other lengths, and the final comparison's rarely reached branch directly. It also runs
+  under the address and undefined-behavior sanitizers, under QEMU for the Pi builds, and
+  with a stand-in for the ESP32-S3's RSA unit and its square.
 - **The progress bar on the Pi Zero and the ESP32-P4, and the ESP32-P4's P-521:** the
   prototype application [52] [53] [56].
 - **Notes on each board's changes:** `docs/knowledge/pi-zero-2w-neon-sha256-lanes.md`,
   `pi-zero-w-videocore-qpu-access.md`, `videocore-iv-qpu-sha256-runtime.md`,
   `esp32-p4-optimized-code-in-the-harness.md`, `esp32-s3-sha-unit-pipelining.md`,
-  `rp2350-sha256-accelerator-slh-dsa-hashes.md`, and
-  `mbedtls-p521-inversion-and-comb-split.md`.
+  `rp2350-sha256-accelerator-slh-dsa-hashes.md`,
+  `mbedtls-p521-inversion-and-comb-split.md`, and `p521-verification-own-code.md`.
 - **Safeguards:** each board's level-3 settings. The prototype application on the ESP32-P4
   keeps ESP-IDF's hardware stack guard and FreeRTOS's stack canary on, as the benchmark
   builds do, and has no compiler stack protector, which MicroPython cannot use [46].

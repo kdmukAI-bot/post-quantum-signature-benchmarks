@@ -40,7 +40,7 @@ SRC = ROOT / "results" / "combined_draft.md"
 OUT = ROOT / "index.html"
 # The masthead's Updated date: bump it with every substantive change to the published
 # pages, in the same edit as its entry in the corrections section.
-UPDATED = "2026-12-13"
+UPDATED = "2026-12-14"
 
 # The part break goes before the first second-level heading that matches this pattern:
 # everything above it is for a general reader, everything below it is detail to check.

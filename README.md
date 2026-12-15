@@ -101,6 +101,11 @@ Build the benchmark:
   `PQB_SLH_COMPRESS=xrp`, `PQB_XRP_DC`, and `PQB_TOP_LEAVES` in
   `harness/pico/CMakeLists.txt` (RP2350). The `scripts/x_*` scripts run them and check
   their outputs.
+- Optimized P-521 verification, every board: `scripts/r8_build_all.sh`, with the plans in
+  `scripts/r8_plans/`. The code is `harness/common/ecc/p521_verify.c` (ops
+  `own_p521_verify` and `own_p521_verify_dual`), with `PQB_P521V_RSA` in
+  `harness/esp-idf/main/CMakeLists.txt` for the ESP32-S3's RSA unit;
+  `scripts/test_p521_verify.py` tests it on the host.
 
 The run plans, queues, and capture scripts for each round are in `scripts/`; they write
 their logs under `results/raw/` (ignored by git), by board and round, with devices `pi0w`,
@@ -108,7 +113,7 @@ their logs under `results/raw/` (ignored by git), by board and round, with devic
 correctness check compares against). The methods page describes timing, inputs, levels,
 and the correctness checks.
 
-The generator keeps the figures of rounds 1 to 4 as compiled and computes rounds 5 to 7
+The generator keeps the figures of rounds 1 to 4 as compiled and computes rounds 5 to 8
 from their logs, after checking every output against the host's (`scripts/check_ecc.py`,
 `scripts/check_sbip.py`, and, for round 7, `scripts/report/round7.py` itself). The version
 that computed rounds 1 to 4 from their logs is in the history, at commit 4ed185d.
